@@ -7,6 +7,7 @@ import os
 import json
 import re
 import secrets
+import shutil
 import subprocess
 import tempfile
 import time
@@ -26,26 +27,59 @@ from starlette.background import BackgroundTask
 csv.field_size_limit(10_000_000)
 
 
+ROOT_DIR = Path(__file__).resolve().parent.parent
 BASE_DIR = Path(__file__).resolve().parent
+
+
+def load_env_file(path: Path) -> None:
+    if not path.exists():
+        return
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
+load_env_file(ROOT_DIR / ".env")
+
+
+def env_text(name: str, default: str = "") -> str:
+    return os.environ.get(name, default).strip()
+
+
+def env_path(name: str, default: Path) -> Path:
+    value = env_text(name)
+    return Path(value) if value else default
+
+
+def env_configured(name: str) -> bool:
+    return bool(env_text(name))
+
+
 STATIC_DIR = BASE_DIR / "static"
 CONFIG_FILE = BASE_DIR / "config.json"
-SQLCMD_PATH = Path(r"C:\Program Files\Microsoft SQL Server\110\Tools\Binn\SQLCMD.EXE")
-KHL_DEFAULT_FILE = Path(os.environ.get("KHL_FILE_PATH", str(BASE_DIR / "data" / "KHL.xlsx")))
-WAREHOUSE_DB_NAME = "TTVH_OPERATION_WAREHOUSE"
+SQLCMD_PATH = env_path("SQLCMD_PATH", Path("sqlcmd"))
+KHL_DEFAULT_FILE = env_path("KHL_FILE_PATH", BASE_DIR / "data" / "KHL.xlsx")
+WAREHOUSE_DB_NAME = env_text("WAREHOUSE_DB_NAME", "TTVH_OPERATION_WAREHOUSE")
 USE_WAREHOUSE_DB = True
-DEFAULT_SQL_SERVER = "10.47.31.30"
-DEFAULT_SQL_USERNAME = "sa"
-DEFAULT_SQL_PASSWORD = "abcde@12345"
-PRICING_FILE = Path(r"C:\Users\TTVH-LeThanhBinh\Desktop\Data webapp san luong khai thac\2026.04.13 Don gia khai thac.xlsx")
-LABOR_FILE = Path(r"C:\Users\TTVH-LeThanhBinh\Desktop\Data webapp san luong khai thac\Lao dong TTVH.xlsx")
-KTC1_SHIFT_SCHEDULE_FILE = Path(r"C:\Users\TTVH-LeThanhBinh\Desktop\Data webapp san luong khai thac\Bang cham cong BCKTC1 - 530100.xlsx")
-TRANSPORT_DATA_DIR = Path(r"C:\Users\TTVH-LeThanhBinh\Desktop\Data webapp san luong khai thac")
+DEFAULT_SQL_SERVER = env_text("SQL_SERVER")
+DEFAULT_SQL_USERNAME = env_text("SQL_USERNAME")
+DEFAULT_SQL_PASSWORD = env_text("SQL_PASSWORD")
+PRICING_FILE = env_path("PRICING_FILE", ROOT_DIR / "data" / "pricing.xlsx")
+LABOR_FILE = env_path("LABOR_FILE", ROOT_DIR / "data" / "labor.xlsx")
+KTC1_SHIFT_SCHEDULE_FILE = env_path("KTC1_SHIFT_SCHEDULE_FILE", ROOT_DIR / "data" / "ktc1_shift_schedule.xlsx")
+TRANSPORT_DATA_DIR = env_path("TRANSPORT_DATA_DIR", ROOT_DIR / "data" / "transport")
 TRANSPORT_FILE_GLOB = "*Thong ke VCC2*.xlsx"
 TRANSPORT_COMPACT_FILE_GLOB = "Baocaochiphirutgon*.xlsx"
-DELIVERY_DATA_DIR = TRANSPORT_DATA_DIR
-COLLECTION_DATA_DIR = Path(r"C:\Users\TTVH-LeThanhBinh\Desktop\Data webapp san luong khai thac\Thu gom")
+DELIVERY_DATA_DIR = env_path("DELIVERY_DATA_DIR", TRANSPORT_DATA_DIR)
+COLLECTION_DATA_DIR = env_path("COLLECTION_DATA_DIR", ROOT_DIR / "data" / "collection")
 COLLECTION_FILE_GLOB = "*.xlsx"
-COLLECTION_GOOGLE_SHEET_ID = "1zwsJA1W1rtzgZZZlYjl4P7v5P-lrxqzM8neahqV4vqU"
+COLLECTION_GOOGLE_SHEET_ID = env_text("COLLECTION_GOOGLE_SHEET_ID")
 COLLECTION_GOOGLE_GID = "0"
 COLLECTION_GOOGLE_EXPORT_URL = f"https://docs.google.com/spreadsheets/d/{COLLECTION_GOOGLE_SHEET_ID}/export?format=csv&gid={COLLECTION_GOOGLE_GID}"
 COLLECTION_GOOGLE_WORKBOOK_URL = f"https://docs.google.com/spreadsheets/d/{COLLECTION_GOOGLE_SHEET_ID}/export?format=xlsx"
@@ -67,19 +101,19 @@ DEFAULT_CONFIG = {
         "users": [
             {
                 "username": "admin",
-                "password": "TTVH@2026",
+                "password": "change_me",
                 "allowed_offices": ["530100", "535470"],
                 "default_office": "530100",
             },
             {
                 "username": "bcktc1",
-                "password": "Ktc1@2026",
+                "password": "change_me",
                 "allowed_offices": ["530100"],
                 "default_office": "530100",
             },
             {
                 "username": "bcvhhuongtra",
-                "password": "HuongTra@2026",
+                "password": "change_me",
                 "allowed_offices": ["535470"],
                 "default_office": "535470",
             },
@@ -120,9 +154,6 @@ OFFICES = {
         name="BCVH Hương Thủy",
         database="BCCP536250",
         pos_code="536250",
-        server="10.47.65.15",
-        username="sa",
-        password="123",
         exclude_machine=None,
     ),
     "537220": OfficeConfig(
@@ -130,9 +161,6 @@ OFFICES = {
         name="BCVH Phú Lộc",
         database="BCCP.537220",
         pos_code="537220",
-        server="10.47.47.58",
-        username="sa",
-        password="123",
         exclude_machine=None,
     ),
 }
@@ -234,13 +262,13 @@ def load_config() -> dict:
             },
             {
                 "username": "bcktc1",
-                "password": "Ktc1@2026",
+                "password": "change_me",
                 "allowed_offices": ["530100"],
                 "default_office": "530100",
             },
             {
                 "username": "bcvhhuongtra",
-                "password": "HuongTra@2026",
+                "password": "change_me",
                 "allowed_offices": ["535470"],
                 "default_office": "535470",
             },
@@ -561,12 +589,22 @@ def decode_sqlcmd_bytes(data: bytes) -> str:
     return data.decode("utf-8", errors="ignore")
 
 
+def resolve_sqlcmd_command() -> str | None:
+    configured = str(SQLCMD_PATH)
+    if configured and configured.lower() != "sqlcmd":
+        return configured if Path(configured).exists() else None
+    return shutil.which("sqlcmd")
+
+
 def run_sql(office: OfficeConfig, sql: str, columns: list[str], timeout: int = 180) -> pd.DataFrame:
-    if not SQLCMD_PATH.exists():
-        raise HTTPException(status_code=500, detail="Không tìm thấy sqlcmd trên máy")
+    sqlcmd = resolve_sqlcmd_command()
+    if not sqlcmd:
+        raise HTTPException(status_code=500, detail="Khong tim thay sqlcmd tren may")
+    if not office.server or not office.username or not office.password:
+        raise HTTPException(status_code=500, detail=f"Chua cau hinh SQL cho buu cuc {office.code}")
 
     command = [
-        str(SQLCMD_PATH),
+        sqlcmd,
         "-S",
         office.server,
         "-U",
@@ -596,7 +634,7 @@ def run_sql(office: OfficeConfig, sql: str, columns: list[str], timeout: int = 1
     error_lines = [line for line in stdout.splitlines() if line.lstrip().startswith("Msg ")]
     if result.returncode != 0 or stderr or error_lines:
         message = stderr or "\n".join(error_lines) or "Loi truy van SQL Server"
-        raise HTTPException(status_code=500, detail=f"{office.code} @ {office.server}: {message[:400]}")
+        raise HTTPException(status_code=500, detail=f"{office.code}: {message[:400]}")
 
     lines = [line for line in stdout.splitlines() if line.strip()]
     if not lines:
@@ -6159,6 +6197,88 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.state.sessions = {}
 
 
+def health_status(items: list[dict]) -> str:
+    statuses = {item.get("status") for item in items}
+    if "ERROR" in statuses:
+        return "ERROR"
+    if "WARN" in statuses:
+        return "WARN"
+    return "OK"
+
+
+def status_item(name: str, ok: bool, warn_if_missing: bool = True) -> dict:
+    if ok:
+        return {"name": name, "status": "OK"}
+    return {"name": name, "status": "WARN" if warn_if_missing else "ERROR"}
+
+
+def safe_exists(path: Path) -> bool:
+    try:
+        return path.exists()
+    except OSError:
+        return False
+
+
+@app.get("/api/health")
+def api_health() -> dict:
+    return {
+        "status": "OK",
+        "app": "VNPost Dieu hanh san luong",
+        "env": env_text("APP_ENV", "local"),
+        "date": CURRENT_DATE.isoformat(),
+    }
+
+
+@app.get("/api/health/config")
+def api_health_config() -> dict:
+    items = [
+        status_item("APP_ENV", env_configured("APP_ENV")),
+        status_item("APP_HOST", env_configured("APP_HOST")),
+        status_item("APP_PORT", env_configured("APP_PORT")),
+        status_item("SQLCMD_PATH_OR_PATH", bool(resolve_sqlcmd_command())),
+        status_item("SQL_SERVER", env_configured("SQL_SERVER")),
+        status_item("SQL_USERNAME", env_configured("SQL_USERNAME")),
+        status_item("SQL_PASSWORD", env_configured("SQL_PASSWORD")),
+        status_item("WAREHOUSE_DB_NAME", env_configured("WAREHOUSE_DB_NAME")),
+    ]
+    return {
+        "status": health_status(items),
+        "items": items,
+        "notes": ["Secret values are intentionally not returned."],
+    }
+
+
+@app.get("/api/health/files")
+def api_health_files() -> dict:
+    items = [
+        status_item("static/index.html", safe_exists(STATIC_DIR / "index.html"), warn_if_missing=False),
+        status_item("static/khl.html", safe_exists(STATIC_DIR / "khl.html")),
+        status_item("webapp/config.json", safe_exists(CONFIG_FILE)),
+        status_item("KHL_FILE_PATH", safe_exists(KHL_DEFAULT_FILE)),
+        status_item("PRICING_FILE", safe_exists(PRICING_FILE)),
+        status_item("LABOR_FILE", safe_exists(LABOR_FILE)),
+        status_item("TRANSPORT_DATA_DIR", safe_exists(TRANSPORT_DATA_DIR)),
+        status_item("DELIVERY_DATA_DIR", safe_exists(DELIVERY_DATA_DIR)),
+        status_item("COLLECTION_DATA_DIR", safe_exists(COLLECTION_DATA_DIR)),
+    ]
+    return {
+        "status": health_status(items),
+        "items": items,
+        "notes": ["Only file presence is returned; paths and data contents are hidden."],
+    }
+
+
+@app.get("/api/health/warehouse")
+def api_health_warehouse() -> dict:
+    if not USE_WAREHOUSE_DB:
+        return {"status": "WARN", "items": [{"name": "warehouse", "status": "WARN"}]}
+    try:
+        ready = warehouse_ready()
+    except Exception:
+        return {"status": "ERROR", "items": [{"name": "warehouse", "status": "ERROR"}]}
+    return {"status": "OK" if ready else "WARN", "items": [{"name": "warehouse", "status": "OK" if ready else "WARN"}]}
+
+
 @app.get("/", response_class=HTMLResponse)
 def index() -> FileResponse:
     return FileResponse(
@@ -6652,5 +6772,4 @@ def api_khl_by_bcvh(user: dict = Depends(require_auth), file_path: str | None = 
 
 @app.get("/health")
 def health() -> dict:
-    ensure_app_files()
     return {"status": "ok", "date": CURRENT_DATE.isoformat(), "offices": list(BUSINESS_OFFICES.keys())}

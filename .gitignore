@@ -48,3 +48,4 @@ webapp/config.json
 .env
 .env.*
 *.env
+!.env.example
