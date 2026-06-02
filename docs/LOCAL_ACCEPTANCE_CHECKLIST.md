@@ -1,0 +1,107 @@
+# Local Acceptance Checklist
+
+Pham vi checklist nay la nghiem thu local sau P1/P1.5. Khong dung du lieu that trong repo, khong commit `.env`, `webapp/config.json`, file Excel/PDF/DOCX/ZIP hoac du lieu luong/nhan su.
+
+## 1. Chay local
+
+Chay bang PowerShell:
+
+```powershell
+.\start_webapp_local.ps1
+```
+
+Neu Windows chan script:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\start_webapp_local.ps1
+```
+
+Hoac bam dup:
+
+```bat
+run_local.bat
+```
+
+Mo:
+
+```text
+http://127.0.0.1:8501/
+```
+
+## 2. Kiem tra health
+
+Mo cac endpoint:
+
+```text
+http://127.0.0.1:8501/api/health
+http://127.0.0.1:8501/api/health/config
+http://127.0.0.1:8501/api/health/files
+http://127.0.0.1:8501/api/health/warehouse
+```
+
+Ky vong:
+
+- `/api/health`: `OK`
+- `/api/health/config`: `OK` neu `.env` da dien day du, `WARN` neu con thieu cau hinh runtime
+- `/api/health/files`: `WARN` neu chua gan file runtime, `OK` khi nguon can thiet da co tren may local
+- `/api/health/warehouse`: `OK` khi warehouse san sang, `WARN/ERROR` neu chua cai dat hoac chua ket noi duoc
+
+## 3. Kiem tra data-status
+
+Sau khi dang nhap tren dashboard, vao tab:
+
+```text
+Dữ liệu
+```
+
+Kiem tra bang trang thai:
+
+- Moi dong co buu cuc, cong doan, nguon, thang co du lieu, thang moi nhat, so dong, trang thai va ghi chu.
+- User chi thay buu cuc minh duoc phan quyen.
+- `OK` hien mau xanh, `WARN` mau vang, `ERROR` mau do.
+
+Co the chay smoke check:
+
+```powershell
+python scripts\smoke_check.py
+```
+
+Neu `/api/data-status` tra `AUTH`, endpoint dang yeu cau login. Dang nhap bang trinh duyet de kiem tra bang UI; script khong dung mat khau that.
+
+## 4. Kiem tra khong lo thong tin nhay cam
+
+Kiem tra response health va data-status khong co:
+
+- Mat khau, token, cookie, authorization header
+- SQL password hoac connection string day du
+- Duong dan ca nhan day du neu khong can thiet
+- So dien thoai, du lieu luong chi tiet, du lieu nhan su chi tiet
+- Google Sheet ID that trong response
+
+Co the dung trinh duyet DevTools Network de xem JSON response.
+
+## 5. Kiem tra truoc khi chuyen LAN
+
+- Local URL `http://127.0.0.1:8501/` chay on dinh.
+- `.env` da co cau hinh rieng cua may chay app va khong nam trong Git.
+- `webapp/config.json` da doi mat khau mau va khong nam trong Git.
+- Health endpoints khong co `ERROR`.
+- Data-status khong hien thieu nguon bat buoc cho cac cong doan can van hanh.
+- Firewall cho port `8501` da duoc mo trong pham vi LAN can thiet.
+- `APP_HOST=0.0.0.0` chi dung khi san sang cho may khac truy cap.
+
+## 6. Ghi chu ETL audit
+
+Neu `meta.load_audit` chi dai dien trang thai rebuild gan nhat, nen nang cap sau nay thanh bang lich su ETL rieng, vi du:
+
+- `etl_run_id`
+- `dataset_name`
+- `started_at`
+- `finished_at`
+- `status`
+- `row_count`
+- `warning_count`
+- `error_message` da rut gon va khong chua secret
+- `source_fingerprint`
+
+Buoc P1.5 chua thay doi schema warehouse lon.

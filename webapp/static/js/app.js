@@ -38,6 +38,7 @@ const state = {
   wages: null,
   downloads: [],
   systemInfo: null,
+  dataStatus: { rows: [] },
   userAdmin: null,
   selectedManagedUser: "",
   selectedPayrollEmployee: "",
@@ -1670,6 +1671,25 @@ function renderSystemInfo() {
     statusCard("File Thu gom", fmtNumber(info.collection_file_count || 0), `Tháng hiện có: ${(info.collection_months || []).join(", ") || "-"} • ${info.collection_note || "-"}`),
     statusCard("Ghi chú", info.source_note || "-", "Phân tách theo từng nguồn dữ liệu thực tế."),
   ].join("");
+
+  const rows = state.dataStatus?.rows || [];
+  const statusClass = (status) => {
+    if (status === "OK") return "ok";
+    if (status === "ERROR") return "error";
+    return "warn";
+  };
+  qs("dataStatusTable").innerHTML = rows.length ? rows.map((row) => `
+    <tr>
+      <td>${row.office_name || row.office_code || "-"}</td>
+      <td>${row.process_name || "-"}</td>
+      <td>${row.source_type || "-"}</td>
+      <td>${(row.available_months || []).join(", ") || "-"}</td>
+      <td>${row.latest_month || "-"}</td>
+      <td>${row.row_count == null ? "-" : fmtNumber(row.row_count)}</td>
+      <td><span class="status-pill ${statusClass(row.status)}">${row.status || "WARN"}</span></td>
+      <td>${row.message || "-"}</td>
+    </tr>
+  `).join("") : `<tr><td colspan="8" class="empty-state">Chưa có trạng thái dữ liệu để hiển thị.</td></tr>`;
 }
 
 function syncDefaultOfficeOptions(allowed = [], selected = "") {
@@ -1837,6 +1857,7 @@ async function refreshData() {
       state.wages,
       state.downloads,
       state.systemInfo,
+      state.dataStatus,
       state.userAdmin,
     ] = await Promise.all([
       hasSql && needsOverview ? api.overview(monthQuery) : Promise.resolve(state.overview || emptyOverviewPayload()),
@@ -1853,6 +1874,7 @@ async function refreshData() {
       needsWages ? api.wages(wagesQuery) : Promise.resolve(state.wages),
       needsDownloads ? api.downloads(officeOnly) : Promise.resolve(state.downloads || []),
       api.systemInfo(officeOnly),
+      active === "data" ? api.dataStatus() : Promise.resolve(state.dataStatus || { rows: [] }),
       adminPromise,
     ]);
 

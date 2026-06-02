@@ -75,6 +75,9 @@ export const api = {
   systemInfo(query = "") {
     return requestJson(`/api/system-info${query}`);
   },
+  dataStatus(query = "") {
+    return requestJson(`/api/data-status${query}`);
+  },
   wages(query = "") {
     return requestJson(`/api/wages${query}`);
   },

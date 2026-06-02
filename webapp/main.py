@@ -3,10 +3,10 @@ from __future__ import annotations
 import csv
 import calendar
 import io
-import os
 import json
 import re
 import secrets
+import shutil
 import subprocess
 import tempfile
 import time
@@ -20,35 +20,59 @@ import pandas as pd
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Query, status
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
 from starlette.background import BackgroundTask
+
+from .auth import (
+    AUTH_SESSIONS,
+    LoginPayload,
+    UserUpsertPayload,
+    clear_session_user,
+    configure_auth_context,
+    get_auth_users,
+    hash_password,
+    is_admin_user,
+    require_admin,
+    require_auth,
+    sanitize_user_record,
+    save_auth_users,
+    set_session_user,
+    verify_password,
+)
+from .config import (
+    APP_COOKIE_SECURE,
+    APP_HOST,
+    APP_PORT,
+    BASE_DIR,
+    COLLECTION_DATA_DIR,
+    COLLECTION_GOOGLE_EXPORT_URL,
+    COLLECTION_GOOGLE_GID,
+    COLLECTION_GOOGLE_SHEET_ID,
+    COLLECTION_GOOGLE_WORKBOOK_URL,
+    CONFIG_FILE,
+    DEFAULT_SQL_PASSWORD,
+    DEFAULT_SQL_SERVER,
+    DEFAULT_SQL_USERNAME,
+    DELIVERY_DATA_DIR,
+    KHL_DEFAULT_FILE,
+    KTC1_SHIFT_SCHEDULE_FILE,
+    LABOR_FILE,
+    PRICING_FILE,
+    ROOT_DIR,
+    SQLCMD_PATH,
+    STATIC_DIR,
+    TRANSPORT_DATA_DIR,
+    USE_WAREHOUSE_DB,
+    WAREHOUSE_DB_NAME,
+    env_configured,
+    env_text,
+)
 
 csv.field_size_limit(10_000_000)
 
 
-BASE_DIR = Path(__file__).resolve().parent
-STATIC_DIR = BASE_DIR / "static"
-CONFIG_FILE = BASE_DIR / "config.json"
-SQLCMD_PATH = Path(r"C:\Program Files\Microsoft SQL Server\110\Tools\Binn\SQLCMD.EXE")
-KHL_DEFAULT_FILE = Path(os.environ.get("KHL_FILE_PATH", str(BASE_DIR / "data" / "KHL.xlsx")))
-WAREHOUSE_DB_NAME = "TTVH_OPERATION_WAREHOUSE"
-USE_WAREHOUSE_DB = True
-DEFAULT_SQL_SERVER = "10.47.31.30"
-DEFAULT_SQL_USERNAME = "sa"
-DEFAULT_SQL_PASSWORD = "abcde@12345"
-PRICING_FILE = Path(r"C:\Users\TTVH-LeThanhBinh\Desktop\Data webapp san luong khai thac\2026.04.13 Don gia khai thac.xlsx")
-LABOR_FILE = Path(r"C:\Users\TTVH-LeThanhBinh\Desktop\Data webapp san luong khai thac\Lao dong TTVH.xlsx")
-KTC1_SHIFT_SCHEDULE_FILE = Path(r"C:\Users\TTVH-LeThanhBinh\Desktop\Data webapp san luong khai thac\Bang cham cong BCKTC1 - 530100.xlsx")
-TRANSPORT_DATA_DIR = Path(r"C:\Users\TTVH-LeThanhBinh\Desktop\Data webapp san luong khai thac")
 TRANSPORT_FILE_GLOB = "*Thong ke VCC2*.xlsx"
 TRANSPORT_COMPACT_FILE_GLOB = "Baocaochiphirutgon*.xlsx"
-DELIVERY_DATA_DIR = TRANSPORT_DATA_DIR
-COLLECTION_DATA_DIR = Path(r"C:\Users\TTVH-LeThanhBinh\Desktop\Data webapp san luong khai thac\Thu gom")
 COLLECTION_FILE_GLOB = "*.xlsx"
-COLLECTION_GOOGLE_SHEET_ID = "1zwsJA1W1rtzgZZZlYjl4P7v5P-lrxqzM8neahqV4vqU"
-COLLECTION_GOOGLE_GID = "0"
-COLLECTION_GOOGLE_EXPORT_URL = f"https://docs.google.com/spreadsheets/d/{COLLECTION_GOOGLE_SHEET_ID}/export?format=csv&gid={COLLECTION_GOOGLE_GID}"
-COLLECTION_GOOGLE_WORKBOOK_URL = f"https://docs.google.com/spreadsheets/d/{COLLECTION_GOOGLE_SHEET_ID}/export?format=xlsx"
 TRANSPORT_RATE_PER_KM = 1693.0
 TRANSPORT_RATE_PER_KG = 15.0
 CURRENT_DATE = date.today()
@@ -61,32 +85,6 @@ SHIFT_LABELS = {
     "CA2": "Ca 2 / 13:00-21:00",
     "CA3": "Ca 3 / 21:00-05:00",
 }
-
-DEFAULT_CONFIG = {
-    "auth": {
-        "users": [
-            {
-                "username": "admin",
-                "password": "TTVH@2026",
-                "allowed_offices": ["530100", "535470"],
-                "default_office": "530100",
-            },
-            {
-                "username": "bcktc1",
-                "password": "Ktc1@2026",
-                "allowed_offices": ["530100"],
-                "default_office": "530100",
-            },
-            {
-                "username": "bcvhhuongtra",
-                "password": "HuongTra@2026",
-                "allowed_offices": ["535470"],
-                "default_office": "535470",
-            },
-        ],
-    }
-}
-
 
 @dataclass(frozen=True)
 class OfficeConfig:
@@ -120,9 +118,6 @@ OFFICES = {
         name="BCVH Hương Thủy",
         database="BCCP536250",
         pos_code="536250",
-        server="10.47.65.15",
-        username="sa",
-        password="123",
         exclude_machine=None,
     ),
     "537220": OfficeConfig(
@@ -130,9 +125,6 @@ OFFICES = {
         name="BCVH Phú Lộc",
         database="BCCP.537220",
         pos_code="537220",
-        server="10.47.47.58",
-        username="sa",
-        password="123",
         exclude_machine=None,
     ),
 }
@@ -191,6 +183,7 @@ BUSINESS_OFFICES = {
 
 BUSINESS_OFFICES["536250"]["sql_code"] = "536250"
 BUSINESS_OFFICES["537220"]["sql_code"] = "537220"
+configure_auth_context(lambda: BUSINESS_OFFICES, lambda: list(BUSINESS_OFFICES.keys()))
 
 QUERY_CACHE: dict[tuple, tuple[float, pd.DataFrame]] = {}
 META_CACHE: dict[tuple, tuple[float, dict]] = {}
@@ -201,55 +194,6 @@ DELIVERY_CACHE: dict[str, tuple[float, dict]] = {}
 LABOR_CACHE: dict[str, tuple[float, dict]] = {}
 
 
-class LoginPayload(BaseModel):
-    username: str
-    password: str
-
-
-class UserUpsertPayload(BaseModel):
-    username: str
-    password: str | None = None
-    allowed_offices: list[str]
-    default_office: str
-
-
-def ensure_app_files() -> None:
-    if not CONFIG_FILE.exists():
-        CONFIG_FILE.write_text(json.dumps(DEFAULT_CONFIG, indent=2, ensure_ascii=False), encoding="utf-8")
-
-
-def load_config() -> dict:
-    ensure_app_files()
-    config = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
-    auth = config.get("auth", {})
-    if "users" not in auth:
-        username = auth.get("username", "admin")
-        password = auth.get("password", "admin123")
-        auth["users"] = [
-            {
-                "username": username,
-                "password": password,
-                "allowed_offices": list(OFFICES.keys()),
-                "default_office": "530100",
-            },
-            {
-                "username": "bcktc1",
-                "password": "Ktc1@2026",
-                "allowed_offices": ["530100"],
-                "default_office": "530100",
-            },
-            {
-                "username": "bcvhhuongtra",
-                "password": "HuongTra@2026",
-                "allowed_offices": ["535470"],
-                "default_office": "535470",
-            },
-        ]
-        config["auth"] = auth
-        CONFIG_FILE.write_text(json.dumps(config, indent=2, ensure_ascii=False), encoding="utf-8")
-    return config
-
-
 def is_usable_excel_file(path: Path) -> bool:
     name = path.name.strip()
     if not name:
@@ -257,59 +201,6 @@ def is_usable_excel_file(path: Path) -> bool:
     if name.startswith("~$"):
         return False
     return path.is_file()
-
-
-def get_auth_users() -> list[dict]:
-    users = load_config().get("auth", {}).get("users", [])
-    all_offices = business_office_codes()
-    normalized_users: list[dict] = []
-    changed = False
-
-    for raw in users:
-        user = dict(raw)
-        username = str(user.get("username") or "").strip()
-        allowed = [str(code) for code in user.get("allowed_offices", []) if str(code) in BUSINESS_OFFICES]
-
-        if username == "admin":
-            if set(allowed) != set(all_offices):
-                allowed = all_offices.copy()
-                changed = True
-            default_office = user.get("default_office")
-            if default_office not in allowed:
-                default_office = "530100"
-                changed = True
-        else:
-            if not allowed:
-                fallback = str(user.get("default_office") or "")
-                allowed = [fallback] if fallback in BUSINESS_OFFICES else ["530100"]
-                changed = True
-            default_office = str(user.get("default_office") or "")
-            if default_office not in allowed:
-                default_office = allowed[0]
-                changed = True
-
-        if username != user.get("username"):
-            user["username"] = username
-            changed = True
-        if user.get("allowed_offices") != allowed:
-            user["allowed_offices"] = allowed
-            changed = True
-        if user.get("default_office") != default_office:
-            user["default_office"] = default_office
-            changed = True
-
-        normalized_users.append(user)
-
-    if changed:
-        save_auth_users(normalized_users)
-
-    return normalized_users
-
-
-def save_auth_users(users: list[dict]) -> None:
-    config = load_config()
-    config.setdefault("auth", {})["users"] = users
-    CONFIG_FILE.write_text(json.dumps(config, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
 def business_office_codes() -> list[str]:
@@ -364,16 +255,6 @@ def public_offices_for_user(user: dict) -> list[dict]:
     return results
 
 
-def is_admin_user(user: dict) -> bool:
-    return bool(user.get("is_admin"))
-
-
-def require_admin(user: dict) -> dict:
-    if not is_admin_user(user):
-        raise HTTPException(status_code=403, detail="Ban khong co quyen quan tri nguoi dung")
-    return user
-
-
 def resolve_user_business_office(user: dict, office_code: str | None) -> dict:
     allowed = [code for code in user.get("allowed_offices", []) if code in BUSINESS_OFFICES]
     requested = office_code or user.get("default_office") or (allowed[0] if allowed else "530100")
@@ -392,15 +273,6 @@ def resolve_user_sql_office(user: dict, office_code: str | None, process_name: s
 
 def resolve_user_office(user: dict, office_code: str | None) -> OfficeConfig:
     return resolve_user_sql_office(user, office_code, "cong doan SQL")[1]
-
-
-def sanitize_user_record(user: dict) -> dict:
-    return {
-        "username": user.get("username"),
-        "allowed_offices": [code for code in user.get("allowed_offices", []) if code in BUSINESS_OFFICES],
-        "default_office": user.get("default_office"),
-        "is_admin": user.get("username") == "admin",
-    }
 
 
 def month_label(month: int) -> str:
@@ -431,14 +303,6 @@ def normalize_shift(shift: str | None) -> str | None:
     if shift not in SHIFT_ORDER:
         raise HTTPException(status_code=400, detail="shift không hợp lệ")
     return shift
-
-
-def require_auth(auth_token: Annotated[str | None, Cookie()] = None) -> dict:
-    token = auth_token or ""
-    user = app.state.sessions.get(token)
-    if not user:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized")
-    return user
 
 
 def sql_date(value: date) -> str:
@@ -561,12 +425,22 @@ def decode_sqlcmd_bytes(data: bytes) -> str:
     return data.decode("utf-8", errors="ignore")
 
 
+def resolve_sqlcmd_command() -> str | None:
+    configured = str(SQLCMD_PATH)
+    if configured and configured.lower() != "sqlcmd":
+        return configured if Path(configured).exists() else None
+    return shutil.which("sqlcmd")
+
+
 def run_sql(office: OfficeConfig, sql: str, columns: list[str], timeout: int = 180) -> pd.DataFrame:
-    if not SQLCMD_PATH.exists():
-        raise HTTPException(status_code=500, detail="Không tìm thấy sqlcmd trên máy")
+    sqlcmd = resolve_sqlcmd_command()
+    if not sqlcmd:
+        raise HTTPException(status_code=500, detail="Khong tim thay sqlcmd tren may")
+    if not office.server or not office.username or not office.password:
+        raise HTTPException(status_code=500, detail=f"Chua cau hinh SQL cho buu cuc {office.code}")
 
     command = [
-        str(SQLCMD_PATH),
+        sqlcmd,
         "-S",
         office.server,
         "-U",
@@ -596,7 +470,7 @@ def run_sql(office: OfficeConfig, sql: str, columns: list[str], timeout: int = 1
     error_lines = [line for line in stdout.splitlines() if line.lstrip().startswith("Msg ")]
     if result.returncode != 0 or stderr or error_lines:
         message = stderr or "\n".join(error_lines) or "Loi truy van SQL Server"
-        raise HTTPException(status_code=500, detail=f"{office.code} @ {office.server}: {message[:400]}")
+        raise HTTPException(status_code=500, detail=f"{office.code}: {message[:400]}")
 
     lines = [line for line in stdout.splitlines() if line.strip()]
     if not lines:
@@ -5662,6 +5536,171 @@ def build_system_info(office_code: str) -> dict:
     }
 
 
+def normalize_month_list(values) -> list[int]:
+    months: list[int] = []
+    for value in values or []:
+        try:
+            month = int(value)
+        except (TypeError, ValueError):
+            continue
+        if 1 <= month <= 12 and month not in months:
+            months.append(month)
+    return sorted(months)
+
+
+def data_status_row(
+    office_code: str,
+    office_name: str,
+    process_name: str,
+    source_type: str,
+    available_months=None,
+    row_count=None,
+    last_loaded_at: str | None = None,
+    status: str | None = None,
+    message: str | None = None,
+) -> dict:
+    months = normalize_month_list(available_months)
+    computed_status = status or ("OK" if months or (row_count and int(row_count) > 0) else "WARN")
+    computed_message = message or ("Co du lieu" if computed_status == "OK" else "Chua thay du lieu")
+    return {
+        "office_code": str(office_code),
+        "office_name": office_name,
+        "process_name": process_name,
+        "source_type": source_type,
+        "available_months": months,
+        "latest_month": months[-1] if months else None,
+        "row_count": int(row_count) if row_count not in (None, "") else None,
+        "last_loaded_at": last_loaded_at or None,
+        "status": computed_status,
+        "message": computed_message,
+    }
+
+
+def warehouse_status_rows(allowed_codes: list[str]) -> list[dict]:
+    if not warehouse_ready():
+        return []
+    allowed = {str(code) for code in allowed_codes}
+    df = run_local_sql(
+        WAREHOUSE_DB_NAME,
+        """
+        SELECT office_code, office_name, process_name, source_type, dataset_name, Thang, COUNT(*) AS row_count
+        FROM (
+            SELECT office_code, office_name, N'Khai thac' AS process_name, 'warehouse' AS source_type, 'ops.production_item' AS dataset_name, Thang
+            FROM ops.production_item
+            UNION ALL
+            SELECT office_code, office_name, N'Qua giang' AS process_name, 'warehouse' AS source_type, 'ops.transit_service' AS dataset_name, Thang
+            FROM ops.transit_service
+            UNION ALL
+            SELECT office_code, office_name, N'Phat' AS process_name, 'warehouse' AS source_type, 'ops.delivery_detail' AS dataset_name, Thang
+            FROM ops.delivery_detail
+            UNION ALL
+            SELECT office_code, office_name, N'Phat SLP' AS process_name, 'warehouse' AS source_type, 'ops.delivery_slp_detail' AS dataset_name, Thang
+            FROM ops.delivery_slp_detail
+            UNION ALL
+            SELECT office_code, office_name, process_name, 'warehouse' AS source_type, 'mart.process_wage_month' AS dataset_name, Thang
+            FROM mart.process_wage_month
+            UNION ALL
+            SELECT office_code, office_name, N'Lao dong' AS process_name, 'warehouse' AS source_type, 'meta.labor_directory' AS dataset_name, NULL AS Thang
+            FROM meta.labor_directory
+        ) src
+        GROUP BY office_code, office_name, process_name, source_type, dataset_name, Thang;
+        """,
+        ["office_code", "office_name", "process_name", "source_type", "dataset_name", "Thang", "row_count"],
+        timeout=60,
+    )
+    if df.empty:
+        return []
+
+    audit = run_local_sql(
+        WAREHOUSE_DB_NAME,
+        """
+        SELECT dataset_name, CONVERT(varchar(30), MAX(loaded_at), 126) AS loaded_at
+        FROM meta.load_audit
+        GROUP BY dataset_name;
+        """,
+        ["dataset_name", "loaded_at"],
+        timeout=30,
+    )
+    audit_map = {}
+    if not audit.empty:
+        audit_map = {str(row["dataset_name"]): str(row["loaded_at"]) for _, row in audit.iterrows()}
+
+    rows = []
+    grouped = df.groupby(["office_code", "office_name", "process_name", "source_type", "dataset_name"], dropna=False)
+    for (office_code, office_name, process_name, source_type, dataset_name), group in grouped:
+        code = str(office_code)
+        if code not in allowed:
+            continue
+        row_count = pd.to_numeric(group["row_count"], errors="coerce").fillna(0).sum()
+        rows.append(
+            data_status_row(
+                code,
+                str(office_name),
+                str(process_name),
+                str(source_type),
+                group["Thang"].tolist(),
+                int(row_count),
+                audit_map.get(str(dataset_name)),
+                "OK" if row_count else "WARN",
+                "Warehouse co du lieu" if row_count else "Warehouse chua co dong du lieu",
+            )
+        )
+    return rows
+
+
+def fallback_data_status_rows(user: dict) -> list[dict]:
+    rows = []
+    allowed = [code for code in user.get("allowed_offices", []) if code in BUSINESS_OFFICES]
+    labor_payload = None
+    warehouse_is_ready = warehouse_ready()
+    for code in allowed:
+        business = BUSINESS_OFFICES[code]
+        office_name = business["name"]
+        sql_code = business.get("sql_code")
+        if sql_code and sql_code in OFFICES:
+            try:
+                months = months_for_office(OFFICES[sql_code])
+                rows.append(data_status_row(code, office_name, "Khai thac / Qua giang", "sql", months))
+            except Exception as exc:
+                rows.append(data_status_row(code, office_name, "Khai thac / Qua giang", "sql", [], None, None, "ERROR", f"Loi kiem tra SQL: {str(exc)[:160]}"))
+        else:
+            rows.append(data_status_row(code, office_name, "Khai thac / Qua giang", "sql", [], None, None, "WARN", "Buu cuc chua cau hinh SQL"))
+
+        checks = [
+            ("Van chuyen", "excel", transport_months_for_office),
+            ("Thu gom", "google_sheet", collection_months_for_office),
+            ("Phat", "warehouse" if warehouse_is_ready else "excel", delivery_months_for_office),
+        ]
+        for process_name, source_type, loader in checks:
+            try:
+                months = loader(code)
+                rows.append(data_status_row(code, office_name, process_name, source_type, months))
+            except Exception as exc:
+                rows.append(data_status_row(code, office_name, process_name, source_type, [], None, None, "ERROR", f"Loi kiem tra nguon: {str(exc)[:160]}"))
+
+        try:
+            if labor_payload is None:
+                labor_payload = cached_labor_directory()
+            labor_rows = [row for row in labor_payload.get("rows", []) if str(row.get("office_code")) == code]
+            rows.append(data_status_row(code, office_name, "Lao dong", "warehouse" if warehouse_is_ready else "excel", [], len(labor_rows), None, "OK" if labor_rows else "WARN", "Co danh muc lao dong" if labor_rows else "Chua thay danh muc lao dong"))
+        except Exception as exc:
+            rows.append(data_status_row(code, office_name, "Lao dong", "config", [], None, None, "ERROR", f"Loi kiem tra lao dong: {str(exc)[:160]}"))
+    return rows
+
+
+def build_data_status(user: dict) -> dict:
+    allowed = [code for code in user.get("allowed_offices", []) if code in BUSINESS_OFFICES]
+    try:
+        warehouse_rows = warehouse_status_rows(allowed)
+    except Exception:
+        warehouse_rows = []
+    fallback_rows = fallback_data_status_rows(user)
+    seen = {(row["office_code"], row["process_name"]) for row in warehouse_rows if row["status"] == "OK"}
+    merged = warehouse_rows + [row for row in fallback_rows if (row["office_code"], row["process_name"]) not in seen]
+    order = {code: index for index, code in enumerate(allowed)}
+    merged.sort(key=lambda row: (order.get(row["office_code"], 999), row["process_name"]))
+    return {"rows": merged}
+
 def create_item_report(office: OfficeConfig, month: int) -> Path:
     start, end = month_window(month)
     item = fetch_item_detail(office, start, end)
@@ -6156,7 +6195,100 @@ def create_bundle_report(month: int, office_code: str) -> Path:
 
 app = FastAPI(title="Web app san luong theo ca", default_response_class=JSONResponse)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
-app.state.sessions = {}
+app.state.sessions = AUTH_SESSIONS
+
+
+def health_status(items: list[dict]) -> str:
+    statuses = {item.get("status") for item in items}
+    if "ERROR" in statuses:
+        return "ERROR"
+    if "WARN" in statuses:
+        return "WARN"
+    return "OK"
+
+
+def status_item(name: str, ok: bool, warn_if_missing: bool = True) -> dict:
+    if ok:
+        return {"name": name, "status": "OK"}
+    return {"name": name, "status": "WARN" if warn_if_missing else "ERROR"}
+
+
+def safe_exists(path: Path) -> bool:
+    try:
+        return path.exists()
+    except OSError:
+        return False
+
+
+@app.get("/api/health")
+def api_health() -> dict:
+    return {
+        "status": "OK",
+        "message": "Application is running",
+        "app": "VNPost Dieu hanh san luong",
+        "env": env_text("APP_ENV", "local"),
+        "date": CURRENT_DATE.isoformat(),
+    }
+
+
+@app.get("/api/health/config")
+def api_health_config() -> dict:
+    items = [
+        status_item("APP_ENV", env_configured("APP_ENV")),
+        status_item("APP_HOST", env_configured("APP_HOST")),
+        status_item("APP_PORT", env_configured("APP_PORT")),
+        status_item("APP_COOKIE_SECURE", env_configured("APP_COOKIE_SECURE")),
+        status_item("SQLCMD_PATH_OR_PATH", bool(resolve_sqlcmd_command())),
+        status_item("DEFAULT_SQL_SERVER", env_configured("DEFAULT_SQL_SERVER") or env_configured("SQL_SERVER")),
+        status_item("DEFAULT_SQL_USERNAME", env_configured("DEFAULT_SQL_USERNAME") or env_configured("SQL_USERNAME")),
+        status_item("DEFAULT_SQL_PASSWORD", env_configured("DEFAULT_SQL_PASSWORD") or env_configured("SQL_PASSWORD")),
+        status_item("WAREHOUSE_DB_NAME", env_configured("WAREHOUSE_DB_NAME")),
+        status_item("USE_WAREHOUSE_DB", env_configured("USE_WAREHOUSE_DB")),
+        status_item("COLLECTION_GOOGLE_SHEET_ID", env_configured("COLLECTION_GOOGLE_SHEET_ID")),
+        status_item("COLLECTION_GOOGLE_GID", env_configured("COLLECTION_GOOGLE_GID")),
+    ]
+    return {
+        "status": health_status(items),
+        "message": "Configuration presence check completed",
+        "items": items,
+        "notes": ["Secret values are intentionally not returned."],
+    }
+
+
+@app.get("/api/health/files")
+def api_health_files() -> dict:
+    items = [
+        status_item("static/index.html", safe_exists(STATIC_DIR / "index.html"), warn_if_missing=False),
+        status_item("static/khl.html", safe_exists(STATIC_DIR / "khl.html")),
+        status_item("webapp/config.json", safe_exists(CONFIG_FILE)),
+        status_item("KHL_FILE_PATH", safe_exists(KHL_DEFAULT_FILE)),
+        status_item("PRICING_FILE", safe_exists(PRICING_FILE)),
+        status_item("LABOR_FILE", safe_exists(LABOR_FILE)),
+        status_item("TRANSPORT_DATA_DIR", safe_exists(TRANSPORT_DATA_DIR)),
+        status_item("DELIVERY_DATA_DIR", safe_exists(DELIVERY_DATA_DIR)),
+        status_item("COLLECTION_DATA_DIR", safe_exists(COLLECTION_DATA_DIR)),
+    ]
+    return {
+        "status": health_status(items),
+        "message": "Runtime file presence check completed",
+        "items": items,
+        "notes": ["Only file presence is returned; paths and data contents are hidden."],
+    }
+
+
+@app.get("/api/health/warehouse")
+def api_health_warehouse() -> dict:
+    if not USE_WAREHOUSE_DB:
+        return {"status": "WARN", "message": "Warehouse is disabled", "items": [{"name": "warehouse", "status": "WARN"}]}
+    try:
+        ready = warehouse_ready()
+    except Exception:
+        return {"status": "ERROR", "message": "Warehouse check failed", "items": [{"name": "warehouse", "status": "ERROR"}]}
+    return {
+        "status": "OK" if ready else "WARN",
+        "message": "Warehouse is ready" if ready else "Warehouse is not ready",
+        "items": [{"name": "warehouse", "status": "OK" if ready else "WARN"}],
+    }
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -6177,7 +6309,7 @@ def api_login(payload: LoginPayload) -> JSONResponse:
         (
             user
             for user in get_auth_users()
-            if payload.username == user.get("username") and payload.password == user.get("password")
+            if payload.username == user.get("username") and verify_password(payload.password, user)
         ),
         None,
     )
@@ -6191,16 +6323,16 @@ def api_login(payload: LoginPayload) -> JSONResponse:
         "default_office": matched_user.get("default_office"),
         "is_admin": matched_user.get("username") == "admin",
     }
-    app.state.sessions[token] = session_user
+    set_session_user(token, session_user)
     response = JSONResponse({"ok": True, "username": session_user["username"]})
-    response.set_cookie(key="auth_token", value=token, httponly=True, samesite="lax", max_age=60 * 60 * 12)
+    response.set_cookie(key="auth_token", value=token, httponly=True, secure=APP_COOKIE_SECURE, samesite="lax", max_age=60 * 60 * 12)
     return response
 
 
 @app.post("/api/logout")
 def api_logout(auth_token: Annotated[str | None, Cookie()] = None) -> JSONResponse:
     if auth_token:
-        app.state.sessions.pop(auth_token, None)
+        clear_session_user(auth_token)
     response = JSONResponse({"ok": True})
     response.delete_cookie("auth_token")
     return response
@@ -6411,6 +6543,11 @@ def api_system_info(office: str | None = Query(default=None), user: dict = Depen
     return build_system_info(business["code"])
 
 
+@app.get("/api/data-status")
+def api_data_status(user: dict = Depends(require_auth)) -> dict:
+    return build_data_status(user)
+
+
 @app.get("/api/delivery")
 def api_delivery(
     office: str | None = Query(default=None),
@@ -6500,7 +6637,7 @@ def api_create_user(payload: UserUpsertPayload, user: dict = Depends(require_aut
     users.append(
         {
             "username": payload.username.strip(),
-            "password": payload.password,
+            "password_hash": hash_password(payload.password),
             "allowed_offices": allowed,
             "default_office": payload.default_office,
         }
@@ -6526,7 +6663,8 @@ def api_update_user(username: str, payload: UserUpsertPayload, user: dict = Depe
     target["allowed_offices"] = allowed
     target["default_office"] = payload.default_office
     if payload.password:
-        target["password"] = payload.password
+        target["password_hash"] = hash_password(payload.password)
+        target.pop("password", None)
     save_auth_users(users)
     return {"ok": True}
 
@@ -6652,5 +6790,5 @@ def api_khl_by_bcvh(user: dict = Depends(require_auth), file_path: str | None = 
 
 @app.get("/health")
 def health() -> dict:
-    ensure_app_files()
     return {"status": "ok", "date": CURRENT_DATE.isoformat(), "offices": list(BUSINESS_OFFICES.keys())}
+

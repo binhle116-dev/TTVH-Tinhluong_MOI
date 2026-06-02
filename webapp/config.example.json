@@ -3,11 +3,11 @@
     "users": [
       {
         "username": "admin",
-        "password": "change_me",
+        "password_hash": "pbkdf2_sha256$260000$e5eb0b26513768ae6731fb79d0169824$03kT4srJkhHd8U8aR/K+gIAUwrHRRLFSDaESg6xhCY0=",
+        "password_note": "Sample password is change_me_now. Change immediately after first local setup.",
         "allowed_offices": ["530100"],
         "default_office": "530100"
       }
     ]
   }
 }
-

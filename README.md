@@ -1,31 +1,118 @@
-# New project (webapp)
+# VNPost Dieu hanh san luong
 
-## Prerequisites (Windows)
-- Python 3.11+ (tested with 3.14)
-- `sqlcmd` available on PATH, or set `SQLCMD_PATH` in `.env`
-- Network access to your SQL Server (VPN/firewall) and valid SQL credentials
+Webapp FastAPI dung de theo doi san luong van hanh, cong doan, lao dong va tien luong theo buu cuc.
 
-## Setup
-1. Clone the repo.
-2. Create venv and install deps:
-   - `python -m venv .venv`
-   - `.\.venv\Scripts\python -m pip install -U pip`
-   - `.\.venv\Scripts\python -m pip install -r requirements.txt`
-3. Create `.env` from `.env.example` and fill `SQL_SERVER`, `SQL_USERNAME`, `SQL_PASSWORD`.
-4. Create `webapp\config.json` from `webapp\config.example.json` and set webapp login users.
+## Prerequisites
 
-## Run
-- PowerShell:
-  - `.\start_webapp_lan.ps1`
-- Or directly:
-  - `.\.venv\Scripts\python -m uvicorn webapp.main:app --host 0.0.0.0 --port 8501`
+- Windows
+- Python 3.11+
+- `sqlcmd` neu can doc SQL Server truc tiep
+- Quyen truy cap cac nguon du lieu runtime noi bo neu can chay day du nghiep vu
 
-Then open `http://localhost:8501/`.
+## Cai dat local
 
-## KHL quality dashboard
-- Set env var `KHL_FILE_PATH` to point to the Excel file (sheet `Chi tiet`).
-- Open `http://localhost:8501/khl` and login with the same webapp credentials.
+1. Clone repo.
+2. Tao file `.env` tu `.env.example`.
+3. Dien cac bien can thiet trong `.env`; khong commit file `.env`.
+4. Tao `webapp\config.json` tu `webapp\config.example.json`; khong commit file `webapp\config.json`.
+5. Doi ngay mat khau mau trong `webapp\config.json` truoc khi dung that.
 
-## Notes
-- Do not commit `.env` or `webapp\config.json` (they contain secrets).
-- If `sqlcmd` is not found, install "Microsoft Command Line Utilities for SQL Server" or set `SQLCMD_PATH` to the full `SQLCMD.EXE` path.
+Bien cau hinh chinh:
+
+```text
+APP_ENV=local
+APP_HOST=127.0.0.1
+APP_PORT=8501
+APP_COOKIE_SECURE=false
+DEFAULT_SQL_SERVER=
+DEFAULT_SQL_USERNAME=
+DEFAULT_SQL_PASSWORD=
+WAREHOUSE_DB_NAME=TTVH_OPERATION_WAREHOUSE
+USE_WAREHOUSE_DB=true
+```
+
+## Chay local
+
+PowerShell:
+
+```powershell
+.\start_webapp_local.ps1
+```
+
+Neu Windows chan chay script:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\start_webapp_local.ps1
+```
+
+Chay bang file bam dup tren Windows:
+
+```bat
+run_local.bat
+```
+
+Link local:
+
+```text
+http://127.0.0.1:8501/
+```
+
+Script local se tu tao `.venv`, cai `requirements.txt` khi can, tao `logs/`, chay Uvicorn tren `127.0.0.1:8501` va mo trinh duyet.
+
+## Chay LAN
+
+Chi chay LAN sau khi local va health check da on dinh.
+
+PowerShell:
+
+```powershell
+.\start_webapp_lan.ps1
+```
+
+Mac dinh LAN bind:
+
+```text
+0.0.0.0:8501
+```
+
+Neu `.env` co `APP_HOST` hoac `APP_PORT`, script LAN se dung gia tri trong `.env`.
+
+Link LAN:
+
+```text
+http://<IP-noi-bo-cua-may-chay-app>:8501/
+```
+
+Truoc khi chay LAN:
+
+- Dat `APP_HOST=0.0.0.0` trong `.env` neu muon may khac trong LAN truy cap.
+- Kiem tra firewall cho port `8501`.
+- Dat `APP_COOKIE_SECURE=false` khi chay HTTP noi bo; chi dat `true` khi co HTTPS.
+- Dam bao `.env` va `webapp\config.json` chi nam tren may chay app.
+
+## Kiem tra health
+
+```text
+http://127.0.0.1:8501/api/health
+http://127.0.0.1:8501/api/health/config
+http://127.0.0.1:8501/api/health/files
+http://127.0.0.1:8501/api/health/warehouse
+```
+
+Health API chi tra ve `OK`, `WARN`, `ERROR`, message va cac ten hang muc kiem tra. API khong tra ve mat khau, token, SQL password, du lieu luong/nhan su hoac noi dung file runtime.
+
+## KHL dashboard
+
+- Dat `KHL_FILE_PATH` trong `.env` de tro den file KHL runtime.
+- Mo `http://127.0.0.1:8501/khl` sau khi dang nhap.
+
+## Quy tac khong commit
+
+Khong commit cac file/thong tin sau:
+
+- `.env`
+- `webapp/config.json`
+- file Excel/PDF/DOCX/ZIP/RAR/7Z that
+- du lieu luong, du lieu nhan su, so dien thoai
+- mat khau, token, SQL Server noi bo, Google Sheet ID that
+- thu muc `data/`, `backup/`, `exports/`, `logs/`, `temp/`
