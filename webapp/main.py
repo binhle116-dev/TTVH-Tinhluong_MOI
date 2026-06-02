@@ -1,12 +1,8 @@
 from __future__ import annotations
 
-import base64
 import csv
 import calendar
-import hashlib
-import hmac
 import io
-import os
 import json
 import re
 import secrets
@@ -24,76 +20,59 @@ import pandas as pd
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Query, status
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
 from starlette.background import BackgroundTask
+
+from .auth import (
+    AUTH_SESSIONS,
+    LoginPayload,
+    UserUpsertPayload,
+    clear_session_user,
+    configure_auth_context,
+    get_auth_users,
+    hash_password,
+    is_admin_user,
+    require_admin,
+    require_auth,
+    sanitize_user_record,
+    save_auth_users,
+    set_session_user,
+    verify_password,
+)
+from .config import (
+    APP_COOKIE_SECURE,
+    APP_HOST,
+    APP_PORT,
+    BASE_DIR,
+    COLLECTION_DATA_DIR,
+    COLLECTION_GOOGLE_EXPORT_URL,
+    COLLECTION_GOOGLE_GID,
+    COLLECTION_GOOGLE_SHEET_ID,
+    COLLECTION_GOOGLE_WORKBOOK_URL,
+    CONFIG_FILE,
+    DEFAULT_SQL_PASSWORD,
+    DEFAULT_SQL_SERVER,
+    DEFAULT_SQL_USERNAME,
+    DELIVERY_DATA_DIR,
+    KHL_DEFAULT_FILE,
+    KTC1_SHIFT_SCHEDULE_FILE,
+    LABOR_FILE,
+    PRICING_FILE,
+    ROOT_DIR,
+    SQLCMD_PATH,
+    STATIC_DIR,
+    TRANSPORT_DATA_DIR,
+    USE_WAREHOUSE_DB,
+    WAREHOUSE_DB_NAME,
+    env_configured,
+    env_text,
+)
 
 csv.field_size_limit(10_000_000)
 
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
-BASE_DIR = Path(__file__).resolve().parent
-
-
-def load_env_file(path: Path) -> None:
-    if not path.exists():
-        return
-    for raw_line in path.read_text(encoding="utf-8").splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        key = key.strip()
-        value = value.strip().strip('"').strip("'")
-        if key and key not in os.environ:
-            os.environ[key] = value
-
-
-load_env_file(ROOT_DIR / ".env")
-
-
-def env_text(name: str, default: str = "") -> str:
-    return os.environ.get(name, default).strip()
-
-
-def env_path(name: str, default: Path) -> Path:
-    value = env_text(name)
-    return Path(value) if value else default
-
-
-def env_configured(name: str) -> bool:
-    return bool(env_text(name))
-
-
-def env_bool(name: str, default: bool = False) -> bool:
-    value = env_text(name)
-    if not value:
-        return default
-    return value.lower() in {"1", "true", "yes", "on"}
-
-
-STATIC_DIR = BASE_DIR / "static"
-CONFIG_FILE = BASE_DIR / "config.json"
-SQLCMD_PATH = env_path("SQLCMD_PATH", Path("sqlcmd"))
-KHL_DEFAULT_FILE = env_path("KHL_FILE_PATH", BASE_DIR / "data" / "KHL.xlsx")
-WAREHOUSE_DB_NAME = env_text("WAREHOUSE_DB_NAME", "TTVH_OPERATION_WAREHOUSE")
-USE_WAREHOUSE_DB = env_bool("USE_WAREHOUSE_DB", True)
-APP_COOKIE_SECURE = env_bool("APP_COOKIE_SECURE", False)
-DEFAULT_SQL_SERVER = env_text("DEFAULT_SQL_SERVER", env_text("SQL_SERVER"))
-DEFAULT_SQL_USERNAME = env_text("DEFAULT_SQL_USERNAME", env_text("SQL_USERNAME"))
-DEFAULT_SQL_PASSWORD = env_text("DEFAULT_SQL_PASSWORD", env_text("SQL_PASSWORD"))
-PRICING_FILE = env_path("PRICING_FILE", ROOT_DIR / "data" / "pricing.xlsx")
-LABOR_FILE = env_path("LABOR_FILE", ROOT_DIR / "data" / "labor.xlsx")
-KTC1_SHIFT_SCHEDULE_FILE = env_path("KTC1_SHIFT_SCHEDULE_FILE", ROOT_DIR / "data" / "ktc1_shift_schedule.xlsx")
-TRANSPORT_DATA_DIR = env_path("TRANSPORT_DATA_DIR", ROOT_DIR / "data" / "transport")
 TRANSPORT_FILE_GLOB = "*Thong ke VCC2*.xlsx"
 TRANSPORT_COMPACT_FILE_GLOB = "Baocaochiphirutgon*.xlsx"
-DELIVERY_DATA_DIR = env_path("DELIVERY_DATA_DIR", TRANSPORT_DATA_DIR)
-COLLECTION_DATA_DIR = env_path("COLLECTION_DATA_DIR", ROOT_DIR / "data" / "collection")
 COLLECTION_FILE_GLOB = "*.xlsx"
-COLLECTION_GOOGLE_SHEET_ID = env_text("COLLECTION_GOOGLE_SHEET_ID")
-COLLECTION_GOOGLE_GID = env_text("COLLECTION_GOOGLE_GID", "0")
-COLLECTION_GOOGLE_EXPORT_URL = f"https://docs.google.com/spreadsheets/d/{COLLECTION_GOOGLE_SHEET_ID}/export?format=csv&gid={COLLECTION_GOOGLE_GID}"
-COLLECTION_GOOGLE_WORKBOOK_URL = f"https://docs.google.com/spreadsheets/d/{COLLECTION_GOOGLE_SHEET_ID}/export?format=xlsx"
 TRANSPORT_RATE_PER_KM = 1693.0
 TRANSPORT_RATE_PER_KG = 15.0
 CURRENT_DATE = date.today()
@@ -106,35 +85,6 @@ SHIFT_LABELS = {
     "CA2": "Ca 2 / 13:00-21:00",
     "CA3": "Ca 3 / 21:00-05:00",
 }
-
-DEFAULT_CONFIG = {
-    "auth": {
-        "users": [
-            {
-                "username": "admin",
-                "password_hash": "pbkdf2_sha256$260000$e5eb0b26513768ae6731fb79d0169824$03kT4srJkhHd8U8aR/K+gIAUwrHRRLFSDaESg6xhCY0=",
-                "password_note": "Sample password is change_me_now. Change immediately after first local setup.",
-                "allowed_offices": ["530100", "535470"],
-                "default_office": "530100",
-            },
-            {
-                "username": "bcktc1",
-                "password_hash": "pbkdf2_sha256$260000$e5eb0b26513768ae6731fb79d0169824$03kT4srJkhHd8U8aR/K+gIAUwrHRRLFSDaESg6xhCY0=",
-                "password_note": "Sample password is change_me_now. Change immediately after first local setup.",
-                "allowed_offices": ["530100"],
-                "default_office": "530100",
-            },
-            {
-                "username": "bcvhhuongtra",
-                "password_hash": "pbkdf2_sha256$260000$e5eb0b26513768ae6731fb79d0169824$03kT4srJkhHd8U8aR/K+gIAUwrHRRLFSDaESg6xhCY0=",
-                "password_note": "Sample password is change_me_now. Change immediately after first local setup.",
-                "allowed_offices": ["535470"],
-                "default_office": "535470",
-            },
-        ],
-    }
-}
-
 
 @dataclass(frozen=True)
 class OfficeConfig:
@@ -233,6 +183,7 @@ BUSINESS_OFFICES = {
 
 BUSINESS_OFFICES["536250"]["sql_code"] = "536250"
 BUSINESS_OFFICES["537220"]["sql_code"] = "537220"
+configure_auth_context(lambda: BUSINESS_OFFICES, lambda: list(BUSINESS_OFFICES.keys()))
 
 QUERY_CACHE: dict[tuple, tuple[float, pd.DataFrame]] = {}
 META_CACHE: dict[tuple, tuple[float, dict]] = {}
@@ -243,84 +194,6 @@ DELIVERY_CACHE: dict[str, tuple[float, dict]] = {}
 LABOR_CACHE: dict[str, tuple[float, dict]] = {}
 
 
-class LoginPayload(BaseModel):
-    username: str
-    password: str
-
-
-class UserUpsertPayload(BaseModel):
-    username: str
-    password: str | None = None
-    allowed_offices: list[str]
-    default_office: str
-
-
-PASSWORD_HASH_PREFIX = "pbkdf2_sha256"
-PASSWORD_HASH_ITERATIONS = 260_000
-
-
-def hash_password(password: str) -> str:
-    salt = secrets.token_hex(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), PASSWORD_HASH_ITERATIONS)
-    return f"{PASSWORD_HASH_PREFIX}${PASSWORD_HASH_ITERATIONS}${salt}${base64.b64encode(digest).decode('ascii')}"
-
-
-def verify_password(password: str, user: dict) -> bool:
-    stored_hash = str(user.get("password_hash") or "")
-    if stored_hash.startswith(f"{PASSWORD_HASH_PREFIX}$"):
-        try:
-            _, iterations, salt, expected = stored_hash.split("$", 3)
-            digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), int(iterations))
-            actual = base64.b64encode(digest).decode("ascii")
-            return hmac.compare_digest(actual, expected)
-        except (ValueError, TypeError):
-            return False
-    return hmac.compare_digest(password, str(user.get("password") or ""))
-
-
-def ensure_app_files() -> None:
-    if not CONFIG_FILE.exists():
-        example_file = BASE_DIR / "config.example.json"
-        if example_file.exists():
-            CONFIG_FILE.write_text(example_file.read_text(encoding="utf-8"), encoding="utf-8")
-        else:
-            CONFIG_FILE.write_text(json.dumps(DEFAULT_CONFIG, indent=2, ensure_ascii=False), encoding="utf-8")
-
-
-def load_config() -> dict:
-    ensure_app_files()
-    config = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
-    auth = config.get("auth", {})
-    if "users" not in auth:
-        username = auth.get("username", "admin")
-        password = auth.get("password", "admin123")
-        auth["users"] = [
-            {
-                "username": username,
-                "password_hash": hash_password(password),
-                "allowed_offices": list(OFFICES.keys()),
-                "default_office": "530100",
-            },
-            {
-                "username": "bcktc1",
-                "password_hash": hash_password("change_me_now"),
-                "password_note": "Sample password is change_me_now. Change immediately after first local setup.",
-                "allowed_offices": ["530100"],
-                "default_office": "530100",
-            },
-            {
-                "username": "bcvhhuongtra",
-                "password_hash": hash_password("change_me_now"),
-                "password_note": "Sample password is change_me_now. Change immediately after first local setup.",
-                "allowed_offices": ["535470"],
-                "default_office": "535470",
-            },
-        ]
-        config["auth"] = auth
-        CONFIG_FILE.write_text(json.dumps(config, indent=2, ensure_ascii=False), encoding="utf-8")
-    return config
-
-
 def is_usable_excel_file(path: Path) -> bool:
     name = path.name.strip()
     if not name:
@@ -328,64 +201,6 @@ def is_usable_excel_file(path: Path) -> bool:
     if name.startswith("~$"):
         return False
     return path.is_file()
-
-
-def get_auth_users() -> list[dict]:
-    users = load_config().get("auth", {}).get("users", [])
-    all_offices = business_office_codes()
-    normalized_users: list[dict] = []
-    changed = False
-
-    for raw in users:
-        user = dict(raw)
-        username = str(user.get("username") or "").strip()
-        allowed = [str(code) for code in user.get("allowed_offices", []) if str(code) in BUSINESS_OFFICES]
-
-        if user.get("password") and not user.get("password_hash"):
-            user["password_hash"] = hash_password(str(user.get("password")))
-            user.pop("password", None)
-            changed = True
-
-        if username == "admin":
-            if set(allowed) != set(all_offices):
-                allowed = all_offices.copy()
-                changed = True
-            default_office = user.get("default_office")
-            if default_office not in allowed:
-                default_office = "530100"
-                changed = True
-        else:
-            if not allowed:
-                fallback = str(user.get("default_office") or "")
-                allowed = [fallback] if fallback in BUSINESS_OFFICES else ["530100"]
-                changed = True
-            default_office = str(user.get("default_office") or "")
-            if default_office not in allowed:
-                default_office = allowed[0]
-                changed = True
-
-        if username != user.get("username"):
-            user["username"] = username
-            changed = True
-        if user.get("allowed_offices") != allowed:
-            user["allowed_offices"] = allowed
-            changed = True
-        if user.get("default_office") != default_office:
-            user["default_office"] = default_office
-            changed = True
-
-        normalized_users.append(user)
-
-    if changed:
-        save_auth_users(normalized_users)
-
-    return normalized_users
-
-
-def save_auth_users(users: list[dict]) -> None:
-    config = load_config()
-    config.setdefault("auth", {})["users"] = users
-    CONFIG_FILE.write_text(json.dumps(config, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
 def business_office_codes() -> list[str]:
@@ -440,16 +255,6 @@ def public_offices_for_user(user: dict) -> list[dict]:
     return results
 
 
-def is_admin_user(user: dict) -> bool:
-    return bool(user.get("is_admin"))
-
-
-def require_admin(user: dict) -> dict:
-    if not is_admin_user(user):
-        raise HTTPException(status_code=403, detail="Ban khong co quyen quan tri nguoi dung")
-    return user
-
-
 def resolve_user_business_office(user: dict, office_code: str | None) -> dict:
     allowed = [code for code in user.get("allowed_offices", []) if code in BUSINESS_OFFICES]
     requested = office_code or user.get("default_office") or (allowed[0] if allowed else "530100")
@@ -468,15 +273,6 @@ def resolve_user_sql_office(user: dict, office_code: str | None, process_name: s
 
 def resolve_user_office(user: dict, office_code: str | None) -> OfficeConfig:
     return resolve_user_sql_office(user, office_code, "cong doan SQL")[1]
-
-
-def sanitize_user_record(user: dict) -> dict:
-    return {
-        "username": user.get("username"),
-        "allowed_offices": [code for code in user.get("allowed_offices", []) if code in BUSINESS_OFFICES],
-        "default_office": user.get("default_office"),
-        "is_admin": user.get("username") == "admin",
-    }
 
 
 def month_label(month: int) -> str:
@@ -507,14 +303,6 @@ def normalize_shift(shift: str | None) -> str | None:
     if shift not in SHIFT_ORDER:
         raise HTTPException(status_code=400, detail="shift không hợp lệ")
     return shift
-
-
-def require_auth(auth_token: Annotated[str | None, Cookie()] = None) -> dict:
-    token = auth_token or ""
-    user = app.state.sessions.get(token)
-    if not user:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized")
-    return user
 
 
 def sql_date(value: date) -> str:
@@ -6407,7 +6195,7 @@ def create_bundle_report(month: int, office_code: str) -> Path:
 
 app = FastAPI(title="Web app san luong theo ca", default_response_class=JSONResponse)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
-app.state.sessions = {}
+app.state.sessions = AUTH_SESSIONS
 
 
 def health_status(items: list[dict]) -> str:
@@ -6535,7 +6323,7 @@ def api_login(payload: LoginPayload) -> JSONResponse:
         "default_office": matched_user.get("default_office"),
         "is_admin": matched_user.get("username") == "admin",
     }
-    app.state.sessions[token] = session_user
+    set_session_user(token, session_user)
     response = JSONResponse({"ok": True, "username": session_user["username"]})
     response.set_cookie(key="auth_token", value=token, httponly=True, secure=APP_COOKIE_SECURE, samesite="lax", max_age=60 * 60 * 12)
     return response
@@ -6544,7 +6332,7 @@ def api_login(payload: LoginPayload) -> JSONResponse:
 @app.post("/api/logout")
 def api_logout(auth_token: Annotated[str | None, Cookie()] = None) -> JSONResponse:
     if auth_token:
-        app.state.sessions.pop(auth_token, None)
+        clear_session_user(auth_token)
     response = JSONResponse({"ok": True})
     response.delete_cookie("auth_token")
     return response
