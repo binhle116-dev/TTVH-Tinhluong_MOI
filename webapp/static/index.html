@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
@@ -149,6 +149,10 @@
       .trend-badge.up { @apply border-brand-blue/15 bg-brand-blue/8 text-brand-blue; }
       .trend-badge.down { @apply border-brand-orange/20 bg-brand-orange/10 text-brand-gold; }
       .trend-badge.neutral { @apply border-slate-200 bg-slate-100 text-slate-500; }
+      .status-pill { @apply inline-flex min-w-[64px] items-center justify-center rounded-full px-3 py-1 text-xs font-black uppercase; }
+      .status-pill.ok { @apply bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200; }
+      .status-pill.warn { @apply bg-amber-50 text-amber-700 ring-1 ring-amber-200; }
+      .status-pill.error { @apply bg-red-50 text-red-700 ring-1 ring-red-200; }
       .mini-progress { @apply mt-4 h-2.5 overflow-hidden rounded-full bg-white/70 ring-1 ring-slate-200/80; }
       .mini-progress-fill { @apply h-full rounded-full bg-[linear-gradient(90deg,#0054A6_0%,#2C7DD6_100%)]; }
       .mini-progress-fill.transit { @apply bg-[linear-gradient(90deg,#F9A51A_0%,#F4B63E_100%)]; }
@@ -1037,6 +1041,23 @@
               </div>
             </div>
             <div id="systemInfo" class="info-grid"></div>
+            <div class="table-wrap top-gap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Bưu cục</th>
+                    <th>Công đoạn</th>
+                    <th>Nguồn</th>
+                    <th>Tháng có dữ liệu</th>
+                    <th>Tháng mới nhất</th>
+                    <th>Số dòng</th>
+                    <th>Trạng thái</th>
+                    <th>Ghi chú</th>
+                  </tr>
+                </thead>
+                <tbody id="dataStatusTable"></tbody>
+              </table>
+            </div>
           </section>
 
           <section class="card span-12 module-panel hidden" data-module="admin">
@@ -1079,6 +1100,7 @@
   <script type="module" src="/static/js/app.js?v=20260429a"></script>
 </body>
 </html>
+
 
 
 

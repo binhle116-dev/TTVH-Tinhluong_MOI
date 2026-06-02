@@ -5748,6 +5748,171 @@ def build_system_info(office_code: str) -> dict:
     }
 
 
+def normalize_month_list(values) -> list[int]:
+    months: list[int] = []
+    for value in values or []:
+        try:
+            month = int(value)
+        except (TypeError, ValueError):
+            continue
+        if 1 <= month <= 12 and month not in months:
+            months.append(month)
+    return sorted(months)
+
+
+def data_status_row(
+    office_code: str,
+    office_name: str,
+    process_name: str,
+    source_type: str,
+    available_months=None,
+    row_count=None,
+    last_loaded_at: str | None = None,
+    status: str | None = None,
+    message: str | None = None,
+) -> dict:
+    months = normalize_month_list(available_months)
+    computed_status = status or ("OK" if months or (row_count and int(row_count) > 0) else "WARN")
+    computed_message = message or ("Co du lieu" if computed_status == "OK" else "Chua thay du lieu")
+    return {
+        "office_code": str(office_code),
+        "office_name": office_name,
+        "process_name": process_name,
+        "source_type": source_type,
+        "available_months": months,
+        "latest_month": months[-1] if months else None,
+        "row_count": int(row_count) if row_count not in (None, "") else None,
+        "last_loaded_at": last_loaded_at or None,
+        "status": computed_status,
+        "message": computed_message,
+    }
+
+
+def warehouse_status_rows(allowed_codes: list[str]) -> list[dict]:
+    if not warehouse_ready():
+        return []
+    allowed = {str(code) for code in allowed_codes}
+    df = run_local_sql(
+        WAREHOUSE_DB_NAME,
+        """
+        SELECT office_code, office_name, process_name, source_type, dataset_name, Thang, COUNT(*) AS row_count
+        FROM (
+            SELECT office_code, office_name, N'Khai thac' AS process_name, 'warehouse' AS source_type, 'ops.production_item' AS dataset_name, Thang
+            FROM ops.production_item
+            UNION ALL
+            SELECT office_code, office_name, N'Qua giang' AS process_name, 'warehouse' AS source_type, 'ops.transit_service' AS dataset_name, Thang
+            FROM ops.transit_service
+            UNION ALL
+            SELECT office_code, office_name, N'Phat' AS process_name, 'warehouse' AS source_type, 'ops.delivery_detail' AS dataset_name, Thang
+            FROM ops.delivery_detail
+            UNION ALL
+            SELECT office_code, office_name, N'Phat SLP' AS process_name, 'warehouse' AS source_type, 'ops.delivery_slp_detail' AS dataset_name, Thang
+            FROM ops.delivery_slp_detail
+            UNION ALL
+            SELECT office_code, office_name, process_name, 'warehouse' AS source_type, 'mart.process_wage_month' AS dataset_name, Thang
+            FROM mart.process_wage_month
+            UNION ALL
+            SELECT office_code, office_name, N'Lao dong' AS process_name, 'warehouse' AS source_type, 'meta.labor_directory' AS dataset_name, NULL AS Thang
+            FROM meta.labor_directory
+        ) src
+        GROUP BY office_code, office_name, process_name, source_type, dataset_name, Thang;
+        """,
+        ["office_code", "office_name", "process_name", "source_type", "dataset_name", "Thang", "row_count"],
+        timeout=60,
+    )
+    if df.empty:
+        return []
+
+    audit = run_local_sql(
+        WAREHOUSE_DB_NAME,
+        """
+        SELECT dataset_name, CONVERT(varchar(30), MAX(loaded_at), 126) AS loaded_at
+        FROM meta.load_audit
+        GROUP BY dataset_name;
+        """,
+        ["dataset_name", "loaded_at"],
+        timeout=30,
+    )
+    audit_map = {}
+    if not audit.empty:
+        audit_map = {str(row["dataset_name"]): str(row["loaded_at"]) for _, row in audit.iterrows()}
+
+    rows = []
+    grouped = df.groupby(["office_code", "office_name", "process_name", "source_type", "dataset_name"], dropna=False)
+    for (office_code, office_name, process_name, source_type, dataset_name), group in grouped:
+        code = str(office_code)
+        if code not in allowed:
+            continue
+        row_count = pd.to_numeric(group["row_count"], errors="coerce").fillna(0).sum()
+        rows.append(
+            data_status_row(
+                code,
+                str(office_name),
+                str(process_name),
+                str(source_type),
+                group["Thang"].tolist(),
+                int(row_count),
+                audit_map.get(str(dataset_name)),
+                "OK" if row_count else "WARN",
+                "Warehouse co du lieu" if row_count else "Warehouse chua co dong du lieu",
+            )
+        )
+    return rows
+
+
+def fallback_data_status_rows(user: dict) -> list[dict]:
+    rows = []
+    allowed = [code for code in user.get("allowed_offices", []) if code in BUSINESS_OFFICES]
+    labor_payload = None
+    warehouse_is_ready = warehouse_ready()
+    for code in allowed:
+        business = BUSINESS_OFFICES[code]
+        office_name = business["name"]
+        sql_code = business.get("sql_code")
+        if sql_code and sql_code in OFFICES:
+            try:
+                months = months_for_office(OFFICES[sql_code])
+                rows.append(data_status_row(code, office_name, "Khai thac / Qua giang", "sql", months))
+            except Exception as exc:
+                rows.append(data_status_row(code, office_name, "Khai thac / Qua giang", "sql", [], None, None, "ERROR", f"Loi kiem tra SQL: {str(exc)[:160]}"))
+        else:
+            rows.append(data_status_row(code, office_name, "Khai thac / Qua giang", "sql", [], None, None, "WARN", "Buu cuc chua cau hinh SQL"))
+
+        checks = [
+            ("Van chuyen", "excel", transport_months_for_office),
+            ("Thu gom", "google_sheet", collection_months_for_office),
+            ("Phat", "warehouse" if warehouse_is_ready else "excel", delivery_months_for_office),
+        ]
+        for process_name, source_type, loader in checks:
+            try:
+                months = loader(code)
+                rows.append(data_status_row(code, office_name, process_name, source_type, months))
+            except Exception as exc:
+                rows.append(data_status_row(code, office_name, process_name, source_type, [], None, None, "ERROR", f"Loi kiem tra nguon: {str(exc)[:160]}"))
+
+        try:
+            if labor_payload is None:
+                labor_payload = cached_labor_directory()
+            labor_rows = [row for row in labor_payload.get("rows", []) if str(row.get("office_code")) == code]
+            rows.append(data_status_row(code, office_name, "Lao dong", "warehouse" if warehouse_is_ready else "excel", [], len(labor_rows), None, "OK" if labor_rows else "WARN", "Co danh muc lao dong" if labor_rows else "Chua thay danh muc lao dong"))
+        except Exception as exc:
+            rows.append(data_status_row(code, office_name, "Lao dong", "config", [], None, None, "ERROR", f"Loi kiem tra lao dong: {str(exc)[:160]}"))
+    return rows
+
+
+def build_data_status(user: dict) -> dict:
+    allowed = [code for code in user.get("allowed_offices", []) if code in BUSINESS_OFFICES]
+    try:
+        warehouse_rows = warehouse_status_rows(allowed)
+    except Exception:
+        warehouse_rows = []
+    fallback_rows = fallback_data_status_rows(user)
+    seen = {(row["office_code"], row["process_name"]) for row in warehouse_rows if row["status"] == "OK"}
+    merged = warehouse_rows + [row for row in fallback_rows if (row["office_code"], row["process_name"]) not in seen]
+    order = {code: index for index, code in enumerate(allowed)}
+    merged.sort(key=lambda row: (order.get(row["office_code"], 999), row["process_name"]))
+    return {"rows": merged}
+
 def create_item_report(office: OfficeConfig, month: int) -> Path:
     start, end = month_window(month)
     item = fetch_item_detail(office, start, end)
@@ -6590,6 +6755,11 @@ def api_system_info(office: str | None = Query(default=None), user: dict = Depen
     return build_system_info(business["code"])
 
 
+@app.get("/api/data-status")
+def api_data_status(user: dict = Depends(require_auth)) -> dict:
+    return build_data_status(user)
+
+
 @app.get("/api/delivery")
 def api_delivery(
     office: str | None = Query(default=None),
@@ -6833,3 +7003,4 @@ def api_khl_by_bcvh(user: dict = Depends(require_auth), file_path: str | None = 
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok", "date": CURRENT_DATE.isoformat(), "offices": list(BUSINESS_OFFICES.keys())}
+
