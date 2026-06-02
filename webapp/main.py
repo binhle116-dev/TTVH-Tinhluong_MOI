@@ -40,15 +40,11 @@ from .auth import (
 )
 from .config import (
     APP_COOKIE_SECURE,
-    APP_HOST,
-    APP_PORT,
-    BASE_DIR,
     COLLECTION_DATA_DIR,
     COLLECTION_GOOGLE_EXPORT_URL,
     COLLECTION_GOOGLE_GID,
     COLLECTION_GOOGLE_SHEET_ID,
     COLLECTION_GOOGLE_WORKBOOK_URL,
-    CONFIG_FILE,
     DEFAULT_SQL_PASSWORD,
     DEFAULT_SQL_SERVER,
     DEFAULT_SQL_USERNAME,
@@ -63,9 +59,9 @@ from .config import (
     TRANSPORT_DATA_DIR,
     USE_WAREHOUSE_DB,
     WAREHOUSE_DB_NAME,
-    env_configured,
     env_text,
 )
+from .routers.system import register_system_dependencies, router as system_router
 
 csv.field_size_limit(10_000_000)
 
@@ -6196,99 +6192,16 @@ def create_bundle_report(month: int, office_code: str) -> Path:
 app = FastAPI(title="Web app san luong theo ca", default_response_class=JSONResponse)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.state.sessions = AUTH_SESSIONS
-
-
-def health_status(items: list[dict]) -> str:
-    statuses = {item.get("status") for item in items}
-    if "ERROR" in statuses:
-        return "ERROR"
-    if "WARN" in statuses:
-        return "WARN"
-    return "OK"
-
-
-def status_item(name: str, ok: bool, warn_if_missing: bool = True) -> dict:
-    if ok:
-        return {"name": name, "status": "OK"}
-    return {"name": name, "status": "WARN" if warn_if_missing else "ERROR"}
-
-
-def safe_exists(path: Path) -> bool:
-    try:
-        return path.exists()
-    except OSError:
-        return False
-
-
-@app.get("/api/health")
-def api_health() -> dict:
-    return {
-        "status": "OK",
-        "message": "Application is running",
-        "app": "VNPost Dieu hanh san luong",
-        "env": env_text("APP_ENV", "local"),
-        "date": CURRENT_DATE.isoformat(),
-    }
-
-
-@app.get("/api/health/config")
-def api_health_config() -> dict:
-    items = [
-        status_item("APP_ENV", env_configured("APP_ENV")),
-        status_item("APP_HOST", env_configured("APP_HOST")),
-        status_item("APP_PORT", env_configured("APP_PORT")),
-        status_item("APP_COOKIE_SECURE", env_configured("APP_COOKIE_SECURE")),
-        status_item("SQLCMD_PATH_OR_PATH", bool(resolve_sqlcmd_command())),
-        status_item("DEFAULT_SQL_SERVER", env_configured("DEFAULT_SQL_SERVER") or env_configured("SQL_SERVER")),
-        status_item("DEFAULT_SQL_USERNAME", env_configured("DEFAULT_SQL_USERNAME") or env_configured("SQL_USERNAME")),
-        status_item("DEFAULT_SQL_PASSWORD", env_configured("DEFAULT_SQL_PASSWORD") or env_configured("SQL_PASSWORD")),
-        status_item("WAREHOUSE_DB_NAME", env_configured("WAREHOUSE_DB_NAME")),
-        status_item("USE_WAREHOUSE_DB", env_configured("USE_WAREHOUSE_DB")),
-        status_item("COLLECTION_GOOGLE_SHEET_ID", env_configured("COLLECTION_GOOGLE_SHEET_ID")),
-        status_item("COLLECTION_GOOGLE_GID", env_configured("COLLECTION_GOOGLE_GID")),
-    ]
-    return {
-        "status": health_status(items),
-        "message": "Configuration presence check completed",
-        "items": items,
-        "notes": ["Secret values are intentionally not returned."],
-    }
-
-
-@app.get("/api/health/files")
-def api_health_files() -> dict:
-    items = [
-        status_item("static/index.html", safe_exists(STATIC_DIR / "index.html"), warn_if_missing=False),
-        status_item("static/khl.html", safe_exists(STATIC_DIR / "khl.html")),
-        status_item("webapp/config.json", safe_exists(CONFIG_FILE)),
-        status_item("KHL_FILE_PATH", safe_exists(KHL_DEFAULT_FILE)),
-        status_item("PRICING_FILE", safe_exists(PRICING_FILE)),
-        status_item("LABOR_FILE", safe_exists(LABOR_FILE)),
-        status_item("TRANSPORT_DATA_DIR", safe_exists(TRANSPORT_DATA_DIR)),
-        status_item("DELIVERY_DATA_DIR", safe_exists(DELIVERY_DATA_DIR)),
-        status_item("COLLECTION_DATA_DIR", safe_exists(COLLECTION_DATA_DIR)),
-    ]
-    return {
-        "status": health_status(items),
-        "message": "Runtime file presence check completed",
-        "items": items,
-        "notes": ["Only file presence is returned; paths and data contents are hidden."],
-    }
-
-
-@app.get("/api/health/warehouse")
-def api_health_warehouse() -> dict:
-    if not USE_WAREHOUSE_DB:
-        return {"status": "WARN", "message": "Warehouse is disabled", "items": [{"name": "warehouse", "status": "WARN"}]}
-    try:
-        ready = warehouse_ready()
-    except Exception:
-        return {"status": "ERROR", "message": "Warehouse check failed", "items": [{"name": "warehouse", "status": "ERROR"}]}
-    return {
-        "status": "OK" if ready else "WARN",
-        "message": "Warehouse is ready" if ready else "Warehouse is not ready",
-        "items": [{"name": "warehouse", "status": "OK" if ready else "WARN"}],
-    }
+register_system_dependencies(
+    current_date_provider=lambda: CURRENT_DATE,
+    resolve_sqlcmd_command=resolve_sqlcmd_command,
+    warehouse_ready=warehouse_ready,
+    business_office_codes=business_office_codes,
+    resolve_user_business_office=resolve_user_business_office,
+    build_system_info=build_system_info,
+    build_data_status=build_data_status,
+)
+app.include_router(system_router)
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -6537,17 +6450,6 @@ def api_download_payslip(
     )
 
 
-@app.get("/api/system-info")
-def api_system_info(office: str | None = Query(default=None), user: dict = Depends(require_auth)) -> dict:
-    business = resolve_user_business_office(user, office)
-    return build_system_info(business["code"])
-
-
-@app.get("/api/data-status")
-def api_data_status(user: dict = Depends(require_auth)) -> dict:
-    return build_data_status(user)
-
-
 @app.get("/api/delivery")
 def api_delivery(
     office: str | None = Query(default=None),
@@ -6787,8 +6689,4 @@ def api_khl_by_bcvh(user: dict = Depends(require_auth), file_path: str | None = 
     rows.sort(key=lambda r: (-(r["total"] or 0), r["bcvh"]))
     return {"rows": rows}
 
-
-@app.get("/health")
-def health() -> dict:
-    return {"status": "ok", "date": CURRENT_DATE.isoformat(), "offices": list(BUSINESS_OFFICES.keys())}
 
