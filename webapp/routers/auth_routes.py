@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import secrets
-from collections.abc import Callable
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, status
@@ -23,27 +22,10 @@ from ..auth import (
 )
 from ..config import APP_COOKIE_SECURE
 from ..offices import BUSINESS_OFFICES
+from ..services.availability import public_offices_for_user
 
 
 router = APIRouter()
-
-_public_offices_for_user: Callable[[dict], list[dict]] | None = None
-
-
-def register_auth_route_dependencies(
-    *,
-    public_offices_for_user: Callable[[dict], list[dict]],
-) -> None:
-    global _public_offices_for_user
-
-    _public_offices_for_user = public_offices_for_user
-
-
-def _require_dependency(value, name: str):
-    if value is None:
-        raise HTTPException(status_code=500, detail=f"Auth router dependency is not configured: {name}")
-    return value
-
 
 @router.post("/api/login")
 def api_login(payload: LoginPayload) -> JSONResponse:
@@ -82,7 +64,6 @@ def api_logout(auth_token: Annotated[str | None, Cookie()] = None) -> JSONRespon
 
 @router.get("/api/session")
 def api_session(user: dict = Depends(require_auth)) -> dict:
-    public_offices_for_user = _require_dependency(_public_offices_for_user, "public_offices_for_user")
     return {
         "authenticated": True,
         "username": user["username"],
