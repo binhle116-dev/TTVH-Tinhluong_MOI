@@ -20,14 +20,13 @@ from ..config import (
     env_configured,
     env_text,
 )
+from ..db import resolve_sqlcmd_command, warehouse_ready
 from ..offices import business_office_codes, resolve_user_business_office
 
 
 router = APIRouter()
 
 _current_date_provider: Callable[[], date] | None = None
-_resolve_sqlcmd_command: Callable[[], str | None] | None = None
-_warehouse_ready: Callable[[], bool] | None = None
 _build_system_info: Callable[[str], dict] | None = None
 _build_data_status: Callable[[dict], dict] | None = None
 
@@ -35,20 +34,14 @@ _build_data_status: Callable[[dict], dict] | None = None
 def register_system_dependencies(
     *,
     current_date_provider: Callable[[], date],
-    resolve_sqlcmd_command: Callable[[], str | None],
-    warehouse_ready: Callable[[], bool],
     build_system_info: Callable[[str], dict],
     build_data_status: Callable[[dict], dict],
 ) -> None:
     global _current_date_provider
-    global _resolve_sqlcmd_command
-    global _warehouse_ready
     global _build_system_info
     global _build_data_status
 
     _current_date_provider = current_date_provider
-    _resolve_sqlcmd_command = resolve_sqlcmd_command
-    _warehouse_ready = warehouse_ready
     _build_system_info = build_system_info
     _build_data_status = build_data_status
 
@@ -101,7 +94,6 @@ def health() -> dict:
 
 @router.get("/api/health/config")
 def api_health_config() -> dict:
-    resolve_sqlcmd_command = _require_dependency(_resolve_sqlcmd_command, "resolve_sqlcmd_command")
     items = [
         status_item("APP_ENV", env_configured("APP_ENV")),
         status_item("APP_HOST", env_configured("APP_HOST")),
@@ -150,7 +142,7 @@ def api_health_warehouse() -> dict:
     if not USE_WAREHOUSE_DB:
         return {"status": "WARN", "message": "Warehouse is disabled", "items": [{"name": "warehouse", "status": "WARN"}]}
     try:
-        ready = _require_dependency(_warehouse_ready, "warehouse_ready")()
+        ready = warehouse_ready()
     except Exception:
         return {"status": "ERROR", "message": "Warehouse check failed", "items": [{"name": "warehouse", "status": "ERROR"}]}
     return {
