@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KHL - Dashboard chất lượng</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com?plugins=forms,typography"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              blue: "#0054A6",
+              navy: "#0B3B73",
+              orange: "#F9A51A",
+              slate: "#F5F7FB",
+              line: "#D9E1EC"
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="/static/styles.css?v=20260512a">
+</head>
+<body class="min-h-screen bg-slate-100 font-['Be_Vietnam_Pro','Inter',sans-serif] text-slate-800 antialiased">
+  <div class="login-overlay" id="loginOverlay">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="brand-mark">BC</div>
+        <div>
+          <div class="eyebrow">KHL</div>
+          <h1>Dang nhap</h1>
+        </div>
+      </div>
+      <p class="hero-text" id="loginMessage"></p>
+      <form class="login-form" id="loginForm">
+        <label>
+          <span>Tai khoan</span>
+          <input id="loginUsername" autocomplete="username" required />
+        </label>
+        <label>
+          <span>Mat khau</span>
+          <input id="loginPassword" type="password" autocomplete="current-password" required />
+        </label>
+        <button type="submit" class="button primary w-full">Dang nhap</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-top">
+        <div class="sidebar-brand">
+          <div class="sidebar-brand-mark">KHL</div>
+          <div class="min-w-0">
+            <div class="sidebar-brand-title">Chat luong phat</div>
+            <div class="sidebar-brand-subtitle">Theo file Excel</div>
+          </div>
+        </div>
+      </div>
+      <nav class="sidebar-nav" aria-label="Modules">
+        <button class="module-tab active" data-module="overview">
+          <span class="tab-icon">QL</span>
+          <span class="tab-label">Tong quan</span>
+        </button>
+        <button class="module-tab" data-module="province">
+          <span class="tab-icon">T</span>
+          <span class="tab-label">Theo tinh</span>
+        </button>
+        <button class="module-tab" data-module="bcvh">
+          <span class="tab-icon">BC</span>
+          <span class="tab-label">Theo BCVH</span>
+        </button>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="sidebar-footer-card">
+          <div class="text-xs uppercase tracking-[0.22em] text-blue-100/70 font-bold">Du lieu</div>
+          <div class="mt-2 text-sm text-blue-50/90" id="fileLabel">KHL.xlsx</div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <header class="topbar">
+        <div>
+          <div class="topbar-breadcrumb">KHL <span class="crumb-dot"></span> Dashboard</div>
+          <div class="text-sm text-slate-500" id="subTitle">Dang tai du lieu...</div>
+        </div>
+        <div class="topbar-tools">
+          <div class="topbar-search">
+            <span class="search-icon"></span>
+            <input id="filePathInput" placeholder="Duong dan file Excel (tuy chon)" />
+          </div>
+          <button class="button" id="reloadBtn">Tai lai</button>
+        </div>
+      </header>
+
+      <section class="content-shell">
+        <section class="grid gap-5 md:grid-cols-4" id="kpiGrid"></section>
+
+        <section class="grid gap-6 lg:grid-cols-2">
+          <article class="card p-6">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-bold tracking-tight text-slate-900">Ket qua phat (final)</h2>
+              <div class="text-xs font-bold uppercase tracking-[0.18em] text-slate-400" id="statusHint"></div>
+            </div>
+            <div class="mt-4 grid gap-2" id="statusList"></div>
+          </article>
+          <article class="card p-6">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-bold tracking-tight text-slate-900">Tinh trang BCVH</h2>
+              <div class="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">Theo file</div>
+            </div>
+            <div class="mt-4 grid gap-2" id="healthList"></div>
+          </article>
+        </section>
+
+        <section class="card p-6">
+          <div class="flex items-center justify-between">
+            <h2 class="text-lg font-bold tracking-tight text-slate-900" id="tableTitle">Theo tinh</h2>
+            <div class="text-sm text-slate-500" id="tableMeta"></div>
+          </div>
+          <div class="mt-4 overflow-auto">
+            <table class="min-w-full text-sm">
+              <thead class="sticky top-0 bg-white">
+                <tr class="text-left text-slate-500">
+                  <th class="px-3 py-2 font-semibold" id="colLabel">Tinh</th>
+                  <th class="px-3 py-2 font-semibold">Tong</th>
+                  <th class="px-3 py-2 font-semibold">Phat TC</th>
+                  <th class="px-3 py-2 font-semibold">Ty le TC</th>
+                  <th class="px-3 py-2 font-semibold">J+3 OK</th>
+                  <th class="px-3 py-2 font-semibold">Ty le J+3</th>
+                  <th class="px-3 py-2 font-semibold">TB (ngay)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100" id="rowsTbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/khl.js?v=20260512a"></script>
+</body>
+</html>
+

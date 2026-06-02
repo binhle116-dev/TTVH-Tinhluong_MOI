@@ -1,0 +1,13 @@
+{
+  "auth": {
+    "users": [
+      {
+        "username": "admin",
+        "password": "change_me",
+        "allowed_offices": ["530100"],
+        "default_office": "530100"
+      }
+    ]
+  }
+}
+

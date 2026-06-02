@@ -4,6 +4,9 @@ backup/
 exports/
 logs/
 temp/
+*.log
+uvicorn-*.log
+temp_*.csv
 *.zip
 *.rar
 *.7z
@@ -26,6 +29,10 @@ temp/
 # Python
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
+.Python
+pip-wheel-metadata/
 .venv/
 venv/
 
@@ -34,6 +41,10 @@ node_modules/
 dist/
 build/
 
+# Local/private app config
+webapp/config.json
+
 # Secrets
 .env
+.env.*
 *.env

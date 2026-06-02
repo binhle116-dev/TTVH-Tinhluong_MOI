@@ -1,0 +1,1088 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard sản lượng theo ca</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com?plugins=forms,typography"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              blue: "#0054A6",
+              navy: "#0B3B73",
+              orange: "#F9A51A",
+              slate: "#F5F7FB",
+              gold: "#D88A00",
+              line: "#D9E1EC"
+            }
+          },
+          boxShadow: {
+            panel: "0 20px 60px -34px rgba(0, 46, 95, 0.24)",
+            soft: "0 14px 38px -30px rgba(15, 23, 42, 0.2)",
+            insetline: "inset 0 1px 0 rgba(255,255,255,0.55)"
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="/static/styles.css?v=20260429a">
+  <style type="text/tailwindcss">
+    @layer base {
+      html { @apply bg-slate-100; }
+      body { @apply min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(0,84,166,0.08),_transparent_24rem),radial-gradient(circle_at_top_right,_rgba(249,165,26,0.12),_transparent_20rem),linear-gradient(180deg,#f8fafc_0%,#f2f6fb_100%)] font-['Be_Vietnam_Pro','Inter',sans-serif] text-slate-800 antialiased; }
+    }
+
+    @layer components {
+      .login-overlay { @apply fixed inset-0 z-50 hidden items-center justify-center bg-[linear-gradient(135deg,rgba(0,46,95,0.88),rgba(0,84,166,0.78))] p-6 backdrop-blur-md; }
+      .login-overlay.active { @apply flex; }
+      .loading-overlay { @apply fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/18 backdrop-blur-[2px]; }
+      .loading-overlay.active { @apply flex; }
+      .loading-card { @apply flex items-center gap-4 rounded-[22px] border border-white/60 bg-white/95 px-5 py-4 shadow-panel; }
+      .loading-spinner { @apply h-11 w-11 animate-spin rounded-full border-[3px] border-slate-200 border-t-brand-blue; }
+      .loading-copy { @apply text-sm font-semibold text-slate-600; }
+      .toast-stack { @apply fixed right-5 top-5 z-[60] grid w-[min(92vw,380px)] gap-3; }
+      .toast { @apply rounded-2xl border px-4 py-3 text-sm shadow-panel backdrop-blur; }
+      .toast.error { @apply border-rose-200 bg-rose-50/96 text-rose-800; }
+      .toast.success { @apply border-emerald-200 bg-emerald-50/96 text-emerald-800; }
+      .login-card { @apply relative w-full max-w-xl overflow-hidden rounded-[30px] border border-white/55 bg-white/95 p-8 shadow-panel shadow-slate-950/20; }
+      .login-card::after { content: ""; @apply absolute inset-x-0 top-0 h-1.5 bg-[linear-gradient(90deg,#F9A51A_0%,#FFD163_100%)]; }
+      .login-brand { @apply flex items-center gap-4; }
+      .brand-mark { @apply flex h-16 w-16 items-center justify-center rounded-[20px] bg-[linear-gradient(180deg,#0054A6_0%,#0B3B73_100%)] text-2xl font-black tracking-tight text-white shadow-soft; }
+      .eyebrow { @apply mb-1 text-xs font-bold uppercase tracking-[0.32em] text-brand-orange; }
+      .login-card h1 { @apply m-0 text-3xl font-extrabold tracking-tight text-slate-950; }
+      .hero-text { @apply mt-5 text-sm leading-7 text-slate-600; }
+      .login-form { @apply mt-6 space-y-4; }
+      .login-form label, .admin-form label { @apply flex flex-col gap-2 text-sm font-semibold text-slate-500; }
+      .login-form input, .admin-form input, .admin-form select, .filter-field select, .topbar-search input { @apply h-12 rounded-2xl border border-slate-200 bg-white px-4 text-sm text-slate-700 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand-blue focus:ring-4 focus:ring-brand-blue/10; }
+      .app-shell { @apply grid min-h-screen lg:grid-cols-[290px_minmax(0,1fr)]; }
+      .sidebar { @apply relative flex h-screen flex-col overflow-hidden border-r border-[#0A3B74] bg-[linear-gradient(180deg,#0054A6_0%,#00498F_50%,#06376B_100%)] text-white shadow-[18px_0_48px_-32px_rgba(2,12,27,0.58)]; }
+      .sidebar::before { content: ""; @apply absolute left-0 top-0 h-full w-full bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.12),transparent_32%),linear-gradient(180deg,transparent_0%,rgba(255,255,255,0.03)_100%)]; }
+      .sidebar::after { content: ""; @apply absolute -right-12 bottom-12 h-48 w-48 rounded-full bg-brand-orange/12 blur-3xl; }
+      .sidebar-top { @apply border-b border-white/10 px-6 py-7; }
+      .sidebar-brand { @apply flex items-center gap-4; }
+      .sidebar-brand-mark { @apply flex h-13 w-13 items-center justify-center rounded-[18px] bg-white text-lg font-black text-brand-orange shadow-soft; }
+      .sidebar-brand-title { @apply text-[1.72rem] font-black tracking-tight text-white; }
+      .sidebar-brand-subtitle { @apply text-sm text-blue-100/75; }
+      .sidebar-body { @apply flex-1 space-y-9 overflow-y-auto px-4 py-6; }
+      .sidebar-section-title { @apply mb-3 px-3 text-[11px] font-bold uppercase tracking-[0.3em] text-blue-100/52; }
+      .process-nav, .module-nav { @apply grid gap-2; }
+      .process-group { @apply grid gap-2; }
+      .process-subnav { @apply ml-4 grid gap-2 border-l border-white/15 pl-4; }
+      .process-tab, .process-subtab, .module-tab { @apply relative flex w-full items-center gap-3 rounded-2xl border border-transparent px-4 py-3.5 text-left text-sm font-semibold text-blue-50/88 transition duration-150 hover:border-white/10 hover:bg-white/10 hover:text-white; }
+      .process-tab.active, .process-subtab.active, .module-tab.active { @apply border-white/10 bg-white text-brand-blue shadow-soft; }
+      .process-tab.is-disabled, .process-subtab.is-disabled, .module-tab.is-disabled { @apply cursor-not-allowed border-transparent bg-transparent text-blue-100/35 hover:border-transparent hover:bg-transparent hover:text-blue-100/35; }
+      .process-tab.active::before, .process-subtab.active::before, .module-tab.active::before { content: ""; @apply absolute inset-y-2 left-1 w-1 rounded-full bg-brand-orange; }
+      .process-tab.active .tab-icon, .process-subtab.active .tab-icon, .module-tab.active .tab-icon { @apply bg-brand-orange text-white shadow-soft; }
+      .process-tab.is-disabled .tab-icon, .process-subtab.is-disabled .tab-icon, .module-tab.is-disabled .tab-icon { @apply bg-white/5 text-white/45 shadow-none; }
+      .tab-icon { @apply flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-[11px] font-black uppercase tracking-[0.18em] text-white/90; }
+      .tab-label { @apply truncate; }
+      .sidebar-footer { @apply p-4; }
+      .sidebar-footer-card { @apply rounded-2xl border border-white/10 bg-white/8 px-4 py-4 text-center text-sm text-blue-50/82; }
+      .workspace { @apply flex min-w-0 flex-col; }
+      .topbar { @apply sticky top-0 z-30 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200/80 bg-white/94 px-6 py-4 shadow-[0_10px_30px_-24px_rgba(15,23,42,0.2)] backdrop-blur-xl lg:px-8; }
+      .topbar-breadcrumb { @apply text-sm font-medium text-slate-500; }
+      .crumb-dot { @apply mx-2 inline-block h-1.5 w-1.5 rounded-full bg-brand-orange align-middle; }
+      .topbar-tools { @apply flex flex-wrap items-center gap-4; }
+      .topbar-search { @apply hidden min-w-[300px] items-center gap-3 rounded-full border border-slate-200 bg-slate-50/90 px-4 lg:flex; }
+      .search-icon { @apply relative h-4 w-4 rounded-full border-2 border-slate-400; }
+      .search-icon::after { content: ""; @apply absolute -bottom-1 -right-1 h-2 w-[2px] rotate-45 rounded-full bg-slate-400; }
+      .topbar-search input { @apply h-10 border-0 bg-transparent px-0 shadow-none focus:ring-0; }
+      .topbar-user { @apply flex items-center gap-3; }
+      .user-meta { @apply hidden text-right md:block; }
+      .user-role { @apply text-xs font-bold uppercase tracking-[0.24em] text-slate-400; }
+      .session-badge { @apply text-sm font-semibold text-slate-700; }
+      .content-shell { @apply space-y-6 px-5 py-6 sm:px-6 lg:px-8 lg:py-8; }
+      .page-header { @apply relative flex flex-col gap-5 overflow-hidden rounded-[32px] border border-white/80 bg-[linear-gradient(135deg,rgba(255,255,255,0.98),rgba(245,248,252,0.94))] p-7 shadow-panel shadow-slate-900/8 xl:flex-row xl:items-end xl:justify-between; }
+      .page-header::before { content: ""; @apply absolute inset-x-0 top-0 h-1.5 bg-[linear-gradient(90deg,#0054A6_0%,#0B6DCC_56%,#F9A51A_100%)]; }
+      .page-header::after { content: ""; @apply absolute right-[-3rem] top-[-3rem] h-40 w-40 rounded-full bg-brand-orange/10 blur-3xl; }
+      .page-kicker { @apply text-xs font-bold uppercase tracking-[0.34em] text-brand-orange; }
+      #pageTitle { @apply mt-2 max-w-4xl text-3xl font-black tracking-tight text-slate-950 sm:text-[2.65rem]; }
+      .page-meta-row { @apply mt-4 flex flex-wrap items-center gap-3; }
+      .page-chip { @apply inline-flex items-center rounded-full border border-brand-blue/10 bg-brand-blue/8 px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.22em] text-brand-blue; }
+      .page-meta-text { @apply text-sm text-slate-500; }
+      .page-scope { @apply mt-3 text-sm font-medium text-slate-600; }
+      .capability-row { @apply mt-4 flex flex-wrap gap-2; }
+      .capability-chip { @apply inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold uppercase tracking-[0.15em]; }
+      .capability-chip.available { @apply border-emerald-200 bg-emerald-50 text-emerald-700; }
+      .capability-chip.partial { @apply border-amber-200 bg-amber-50 text-amber-700; }
+      .capability-chip.unavailable { @apply border-slate-200 bg-slate-100 text-slate-500; }
+      .page-actions { @apply flex flex-wrap items-center gap-3; }
+      .filter-card, .card, .status-box, .download-card, .admin-user-card { @apply rounded-[26px] border border-slate-200/80 bg-white shadow-panel shadow-slate-900/5; }
+      .filter-card { @apply relative overflow-hidden p-6; }
+      .filter-card::before { content: ""; @apply absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(0,84,166,0.25),transparent)]; }
+      .filter-card-head { @apply flex items-center justify-between gap-4; }
+      .filter-card-title { @apply text-lg font-bold tracking-tight text-slate-900; }
+      .filter-reset { @apply rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] text-slate-500 transition hover:border-brand-blue hover:bg-brand-blue hover:text-white; }
+      .filter-grid { @apply mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4; }
+      .filter-field { @apply flex flex-col gap-2 text-sm font-semibold text-slate-500; }
+      .dashboard { @apply grid grid-cols-12 gap-5; }
+      .card { @apply relative overflow-hidden p-6; }
+      .card::before { content: ""; @apply absolute inset-x-6 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(0,84,166,0.18),transparent)]; }
+      .span-12 { @apply col-span-12; }
+      .span-8, .span-7, .span-5, .span-4 { @apply col-span-12; }
+      @screen xl {
+        .span-8 { @apply col-span-8; }
+        .span-7 { @apply col-span-7; }
+        .span-5 { @apply col-span-5; }
+        .span-4 { @apply col-span-4; }
+      }
+      .section-head { @apply mb-5 flex items-start justify-between gap-4; }
+      .section-kicker, .panel-label { @apply text-[11px] font-bold uppercase tracking-[0.28em] text-brand-orange; }
+      .section-head h2, .mini-title { @apply mt-1 text-xl font-bold tracking-tight text-slate-950; }
+      .kpi-grid, .module-status-grid, .monthly-compare, .downloads-grid, .info-grid { @apply grid gap-4 md:grid-cols-2 2xl:grid-cols-4; }
+      .monthly-compare { @apply xl:grid-cols-3; }
+      .kpi, .shift-card, .download-card, .admin-user-card { @apply relative rounded-[24px] border border-slate-200/85 bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(247,249,252,0.9))] p-5 shadow-soft shadow-slate-900/5; }
+      .kpi::after, .shift-card::after, .download-card::after { content: ""; @apply absolute inset-x-0 bottom-0 h-px bg-[linear-gradient(90deg,transparent,rgba(249,165,26,0.25),transparent)]; }
+      .kpi.scope { @apply border-brand-blue/10 bg-[linear-gradient(135deg,#0054A6_0%,#0A66C2_72%)] text-white; }
+      .kpi.scope .kpi-label, .kpi.scope .kpi-note { @apply text-white/75; }
+      .kpi-label { @apply text-[11px] font-bold uppercase tracking-[0.22em] text-slate-400; }
+      .kpi-value, .shift-volume { @apply mt-3 text-3xl font-black tracking-tight text-slate-950; }
+      .kpi-note, .muted, .metric-foot, .form-note { @apply mt-2 text-sm leading-6 text-slate-500; }
+      .kpi-meta { @apply mt-4 flex flex-wrap gap-2; }
+      .trend-badge { @apply inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em]; }
+      .trend-badge.up { @apply border-brand-blue/15 bg-brand-blue/8 text-brand-blue; }
+      .trend-badge.down { @apply border-brand-orange/20 bg-brand-orange/10 text-brand-gold; }
+      .trend-badge.neutral { @apply border-slate-200 bg-slate-100 text-slate-500; }
+      .mini-progress { @apply mt-4 h-2.5 overflow-hidden rounded-full bg-white/70 ring-1 ring-slate-200/80; }
+      .mini-progress-fill { @apply h-full rounded-full bg-[linear-gradient(90deg,#0054A6_0%,#2C7DD6_100%)]; }
+      .mini-progress-fill.transit { @apply bg-[linear-gradient(90deg,#F9A51A_0%,#F4B63E_100%)]; }
+      .peak-title { @apply flex items-center gap-3; }
+      .rank-badge { @apply inline-flex h-8 min-w-[2rem] items-center justify-center rounded-full bg-brand-blue text-xs font-black tracking-[0.16em] text-white; }
+      .table-primary { @apply text-sm font-bold text-slate-900; }
+      .table-secondary { @apply mt-1 text-xs leading-5 text-slate-500; }
+      .shift-cards { @apply grid gap-4 md:grid-cols-2 xl:grid-cols-3; }
+      .shift-code { @apply text-sm font-bold uppercase tracking-[0.2em] text-brand-blue; }
+      .shift-card-line { @apply mt-3 flex items-center justify-between gap-3 border-t border-slate-200/70 pt-3 text-sm text-slate-600; }
+      .peak-grid { @apply grid gap-5 md:grid-cols-2; }
+      .peak-list, .metric-list, .daily-bars { @apply space-y-3; }
+      .peak-row, .metric-row, .daily-row { @apply rounded-2xl border border-slate-200/70 bg-slate-50/75 p-4; }
+      .peak-head, .metric-head { @apply flex items-center justify-between gap-3 text-sm text-slate-700; }
+      .peak-head strong, .metric-head strong { @apply text-slate-900; }
+      .metric-bar, .bar-track { @apply mt-3 h-2.5 overflow-hidden rounded-full bg-slate-200; }
+      .metric-bar-fill, .bar-fill { @apply h-full rounded-full bg-[linear-gradient(90deg,#0054A6_0%,#2C7DD6_100%)]; }
+      .bar-fill.transit { @apply bg-[linear-gradient(90deg,#F9A51A_0%,#F8C04F_100%)]; }
+      .daily-label { @apply mb-3 text-sm font-bold uppercase tracking-[0.18em] text-slate-500; }
+      .stack { @apply space-y-3; }
+      .stack-line { @apply grid grid-cols-[68px_minmax(0,1fr)_64px] items-center gap-3; }
+      .stack-tag { @apply rounded-full bg-slate-200 px-3 py-1 text-center text-xs font-bold uppercase tracking-[0.2em] text-slate-600; }
+      .bar-value { @apply text-right text-sm font-semibold text-slate-600; }
+      .table-wrap { @apply overflow-x-auto rounded-[24px] border border-slate-200/80; }
+      .table-wrap table { @apply min-w-full border-collapse; }
+      .table-wrap thead { @apply bg-slate-50; }
+      .table-wrap th { @apply whitespace-nowrap border-b border-slate-200 px-4 py-3.5 text-left text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500; }
+      .table-wrap td { @apply border-b border-slate-100 px-4 py-3.5 align-top text-sm text-slate-700; }
+      .table-wrap tbody tr:hover { @apply bg-brand-blue/[0.035]; }
+      .button { @apply inline-flex items-center justify-center rounded-2xl px-5 py-3 text-sm font-bold transition duration-150; }
+      .button.primary { @apply bg-[linear-gradient(135deg,#F9A51A_0%,#F4B63E_100%)] text-slate-950 shadow-soft hover:-translate-y-0.5 hover:brightness-105; }
+      .button.ghost { @apply border border-slate-200 bg-white text-brand-blue hover:border-brand-blue/25 hover:bg-brand-blue/5; }
+      .button.compact { @apply px-4 py-2.5; }
+      .status-box { @apply p-5; }
+      .status-box.compact { @apply rounded-[24px] bg-slate-50/85; }
+      .download-card { @apply flex flex-col gap-3 p-5; }
+      .download-card-head { @apply flex items-center justify-between gap-3 text-xs font-bold uppercase tracking-[0.16em] text-slate-400; }
+      .download-title { @apply text-lg font-bold tracking-tight text-slate-900; }
+      .download-actions { @apply mt-2 flex; }
+      .admin-layout { @apply grid gap-5 xl:grid-cols-[360px_minmax(0,1fr)]; }
+      .admin-users, .checkbox-list { @apply grid gap-3; }
+      .admin-user-card { @apply cursor-pointer p-5 transition hover:-translate-y-0.5 hover:border-brand-blue/20; }
+      .admin-user-card.active { @apply border-brand-blue/25 bg-[linear-gradient(135deg,#0054A6_0%,#0A66C2_100%)] text-white; }
+      .admin-user-card.active .muted { @apply text-white/80; }
+      .admin-form { @apply space-y-4 rounded-[26px] border border-slate-200/80 bg-slate-50/70 p-6; }
+      .checkbox-item { @apply flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-sm text-slate-700; }
+      .top-gap { @apply mt-5; }
+      .empty-state { @apply rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-8 text-center text-sm font-medium text-slate-500; }
+      .payslip-paper { @apply overflow-hidden rounded-[26px] border border-slate-300 bg-white; }
+      .payslip-table { @apply w-full border-collapse text-sm text-slate-800; }
+      .payslip-table td, .payslip-table th { @apply border border-slate-300 px-3 py-2 align-top; }
+      .payslip-company { @apply bg-slate-50 font-semibold; }
+      .payslip-title { @apply py-4 text-center text-2xl font-extrabold tracking-wide text-slate-900; }
+      .payslip-date { @apply text-sm text-slate-600; }
+      .payslip-label { @apply w-[13rem] bg-slate-50 font-semibold; }
+      .payslip-split { @apply grid gap-0 lg:grid-cols-2; }
+      .payslip-total td, .payslip-net td { @apply font-bold; }
+      .payslip-sign { @apply grid gap-6 px-4 py-6 text-center md:grid-cols-2; }
+
+      .overview-hero, .transport-hero, .collection-hero {
+        @apply bg-[linear-gradient(135deg,rgba(255,255,255,0.98),rgba(244,248,252,0.92))];
+      }
+      .overview-hero::after, .transport-hero::after, .collection-hero::after {
+        content: "";
+        @apply absolute right-[-2rem] top-[-2rem] h-44 w-44 rounded-full blur-3xl;
+      }
+      .overview-hero::after { @apply bg-brand-blue/10; }
+      .transport-hero::after { @apply bg-brand-orange/12; }
+      .collection-hero::after { @apply bg-emerald-200/40; }
+      .overview-hero #kpiGrid,
+      .transport-hero #transportStatus,
+      .collection-hero #collectionStatus {
+        @apply xl:grid-cols-3;
+      }
+      .overview-hero #kpiGrid .kpi:first-child,
+      .transport-hero #transportStatus .kpi:first-child,
+      .collection-hero #collectionStatus .kpi:first-child {
+        @apply md:col-span-2 xl:col-span-1 2xl:col-span-1 border-brand-blue/10 bg-[linear-gradient(135deg,#0054A6_0%,#0A66C2_100%)] text-white;
+      }
+      .overview-hero #kpiGrid .kpi:first-child .kpi-label,
+      .overview-hero #kpiGrid .kpi:first-child .kpi-note,
+      .transport-hero #transportStatus .kpi:first-child .kpi-label,
+      .transport-hero #transportStatus .kpi:first-child .kpi-note,
+      .collection-hero #collectionStatus .kpi:first-child .kpi-label,
+      .collection-hero #collectionStatus .kpi:first-child .kpi-note {
+        @apply text-white/75;
+      }
+      .overview-hero #kpiGrid .kpi:first-child .kpi-value,
+      .transport-hero #transportStatus .kpi:first-child .kpi-value,
+      .collection-hero #collectionStatus .kpi:first-child .kpi-value {
+        @apply text-white;
+      }
+      .overview-hero #kpiGrid .kpi:nth-child(2),
+      .transport-hero #transportStatus .kpi:nth-child(2),
+      .collection-hero #collectionStatus .kpi:nth-child(2) {
+        @apply border-brand-orange/20 bg-[linear-gradient(180deg,rgba(255,248,235,0.9),rgba(255,255,255,0.96))];
+      }
+      .overview-trend, .transport-trend, .collection-trend {
+        @apply border-brand-blue/10;
+      }
+      .overview-trend .monthly-compare,
+      .transport-trend .monthly-compare,
+      .collection-trend .monthly-compare {
+        @apply xl:grid-cols-3 2xl:grid-cols-4;
+      }
+      .overview-trend .kpi,
+      .transport-trend .kpi,
+      .collection-trend .kpi {
+        @apply min-h-[168px];
+      }
+      .overview-trend .kpi.scope,
+      .transport-trend .kpi.scope,
+      .collection-trend .kpi.scope {
+        @apply -translate-y-0.5;
+      }
+      .overview-shift .shift-cards,
+      .transport-driver-card .table-wrap,
+      .collection-payroll-card .table-wrap {
+        @apply relative;
+      }
+      .overview-shift {
+        @apply bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(240,246,255,0.82))];
+      }
+      .overview-peak {
+        @apply bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(255,250,240,0.82))];
+      }
+      .overview-peak .peak-grid {
+        @apply gap-4;
+      }
+      .overview-peak .peak-list {
+        @apply rounded-[20px] border border-slate-200/80 bg-white/75 p-3;
+      }
+      .transport-unit-card,
+      .transport-route-card,
+      .transport-driver-card,
+      .collection-detail-card,
+      .collection-payroll-card,
+      .collection-other-card {
+        @apply bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(248,250,253,0.92))];
+      }
+      .collection-mix-card {
+        @apply bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(244,250,247,0.88))];
+      }
+      .collection-mix-card .metric-list,
+      .overview-shift .shift-cards {
+        @apply relative;
+      }
+      .collection-mix-card .metric-row {
+        @apply border-emerald-100/70 bg-white/75;
+      }
+      .transport-unit-card .table-wrap,
+      .transport-route-card .table-wrap,
+      .transport-driver-card .table-wrap,
+      .collection-detail-card .table-wrap,
+      .collection-payroll-card .table-wrap,
+      .collection-other-card .table-wrap {
+        @apply shadow-[inset_0_1px_0_rgba(255,255,255,0.45)];
+      }
+      .transport-unit-card .section-head,
+      .transport-route-card .section-head,
+      .transport-driver-card .section-head,
+      .collection-detail-card .section-head,
+      .collection-payroll-card .section-head,
+      .collection-other-card .section-head {
+        @apply mb-4;
+      }
+      .transport-hero .kpi,
+      .collection-hero .kpi,
+      .overview-hero .kpi {
+        @apply min-h-[170px];
+      }
+      .overview-hero .section-head h2,
+      .transport-hero .section-head h2,
+      .collection-hero .section-head h2 {
+        @apply text-[1.55rem];
+      }
+      .overview-trend .kpi-value,
+      .transport-trend .kpi-value,
+      .collection-trend .kpi-value {
+        @apply text-[2rem];
+      }
+      .collection-payroll-card td strong,
+      .transport-driver-card td strong,
+      .transport-route-card td strong,
+      .transport-unit-card td strong {
+        @apply font-extrabold text-slate-900;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="loginOverlay" class="login-overlay">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="brand-mark">VN</div>
+        <div>
+          <p class="eyebrow">Đăng nhập</p>
+          <h1>Dashboard sản lượng theo ca</h1>
+        </div>
+      </div>
+      <p class="hero-text">Ứng dụng theo dõi sản lượng khai thác, quá giang, tiền lương và báo cáo theo bưu cục.</p>
+      <form id="loginForm" class="login-form">
+        <label>Tài khoản<input id="loginUser" type="text" value="admin" autocomplete="username"></label>
+        <label>Mật khẩu<input id="loginPassword" type="password" value="" autocomplete="current-password"></label>
+        <button type="submit" class="button primary">Đăng nhập</button>
+        <div id="loginMessage" class="form-note"></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="loadingOverlay" class="loading-overlay">
+    <div class="loading-card">
+      <div class="loading-spinner"></div>
+      <div id="loadingMessage" class="loading-copy">Đang tải dữ liệu...</div>
+    </div>
+  </div>
+
+  <div id="toastStack" class="toast-stack"></div>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-top">
+        <div class="sidebar-brand">
+          <div class="sidebar-brand-mark">VN</div>
+          <div class="sidebar-brand-copy">
+            <div class="sidebar-brand-title">VNPost</div>
+            <div class="sidebar-brand-subtitle">Điều hành sản lượng</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-body">
+        <p class="sidebar-section-title">Bưu cục</p>
+        <nav class="process-nav">
+          <section class="process-group">
+            <button class="process-tab active" data-module="production">
+              <span class="tab-icon">KT</span>
+              <span class="tab-label">Khai thác</span>
+            </button>
+            <div class="process-subnav">
+              <button class="process-subtab active" data-module="production">Sản lượng khai thác</button>
+              <button class="process-subtab" data-module="transit">Quá giang</button>
+            </div>
+          </section>
+          <button class="process-tab" data-module="transport">
+            <span class="tab-icon">VC</span>
+            <span class="tab-label">Vận chuyển</span>
+          </button>
+          <button class="process-tab" data-module="collection">
+            <span class="tab-icon">TG</span>
+            <span class="tab-label">Thu gom</span>
+          </button>
+          <button class="process-tab" data-module="delivery">
+            <span class="tab-icon">PH</span>
+            <span class="tab-label">Phát</span>
+          </button>
+        </nav>
+
+        <p class="sidebar-section-title">Tiện ích</p>
+        <nav class="module-nav utility-nav">
+          <button class="module-tab active" data-module="overview"><span class="tab-icon">DG</span><span class="tab-label">Dashboard Tổng Quan</span></button>
+          <button class="module-tab" data-module="today"><span class="tab-icon">HN</span><span class="tab-label">Hôm nay</span></button>
+          <button class="module-tab" data-module="wages"><span class="tab-icon">TL</span><span class="tab-label">Tiền lương</span></button>
+          <button class="module-tab" data-module="labor"><span class="tab-icon">LD</span><span class="tab-label">Lao động</span></button>
+          <button class="module-tab" data-module="downloads"><span class="tab-icon">TF</span><span class="tab-label">Tải file</span></button>
+          <button class="module-tab" data-module="data"><span class="tab-icon">DL</span><span class="tab-label">Dữ liệu</span></button>
+          <button id="adminTab" class="module-tab hidden" data-module="admin"><span class="tab-icon">QT</span><span class="tab-label">Quản trị user</span></button>
+        </nav>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-footer-card">Bưu điện TP Huế © 2026</div>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-breadcrumb">Hệ thống điều hành sản lượng <span class="crumb-dot"></span> Bưu điện TP Huế</div>
+
+        <div class="topbar-tools">
+          <label class="topbar-search">
+            <span class="search-icon"></span>
+            <input type="search" placeholder="Tìm kiếm nhanh...">
+          </label>
+
+          <div class="topbar-user">
+            <div class="user-meta">
+              <div class="user-role">Quản trị hệ thống</div>
+              <div id="sessionBadge" class="session-badge">Chưa đăng nhập</div>
+            </div>
+            <button id="logoutBtn" class="button ghost compact">Đăng xuất</button>
+          </div>
+        </div>
+      </header>
+
+      <main class="content-shell">
+        <section class="page-header">
+          <div class="page-heading">
+            <div class="page-kicker">VNPost Dashboard</div>
+            <h1 id="pageTitle">Dashboard Tổng Quan</h1>
+            <div class="page-meta-row">
+              <span id="pageOfficeChip" class="page-chip">Bưu điện TP Huế</span>
+              <span id="filterStatusMeta" class="page-meta-text">Đăng nhập để xem dữ liệu.</span>
+            </div>
+            <div id="filterStatus" class="page-scope">Chưa tải dữ liệu</div>
+          </div>
+
+          <div id="officeCapabilityChips" class="capability-row"></div>
+
+          <div class="page-actions">
+            <button id="headerActionDownload" class="button ghost action-button">Xuất báo cáo</button>
+            <button id="headerActionData" class="button primary action-button">Đọc Data Excel</button>
+          </div>
+        </section>
+
+        <section class="filter-card">
+          <div class="filter-card-head">
+            <div class="filter-card-title">Bộ lọc dữ liệu</div>
+            <button id="resetFiltersBtn" class="filter-reset" type="button">Xóa lọc</button>
+          </div>
+
+          <div class="filter-grid">
+            <label class="filter-field">Bưu cục<select id="officeFilter"></select></label>
+            <label class="filter-field">Tháng<select id="monthFilter"></select></label>
+            <label class="filter-field">Ngày<select id="dayFilter"></select></label>
+            <label class="filter-field">Ca<select id="shiftFilter"></select></label>
+          </div>
+        </section>
+
+        <div class="dashboard">
+          <section class="card span-12 module-panel overview-hero" data-module="overview">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Tổng quan</p>
+                <h2>Chỉ số vận hành chính</h2>
+              </div>
+            </div>
+            <div id="kpiGrid" class="kpi-grid"></div>
+          </section>
+
+          <section class="card span-12 module-panel overview-trend" data-module="overview">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">So sánh tháng</p>
+                <h2>Biến động giữa các tháng</h2>
+              </div>
+            </div>
+            <div id="monthlyCompare" class="monthly-compare"></div>
+          </section>
+
+          <section class="card span-7 module-panel overview-shift" data-module="overview">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Tải theo ca</p>
+                <h2>Tỷ trọng từng ca</h2>
+              </div>
+            </div>
+            <div id="shiftCards" class="shift-cards"></div>
+          </section>
+
+          <section class="card span-5 module-panel overview-peak" data-module="overview">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Biểu đồ tháng</p>
+                <h2>So sánh sản lượng giữa các tháng</h2>
+              </div>
+            </div>
+            <div id="monthlyTrendChart" class="stack"></div>
+          </section>
+
+          <section class="card span-12 module-panel" data-module="production">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Sản lượng</p>
+                <h2>Trạng thái theo bộ lọc</h2>
+              </div>
+            </div>
+            <div id="productionStatus" class="module-status-grid"></div>
+          </section>
+
+          <section class="card span-8 module-panel" data-module="production">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Theo ngày</p>
+                <h2>Sản lượng và quá giang theo ca</h2>
+              </div>
+            </div>
+            <div id="dailyBars" class="daily-bars"></div>
+          </section>
+
+          <section class="card span-4 module-panel" data-module="production">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Cơ cấu</p>
+                <h2>Top loại dịch vụ</h2>
+              </div>
+            </div>
+            <div id="itemMix" class="metric-list"></div>
+          </section>
+
+          <section class="card span-12 module-panel" data-module="transit">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Quá giang</p>
+                <h2>Trạng thái theo bộ lọc</h2>
+              </div>
+            </div>
+            <div id="transitStatus" class="module-status-grid"></div>
+          </section>
+
+          <section class="card span-4 module-panel" data-module="transit">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Dịch vụ</p>
+                <h2>Cơ cấu quá giang</h2>
+              </div>
+            </div>
+            <div id="transitMix" class="metric-list"></div>
+          </section>
+
+          <section class="card span-8 module-panel" data-module="transit">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Tuyến</p>
+                <h2>Top tuyến quá giang</h2>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tuyến</th>
+                    <th>Dịch vụ</th>
+                    <th>Số túi</th>
+                    <th>Số lượng</th>
+                    <th>Khối lượng (kg)</th>
+                  </tr>
+                </thead>
+                <tbody id="routesTable"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card span-12 module-panel transport-hero" data-module="transport">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Vận chuyển</p>
+                <h2>Tổng quan km, kg và tiền VCC2</h2>
+              </div>
+            </div>
+            <div id="transportStatus" class="module-status-grid"></div>
+          </section>
+
+          <section class="card span-12 module-panel transport-trend" data-module="transport">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">So sánh tháng</p>
+                <h2>Biến động vận chuyển theo tháng</h2>
+              </div>
+            </div>
+            <div id="transportCompare" class="monthly-compare"></div>
+          </section>
+
+          <section class="card span-12 module-panel transport-unit-card" data-module="transport">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Đơn vị vận hành</p>
+                <h2>Chi tiết theo bưu cục vận hành</h2>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Đơn vị</th>
+                    <th>Đường thư</th>
+                    <th>Lái xe</th>
+                    <th>Chuyến</th>
+                    <th>Km</th>
+                    <th>Kg</th>
+                    <th>Tiền km</th>
+                    <th>Tiền kg</th>
+                    <th>Tổng</th>
+                  </tr>
+                </thead>
+                <tbody id="transportUnitsTable"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card span-12 module-panel transport-route-card" data-module="transport">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Đường thư</p>
+                <h2>Chi tiết theo đường thư vận chuyển</h2>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Đường thư</th>
+                    <th>Đơn vị</th>
+                    <th>Lái xe</th>
+                    <th>Chuyến</th>
+                    <th>Km</th>
+                    <th>Kg</th>
+                    <th>Tổng</th>
+                  </tr>
+                </thead>
+                <tbody id="transportRoutesTable"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card span-12 module-panel transport-driver-card" data-module="transport">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Lái xe</p>
+                <h2>Chi tiết theo lái xe vận chuyển</h2>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Lái xe</th>
+                    <th>Đơn vị chính</th>
+                    <th>Số đơn vị</th>
+                    <th>Đường thư</th>
+                    <th>Chuyến</th>
+                    <th>Km</th>
+                    <th>Kg</th>
+                    <th>Tổng</th>
+                  </tr>
+                </thead>
+                <tbody id="transportDriversTable"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card span-12 module-panel collection-hero" data-module="collection">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Thu gom</p>
+                <h2>Tổng quan sản lượng thu gom</h2>
+              </div>
+            </div>
+            <div id="collectionStatus" class="module-status-grid"></div>
+          </section>
+
+          <section class="card span-12 module-panel collection-trend hidden" data-module="collection">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">So sánh tháng</p>
+                <h2>Biến động thu gom theo tháng</h2>
+              </div>
+            </div>
+            <div id="collectionCompare" class="monthly-compare"></div>
+          </section>
+
+          <section class="card span-12 module-panel collection-payroll-card" data-module="collection">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Tiền công</p>
+                <h2>Tiền công thu gom theo lao động</h2>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Lao động</th>
+                    <th>HRM</th>
+                    <th>Loại hợp đồng</th>
+                    <th>Phương tiện</th>
+                    <th>Sản lượng</th>
+                    <th>Tiền công</th>
+                  </tr>
+                </thead>
+                <tbody id="collectionEmployeeWagesTable"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card span-12 module-panel collection-other-card" data-module="collection">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Ngoài danh mục</p>
+                <h2>Bưu cục ngoài danh mục thống kê</h2>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Mã nguồn</th>
+                    <th>Bưu cục</th>
+                    <th>Sản lượng</th>
+                    <th>&lt;=2kg</th>
+                    <th>&gt;2kg</th>
+                    <th>Tiền công</th>
+                  </tr>
+                </thead>
+                <tbody id="collectionOtherOfficesTable"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card span-12 module-panel" data-module="delivery">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Phát</p>
+                <h2>Sản lượng và tiền lương phát</h2>
+              </div>
+            </div>
+            <div id="deliveryStatus" class="module-status-grid hidden"></div>
+
+            <div class="grid-2 top-gap">
+              <section class="subcard">
+                <div class="section-head compact">
+                  <div>
+                    <p class="section-kicker">So sánh tháng</p>
+                    <h3>Biến động phát theo tháng</h3>
+                  </div>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Tháng</th>
+                        <th>Sản lượng</th>
+                        <th>Tiền lương</th>
+                        <th>Biến động SL</th>
+                        <th>Biến động lương</th>
+                      </tr>
+                    </thead>
+                    <tbody id="deliveryMonthlyTable"></tbody>
+                  </table>
+                </div>
+              </section>
+
+              <section class="subcard hidden">
+                <div class="section-head compact">
+                  <div>
+                    <p class="section-kicker">Dịch vụ phát</p>
+                    <h3>Cơ cấu dịch vụ và tiền lương</h3>
+                  </div>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Dịch vụ</th>
+                        <th>Nhóm</th>
+                        <th>Sản lượng</th>
+                        <th>Kg</th>
+                        <th>Tiền lương</th>
+                      </tr>
+                    </thead>
+                    <tbody id="deliveryServiceTable"></tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+
+            <div class="grid-2 top-gap">
+              <section class="subcard hidden">
+                <div class="section-head compact">
+                  <div>
+                    <p class="section-kicker">Theo tuyến</p>
+                    <h3>Sản lượng và lương theo tuyến phát</h3>
+                  </div>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Mã tuyến</th>
+                        <th>Tuyến phát</th>
+                        <th>Nhóm tuyến</th>
+                        <th>Bưu tá</th>
+                        <th>Sản lượng</th>
+                        <th>Kg</th>
+                        <th>Tiền lương</th>
+                      </tr>
+                    </thead>
+                    <tbody id="deliveryRouteTable"></tbody>
+                  </table>
+                </div>
+              </section>
+
+              <section class="subcard">
+                <div class="section-head compact">
+                  <div>
+                    <p class="section-kicker">Theo lao động</p>
+                    <h3>Tiền lương phát theo bưu tá</h3>
+                  </div>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Mã HRM</th>
+                        <th>Bưu tá</th>
+                        <th>Mã bưu tá</th>
+                        <th>Số tuyến</th>
+                        <th>Sản lượng</th>
+                        <th>Kg</th>
+                        <th>Tiền lương</th>
+                      </tr>
+                    </thead>
+                    <tbody id="deliveryEmployeeTable"></tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+          </section>
+
+          <section class="card span-12 module-panel" data-module="today">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Hôm nay</p>
+                <h2>Sản lượng ngày hiện tại</h2>
+              </div>
+            </div>
+            <div id="todayStatus" class="module-status-grid"></div>
+            <div id="todayShiftGrid" class="shift-cards top-gap"></div>
+          </section>
+
+          <section class="card span-12 module-panel" data-module="wages">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Tiền lương</p>
+                <h2>Tiền lương theo công đoạn của bưu cục</h2>
+              </div>
+              <div class="page-actions">
+                <a id="wageV2ExportLink" class="button ghost" href="#" download>Xuất bảng lương</a>
+              </div>
+            </div>
+            <div id="wageStatus" class="module-status-grid"></div>
+            <div class="table-wrap top-gap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Công đoạn</th>
+                    <th>Bưu cục</th>
+                    <th>Tháng</th>
+                    <th>Số lao động</th>
+                    <th>Sản lượng</th>
+                    <th>Khối lượng (kg)</th>
+                    <th>Số chuyến</th>
+                    <th>Tổng lương</th>
+                    <th>Ghi chú</th>
+                  </tr>
+                </thead>
+                <tbody id="wageProcessSummary"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card span-12 module-panel" data-module="wages">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Biến động lương</p>
+                <h2>Tăng giảm lương và nguyên nhân</h2>
+              </div>
+            </div>
+            <div class="table-wrap wage-variance-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th rowspan="2">Lao động</th>
+                    <th rowspan="2">Chức danh</th>
+                    <th colspan="5" class="text-center">Sản lượng các công đoạn</th>
+                    <th rowspan="2">Tổng tháng này</th>
+                    <th rowspan="2">Tổng tháng trước</th>
+                    <th rowspan="2">Chênh lệch</th>
+                    <th rowspan="2">Nguyên nhân</th>
+                  </tr>
+                  <tr>
+                    <th>Khai thác</th>
+                    <th>Quá giang<br><span class="th-note">(bốc xếp)</span></th>
+                    <th>Thu gom</th>
+                    <th>Vận chuyển</th>
+                    <th>Phát</th>
+                  </tr>
+                </thead>
+                <tbody id="wageVarianceTable"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card span-12 module-panel" data-module="wages">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Phiếu lương</p>
+                <h2>Phiếu lương chi tiết từng lao động</h2>
+              </div>
+              <div class="page-actions">
+                <label class="filter-field">
+                  Lao động
+                  <select id="wageEmployeeSelect"></select>
+                </label>
+                <a id="wagePayslipExportLink" class="button primary" href="#" download>Xuất phiếu lương</a>
+              </div>
+            </div>
+            <div id="wagePayslipSummary" class="top-gap"></div>
+            <div class="table-wrap top-gap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Công đoạn</th>
+                    <th>Sản lượng</th>
+                    <th>Kg</th>
+                    <th>Chuyến</th>
+                    <th>Lương tháng này</th>
+                    <th>Lương tháng trước</th>
+                    <th>Chênh lệch</th>
+                    <th>Ghi chú</th>
+                  </tr>
+                </thead>
+                <tbody id="wagePayslipProcessTable"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card span-12 module-panel" data-module="labor">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Lao động</p>
+                <h2>Danh sách lao động theo bưu cục</h2>
+              </div>
+            </div>
+            <div id="laborSummary" class="module-status-grid"></div>
+            <div class="table-wrap top-gap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tên BCVH</th>
+                    <th>Mã HRM</th>
+                    <th>Tên lao động</th>
+                    <th>Số điện thoại</th>
+                    <th>Chức danh</th>
+                  </tr>
+                </thead>
+                <tbody id="laborTable"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card span-12 module-panel" data-module="downloads">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Tải file</p>
+                <h2>Tải file tổng hợp theo bưu cục và tháng</h2>
+              </div>
+            </div>
+            <div class="status-box compact">
+              <div class="panel-label">Cách dùng</div>
+              <div class="muted">Chọn bưu cục và tháng, hệ thống sẽ tải về một file Excel gộp tất cả công đoạn đang có dữ liệu của bưu cục đó.</div>
+            </div>
+            <div class="filter-grid top-gap">
+              <label class="filter-field">
+                Bưu cục
+                <select id="downloadOfficeFilter"></select>
+              </label>
+              <label class="filter-field">
+                Thời gian
+                <select id="downloadPeriodFilter"></select>
+              </label>
+              <div class="filter-field">
+                <span>Thao tác</span>
+                <a id="downloadNowBtn" class="button primary" href="#" download>Tải báo cáo đã chọn</a>
+              </div>
+            </div>
+            <div id="downloadSelectionSummary" class="module-status-grid top-gap"></div>
+            <div id="downloadGroupList" class="monthly-compare top-gap"></div>
+          </section>
+
+          <section class="card span-12 module-panel" data-module="data">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Dữ liệu</p>
+                <h2>Nguồn dữ liệu và trạng thái cập nhật</h2>
+              </div>
+            </div>
+            <div id="systemInfo" class="info-grid"></div>
+          </section>
+
+          <section class="card span-12 module-panel hidden" data-module="admin">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Quản trị</p>
+                <h2>Quản trị người dùng</h2>
+              </div>
+            </div>
+            <div class="admin-layout">
+              <div>
+                <div id="adminUsers" class="admin-users"></div>
+              </div>
+              <div>
+                <form id="userAdminForm" class="admin-form">
+                  <input id="adminMode" type="hidden" value="create">
+                  <input id="adminOriginalUsername" type="hidden" value="">
+                  <label>Tên đăng nhập<input id="adminUsername" type="text" autocomplete="off"></label>
+                  <label>Mật khẩu<input id="adminPassword" type="password" autocomplete="new-password"></label>
+                  <label>Bưu cục mặc định<select id="adminDefaultOffice"></select></label>
+                  <div>
+                    <div class="panel-label">Bưu cục được phép xem</div>
+                    <div id="adminOfficeOptions" class="checkbox-list"></div>
+                  </div>
+                  <div class="admin-actions">
+                    <button type="submit" class="button primary">Lưu user</button>
+                    <button id="adminResetBtn" type="button" class="button ghost">Làm mới form</button>
+                    <button id="adminDeleteBtn" type="button" class="button ghost">Xóa user</button>
+                  </div>
+                  <div id="adminMessage" class="form-note"></div>
+                </form>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script type="module" src="/static/js/app.js?v=20260429a"></script>
+</body>
+</html>
+
+
+
+
+
+
+

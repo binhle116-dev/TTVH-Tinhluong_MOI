@@ -1,0 +1,17 @@
+export const state = {
+  auth: null,
+  month: "",
+  day: "",
+  shift: "",
+  activeModule: "overview",
+  filters: null,
+  overview: null,
+  monthlyComparison: [],
+  summary: null,
+  daily: [],
+  mix: null,
+  routes: [],
+  staff: null,
+  files: [],
+  monthlyItemFiles: [],
+};
