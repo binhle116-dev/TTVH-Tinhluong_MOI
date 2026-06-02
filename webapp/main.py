@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import base64
 import csv
 import calendar
+import hashlib
+import hmac
 import io
 import os
 import json
@@ -61,15 +64,23 @@ def env_configured(name: str) -> bool:
     return bool(env_text(name))
 
 
+def env_bool(name: str, default: bool = False) -> bool:
+    value = env_text(name)
+    if not value:
+        return default
+    return value.lower() in {"1", "true", "yes", "on"}
+
+
 STATIC_DIR = BASE_DIR / "static"
 CONFIG_FILE = BASE_DIR / "config.json"
 SQLCMD_PATH = env_path("SQLCMD_PATH", Path("sqlcmd"))
 KHL_DEFAULT_FILE = env_path("KHL_FILE_PATH", BASE_DIR / "data" / "KHL.xlsx")
 WAREHOUSE_DB_NAME = env_text("WAREHOUSE_DB_NAME", "TTVH_OPERATION_WAREHOUSE")
-USE_WAREHOUSE_DB = True
-DEFAULT_SQL_SERVER = env_text("SQL_SERVER")
-DEFAULT_SQL_USERNAME = env_text("SQL_USERNAME")
-DEFAULT_SQL_PASSWORD = env_text("SQL_PASSWORD")
+USE_WAREHOUSE_DB = env_bool("USE_WAREHOUSE_DB", True)
+APP_COOKIE_SECURE = env_bool("APP_COOKIE_SECURE", False)
+DEFAULT_SQL_SERVER = env_text("DEFAULT_SQL_SERVER", env_text("SQL_SERVER"))
+DEFAULT_SQL_USERNAME = env_text("DEFAULT_SQL_USERNAME", env_text("SQL_USERNAME"))
+DEFAULT_SQL_PASSWORD = env_text("DEFAULT_SQL_PASSWORD", env_text("SQL_PASSWORD"))
 PRICING_FILE = env_path("PRICING_FILE", ROOT_DIR / "data" / "pricing.xlsx")
 LABOR_FILE = env_path("LABOR_FILE", ROOT_DIR / "data" / "labor.xlsx")
 KTC1_SHIFT_SCHEDULE_FILE = env_path("KTC1_SHIFT_SCHEDULE_FILE", ROOT_DIR / "data" / "ktc1_shift_schedule.xlsx")
@@ -80,7 +91,7 @@ DELIVERY_DATA_DIR = env_path("DELIVERY_DATA_DIR", TRANSPORT_DATA_DIR)
 COLLECTION_DATA_DIR = env_path("COLLECTION_DATA_DIR", ROOT_DIR / "data" / "collection")
 COLLECTION_FILE_GLOB = "*.xlsx"
 COLLECTION_GOOGLE_SHEET_ID = env_text("COLLECTION_GOOGLE_SHEET_ID")
-COLLECTION_GOOGLE_GID = "0"
+COLLECTION_GOOGLE_GID = env_text("COLLECTION_GOOGLE_GID", "0")
 COLLECTION_GOOGLE_EXPORT_URL = f"https://docs.google.com/spreadsheets/d/{COLLECTION_GOOGLE_SHEET_ID}/export?format=csv&gid={COLLECTION_GOOGLE_GID}"
 COLLECTION_GOOGLE_WORKBOOK_URL = f"https://docs.google.com/spreadsheets/d/{COLLECTION_GOOGLE_SHEET_ID}/export?format=xlsx"
 TRANSPORT_RATE_PER_KM = 1693.0
@@ -101,19 +112,22 @@ DEFAULT_CONFIG = {
         "users": [
             {
                 "username": "admin",
-                "password": "change_me",
+                "password_hash": "pbkdf2_sha256$260000$e5eb0b26513768ae6731fb79d0169824$03kT4srJkhHd8U8aR/K+gIAUwrHRRLFSDaESg6xhCY0=",
+                "password_note": "Sample password is change_me_now. Change immediately after first local setup.",
                 "allowed_offices": ["530100", "535470"],
                 "default_office": "530100",
             },
             {
                 "username": "bcktc1",
-                "password": "change_me",
+                "password_hash": "pbkdf2_sha256$260000$e5eb0b26513768ae6731fb79d0169824$03kT4srJkhHd8U8aR/K+gIAUwrHRRLFSDaESg6xhCY0=",
+                "password_note": "Sample password is change_me_now. Change immediately after first local setup.",
                 "allowed_offices": ["530100"],
                 "default_office": "530100",
             },
             {
                 "username": "bcvhhuongtra",
-                "password": "change_me",
+                "password_hash": "pbkdf2_sha256$260000$e5eb0b26513768ae6731fb79d0169824$03kT4srJkhHd8U8aR/K+gIAUwrHRRLFSDaESg6xhCY0=",
+                "password_note": "Sample password is change_me_now. Change immediately after first local setup.",
                 "allowed_offices": ["535470"],
                 "default_office": "535470",
             },
@@ -241,9 +255,36 @@ class UserUpsertPayload(BaseModel):
     default_office: str
 
 
+PASSWORD_HASH_PREFIX = "pbkdf2_sha256"
+PASSWORD_HASH_ITERATIONS = 260_000
+
+
+def hash_password(password: str) -> str:
+    salt = secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), PASSWORD_HASH_ITERATIONS)
+    return f"{PASSWORD_HASH_PREFIX}${PASSWORD_HASH_ITERATIONS}${salt}${base64.b64encode(digest).decode('ascii')}"
+
+
+def verify_password(password: str, user: dict) -> bool:
+    stored_hash = str(user.get("password_hash") or "")
+    if stored_hash.startswith(f"{PASSWORD_HASH_PREFIX}$"):
+        try:
+            _, iterations, salt, expected = stored_hash.split("$", 3)
+            digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), int(iterations))
+            actual = base64.b64encode(digest).decode("ascii")
+            return hmac.compare_digest(actual, expected)
+        except (ValueError, TypeError):
+            return False
+    return hmac.compare_digest(password, str(user.get("password") or ""))
+
+
 def ensure_app_files() -> None:
     if not CONFIG_FILE.exists():
-        CONFIG_FILE.write_text(json.dumps(DEFAULT_CONFIG, indent=2, ensure_ascii=False), encoding="utf-8")
+        example_file = BASE_DIR / "config.example.json"
+        if example_file.exists():
+            CONFIG_FILE.write_text(example_file.read_text(encoding="utf-8"), encoding="utf-8")
+        else:
+            CONFIG_FILE.write_text(json.dumps(DEFAULT_CONFIG, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
 def load_config() -> dict:
@@ -256,19 +297,21 @@ def load_config() -> dict:
         auth["users"] = [
             {
                 "username": username,
-                "password": password,
+                "password_hash": hash_password(password),
                 "allowed_offices": list(OFFICES.keys()),
                 "default_office": "530100",
             },
             {
                 "username": "bcktc1",
-                "password": "change_me",
+                "password_hash": hash_password("change_me_now"),
+                "password_note": "Sample password is change_me_now. Change immediately after first local setup.",
                 "allowed_offices": ["530100"],
                 "default_office": "530100",
             },
             {
                 "username": "bcvhhuongtra",
-                "password": "change_me",
+                "password_hash": hash_password("change_me_now"),
+                "password_note": "Sample password is change_me_now. Change immediately after first local setup.",
                 "allowed_offices": ["535470"],
                 "default_office": "535470",
             },
@@ -297,6 +340,11 @@ def get_auth_users() -> list[dict]:
         user = dict(raw)
         username = str(user.get("username") or "").strip()
         allowed = [str(code) for code in user.get("allowed_offices", []) if str(code) in BUSINESS_OFFICES]
+
+        if user.get("password") and not user.get("password_hash"):
+            user["password_hash"] = hash_password(str(user.get("password")))
+            user.pop("password", None)
+            changed = True
 
         if username == "admin":
             if set(allowed) != set(all_offices):
@@ -6223,6 +6271,7 @@ def safe_exists(path: Path) -> bool:
 def api_health() -> dict:
     return {
         "status": "OK",
+        "message": "Application is running",
         "app": "VNPost Dieu hanh san luong",
         "env": env_text("APP_ENV", "local"),
         "date": CURRENT_DATE.isoformat(),
@@ -6235,14 +6284,19 @@ def api_health_config() -> dict:
         status_item("APP_ENV", env_configured("APP_ENV")),
         status_item("APP_HOST", env_configured("APP_HOST")),
         status_item("APP_PORT", env_configured("APP_PORT")),
+        status_item("APP_COOKIE_SECURE", env_configured("APP_COOKIE_SECURE")),
         status_item("SQLCMD_PATH_OR_PATH", bool(resolve_sqlcmd_command())),
-        status_item("SQL_SERVER", env_configured("SQL_SERVER")),
-        status_item("SQL_USERNAME", env_configured("SQL_USERNAME")),
-        status_item("SQL_PASSWORD", env_configured("SQL_PASSWORD")),
+        status_item("DEFAULT_SQL_SERVER", env_configured("DEFAULT_SQL_SERVER") or env_configured("SQL_SERVER")),
+        status_item("DEFAULT_SQL_USERNAME", env_configured("DEFAULT_SQL_USERNAME") or env_configured("SQL_USERNAME")),
+        status_item("DEFAULT_SQL_PASSWORD", env_configured("DEFAULT_SQL_PASSWORD") or env_configured("SQL_PASSWORD")),
         status_item("WAREHOUSE_DB_NAME", env_configured("WAREHOUSE_DB_NAME")),
+        status_item("USE_WAREHOUSE_DB", env_configured("USE_WAREHOUSE_DB")),
+        status_item("COLLECTION_GOOGLE_SHEET_ID", env_configured("COLLECTION_GOOGLE_SHEET_ID")),
+        status_item("COLLECTION_GOOGLE_GID", env_configured("COLLECTION_GOOGLE_GID")),
     ]
     return {
         "status": health_status(items),
+        "message": "Configuration presence check completed",
         "items": items,
         "notes": ["Secret values are intentionally not returned."],
     }
@@ -6263,6 +6317,7 @@ def api_health_files() -> dict:
     ]
     return {
         "status": health_status(items),
+        "message": "Runtime file presence check completed",
         "items": items,
         "notes": ["Only file presence is returned; paths and data contents are hidden."],
     }
@@ -6271,12 +6326,16 @@ def api_health_files() -> dict:
 @app.get("/api/health/warehouse")
 def api_health_warehouse() -> dict:
     if not USE_WAREHOUSE_DB:
-        return {"status": "WARN", "items": [{"name": "warehouse", "status": "WARN"}]}
+        return {"status": "WARN", "message": "Warehouse is disabled", "items": [{"name": "warehouse", "status": "WARN"}]}
     try:
         ready = warehouse_ready()
     except Exception:
-        return {"status": "ERROR", "items": [{"name": "warehouse", "status": "ERROR"}]}
-    return {"status": "OK" if ready else "WARN", "items": [{"name": "warehouse", "status": "OK" if ready else "WARN"}]}
+        return {"status": "ERROR", "message": "Warehouse check failed", "items": [{"name": "warehouse", "status": "ERROR"}]}
+    return {
+        "status": "OK" if ready else "WARN",
+        "message": "Warehouse is ready" if ready else "Warehouse is not ready",
+        "items": [{"name": "warehouse", "status": "OK" if ready else "WARN"}],
+    }
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -6297,7 +6356,7 @@ def api_login(payload: LoginPayload) -> JSONResponse:
         (
             user
             for user in get_auth_users()
-            if payload.username == user.get("username") and payload.password == user.get("password")
+            if payload.username == user.get("username") and verify_password(payload.password, user)
         ),
         None,
     )
@@ -6313,7 +6372,7 @@ def api_login(payload: LoginPayload) -> JSONResponse:
     }
     app.state.sessions[token] = session_user
     response = JSONResponse({"ok": True, "username": session_user["username"]})
-    response.set_cookie(key="auth_token", value=token, httponly=True, samesite="lax", max_age=60 * 60 * 12)
+    response.set_cookie(key="auth_token", value=token, httponly=True, secure=APP_COOKIE_SECURE, samesite="lax", max_age=60 * 60 * 12)
     return response
 
 
@@ -6620,7 +6679,7 @@ def api_create_user(payload: UserUpsertPayload, user: dict = Depends(require_aut
     users.append(
         {
             "username": payload.username.strip(),
-            "password": payload.password,
+            "password_hash": hash_password(payload.password),
             "allowed_offices": allowed,
             "default_office": payload.default_office,
         }
@@ -6646,7 +6705,8 @@ def api_update_user(username: str, payload: UserUpsertPayload, user: dict = Depe
     target["allowed_offices"] = allowed
     target["default_office"] = payload.default_office
     if payload.password:
-        target["password"] = payload.password
+        target["password_hash"] = hash_password(payload.password)
+        target.pop("password", None)
     save_auth_users(users)
     return {"ok": True}
 

@@ -15,6 +15,21 @@ Webapp FastAPI dung de theo doi san luong van hanh, cong doan, lao dong va tien 
 2. Tao file `.env` tu `.env.example`.
 3. Dien cac bien can thiet trong `.env`; khong commit file `.env`.
 4. Tao `webapp\config.json` tu `webapp\config.example.json`; khong commit file `webapp\config.json`.
+5. Doi ngay mat khau mau trong `webapp\config.json` truoc khi dung that.
+
+Bien cau hinh chinh:
+
+```text
+APP_ENV=local
+APP_HOST=127.0.0.1
+APP_PORT=8501
+APP_COOKIE_SECURE=false
+DEFAULT_SQL_SERVER=
+DEFAULT_SQL_USERNAME=
+DEFAULT_SQL_PASSWORD=
+WAREHOUSE_DB_NAME=TTVH_OPERATION_WAREHOUSE
+USE_WAREHOUSE_DB=true
+```
 
 ## Chay local
 
@@ -44,6 +59,37 @@ http://127.0.0.1:8501/
 
 Script local se tu tao `.venv`, cai `requirements.txt` khi can, tao `logs/`, chay Uvicorn tren `127.0.0.1:8501` va mo trinh duyet.
 
+## Chay LAN
+
+Chi chay LAN sau khi local va health check da on dinh.
+
+PowerShell:
+
+```powershell
+.\start_webapp_lan.ps1
+```
+
+Mac dinh LAN bind:
+
+```text
+0.0.0.0:8501
+```
+
+Neu `.env` co `APP_HOST` hoac `APP_PORT`, script LAN se dung gia tri trong `.env`.
+
+Link LAN:
+
+```text
+http://<IP-noi-bo-cua-may-chay-app>:8501/
+```
+
+Truoc khi chay LAN:
+
+- Dat `APP_HOST=0.0.0.0` trong `.env` neu muon may khac trong LAN truy cap.
+- Kiem tra firewall cho port `8501`.
+- Dat `APP_COOKIE_SECURE=false` khi chay HTTP noi bo; chi dat `true` khi co HTTPS.
+- Dam bao `.env` va `webapp\config.json` chi nam tren may chay app.
+
 ## Kiem tra health
 
 ```text
@@ -53,25 +99,20 @@ http://127.0.0.1:8501/api/health/files
 http://127.0.0.1:8501/api/health/warehouse
 ```
 
-Health API chi tra ve trang thai `OK`, `WARN`, `ERROR`; khong tra ve mat khau, token, path that cua file runtime, hay du lieu noi bo.
-
-## Chuan bi truoc khi chay LAN
-
-- Xac nhan local chay on dinh truoc.
-- Dien `.env` bang cau hinh noi bo phu hop cho may chay LAN.
-- Kiem tra `SQLCMD_PATH`, `SQL_SERVER`, `SQL_USERNAME`, `SQL_PASSWORD` tren may LAN.
-- Kiem tra cac bien duong dan runtime: `KHL_FILE_PATH`, `PRICING_FILE`, `LABOR_FILE`, `TRANSPORT_DATA_DIR`, `DELIVERY_DATA_DIR`, `COLLECTION_DATA_DIR`.
-- Kiem tra firewall cho port `8501`.
-- Chi dung `start_webapp_lan.ps1` sau khi da xoa hard-code path/IP hoac chuyen sang doc tu `.env`.
-- Khong dua `.env`, `webapp/config.json`, file Excel that, bao cao noi bo, du lieu luong/nhan su vao commit.
+Health API chi tra ve `OK`, `WARN`, `ERROR`, message va cac ten hang muc kiem tra. API khong tra ve mat khau, token, SQL password, du lieu luong/nhan su hoac noi dung file runtime.
 
 ## KHL dashboard
 
 - Dat `KHL_FILE_PATH` trong `.env` de tro den file KHL runtime.
 - Mo `http://127.0.0.1:8501/khl` sau khi dang nhap.
 
-## Ghi chu bao mat
+## Quy tac khong commit
 
-- `.env` va `webapp/config.json` la file local/private.
-- Repo chi nen chua source code, cau hinh mau va du lieu mau khong nhay cam.
-- Khong commit mat khau, token, so dien thoai, du lieu luong, du lieu nhan su hoac file Office that.
+Khong commit cac file/thong tin sau:
+
+- `.env`
+- `webapp/config.json`
+- file Excel/PDF/DOCX/ZIP/RAR/7Z that
+- du lieu luong, du lieu nhan su, so dien thoai
+- mat khau, token, SQL Server noi bo, Google Sheet ID that
+- thu muc `data/`, `backup/`, `exports/`, `logs/`, `temp/`
