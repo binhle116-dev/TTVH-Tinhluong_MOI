@@ -17,7 +17,6 @@ import pandas as pd
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from starlette.background import BackgroundTask
 
 from .auth import (
     AUTH_SESSIONS,
@@ -50,9 +49,9 @@ from .offices import (
     normalize_office,
     resolve_user_business_office,
     resolve_user_office,
-    resolve_user_sql_office,
 )
 from .routers.auth_routes import router as auth_router
+from .routers.reports import register_report_dependencies, router as reports_router
 from .routers.system import register_system_dependencies, router as system_router
 from .services.availability import (
     available_months_for_module,
@@ -5995,7 +5994,22 @@ register_system_dependencies(
     build_system_info=build_system_info,
     build_data_status=build_data_status,
 )
+register_report_dependencies(
+    build_downloads=build_downloads,
+    create_bundle_report=create_bundle_report,
+    create_item_report=create_item_report,
+    create_transit_report=create_transit_report,
+    create_transport_report=create_transport_report,
+    create_collection_report=create_collection_report,
+    create_delivery_report=create_delivery_report,
+    create_payroll_report=create_payroll_report,
+    create_payroll_v2_report=create_payroll_v2_report,
+    create_employee_payslip_report=create_employee_payslip_report,
+    normalize_month=normalize_month,
+    current_year_provider=lambda: CURRENT_YEAR,
+)
 app.include_router(auth_router)
+app.include_router(reports_router)
 app.include_router(system_router)
 
 
@@ -6124,79 +6138,6 @@ def api_collection(
 def api_labor_directory(office: str | None = Query(default=None), user: dict = Depends(require_auth)) -> dict:
     business = resolve_user_business_office(user, office)
     return build_labor_directory(business["code"])
-
-
-@app.get("/api/downloads")
-def api_downloads(office: str | None = Query(default=None), user: dict = Depends(require_auth)) -> list[dict]:
-    business = resolve_user_business_office(user, office)
-    return build_downloads(business["code"])
-
-
-@app.get("/api/download-report")
-def api_download_report(
-    office: str | None = Query(default=None),
-    kind: str = Query(...),
-    month: int = Query(..., ge=1, le=12),
-    user: dict = Depends(require_auth),
-) -> FileResponse:
-    business = resolve_user_business_office(user, office)
-    report_month = normalize_month(month)
-    if kind not in {"item", "transit", "transport", "collection", "delivery", "payroll", "payroll_v2", "bundle"}:
-        raise HTTPException(status_code=400, detail="kind không hợp lệ")
-
-    if kind == "bundle":
-        file_path = create_bundle_report(report_month, business["code"])
-        filename = f"bao_cao_tong_hop_{business['code']}_{report_month:02d}_{CURRENT_YEAR}.xlsx"
-    elif kind == "item":
-        _, office_config = resolve_user_sql_office(user, business["code"], "báo cáo sản lượng")
-        file_path = create_item_report(office_config, report_month)
-        filename = f"san_luong_{business['code']}_{report_month:02d}_{CURRENT_YEAR}.xlsx"
-    elif kind == "transit":
-        _, office_config = resolve_user_sql_office(user, business["code"], "báo cáo quá giang")
-        file_path = create_transit_report(office_config, report_month)
-        filename = f"qua_giang_{business['code']}_{report_month:02d}_{CURRENT_YEAR}.xlsx"
-    elif kind == "collection":
-        file_path = create_collection_report(report_month, business["code"])
-        filename = f"thu_gom_{business['code']}_{report_month:02d}_{CURRENT_YEAR}.xlsx"
-    elif kind == "delivery":
-        file_path = create_delivery_report(report_month, business["code"])
-        filename = f"phat_{business['code']}_{report_month:02d}_{CURRENT_YEAR}.xlsx"
-    elif kind == "payroll":
-        file_path = create_payroll_report(report_month, business["code"])
-        filename = f"bang_luong_cong_doan_{business['code']}_{report_month:02d}_{CURRENT_YEAR}.xlsx"
-    elif kind == "payroll_v2":
-        file_path = create_payroll_v2_report(report_month, business["code"])
-        filename = f"bang_luong_lao_dong_v2_{business['code']}_{report_month:02d}_{CURRENT_YEAR}.xlsx"
-    else:
-        file_path = create_transport_report(report_month, business["code"])
-        filename = f"van_chuyen_vcc2_{business['code']}_{report_month:02d}_{CURRENT_YEAR}.xlsx"
-
-    return FileResponse(
-        file_path,
-        filename=filename,
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        background=BackgroundTask(lambda path=file_path: path.unlink(missing_ok=True)),
-    )
-
-
-@app.get("/api/download-payslip")
-def api_download_payslip(
-    office: str | None = Query(default=None),
-    month: int = Query(..., ge=1, le=12),
-    employee_key: str = Query(...),
-    user: dict = Depends(require_auth),
-) -> FileResponse:
-    business = resolve_user_business_office(user, office)
-    report_month = normalize_month(month)
-    file_path = create_employee_payslip_report(report_month, business["code"], employee_key)
-    safe_name = re.sub(r"[^a-zA-Z0-9_\\-]+", "_", employee_key)[:80]
-    filename = f"phieu_luong_{business['code']}_{report_month:02d}_{CURRENT_YEAR}_{safe_name}.xlsx"
-    return FileResponse(
-        file_path,
-        filename=filename,
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        background=BackgroundTask(lambda path=file_path: path.unlink(missing_ok=True)),
-    )
 
 
 @app.get("/api/delivery")
