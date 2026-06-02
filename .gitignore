@@ -1,0 +1,39 @@
+# Large/internal data
+data/
+backup/
+exports/
+logs/
+temp/
+*.zip
+*.rar
+*.7z
+*.bak
+
+# Office files
+*.xlsx
+*.xls
+*.docx
+*.pdf
+~$*.xlsx
+~$*.docx
+~$*.pptx
+
+# Keep sample files only
+!docs/
+!samples/
+!samples/*.xlsx
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node
+node_modules/
+dist/
+build/
+
+# Secrets
+.env
+*.env
