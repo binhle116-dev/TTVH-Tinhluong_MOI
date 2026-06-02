@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import secrets
-from collections.abc import Callable, Mapping
-from typing import Annotated, Any
+from collections.abc import Callable
+from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, status
 from fastapi.responses import JSONResponse
@@ -22,34 +22,27 @@ from ..auth import (
     verify_password,
 )
 from ..config import APP_COOKIE_SECURE
+from ..offices import BUSINESS_OFFICES
 
 
 router = APIRouter()
 
 _public_offices_for_user: Callable[[dict], list[dict]] | None = None
-_business_offices_provider: Callable[[], Mapping[str, Mapping[str, Any]]] | None = None
 
 
 def register_auth_route_dependencies(
     *,
     public_offices_for_user: Callable[[dict], list[dict]],
-    business_offices_provider: Callable[[], Mapping[str, Mapping[str, Any]]],
 ) -> None:
     global _public_offices_for_user
-    global _business_offices_provider
 
     _public_offices_for_user = public_offices_for_user
-    _business_offices_provider = business_offices_provider
 
 
 def _require_dependency(value, name: str):
     if value is None:
         raise HTTPException(status_code=500, detail=f"Auth router dependency is not configured: {name}")
     return value
-
-
-def _business_offices() -> Mapping[str, Mapping[str, Any]]:
-    return _require_dependency(_business_offices_provider, "business_offices_provider")()
 
 
 @router.post("/api/login")
@@ -102,23 +95,21 @@ def api_session(user: dict = Depends(require_auth)) -> dict:
 @router.get("/api/users")
 def api_users(user: dict = Depends(require_auth)) -> dict:
     require_admin(user)
-    business_offices = _business_offices()
     return {
         "users": [sanitize_user_record(item) for item in get_auth_users()],
-        "offices": [{"code": meta["code"], "name": meta["name"]} for meta in business_offices.values()],
+        "offices": [{"code": meta["code"], "name": meta["name"]} for meta in BUSINESS_OFFICES.values()],
     }
 
 
 @router.post("/api/users")
 def api_create_user(payload: UserUpsertPayload, user: dict = Depends(require_auth)) -> dict:
     require_admin(user)
-    business_offices = _business_offices()
     users = get_auth_users()
     if any(item.get("username") == payload.username for item in users):
         raise HTTPException(status_code=400, detail="Username da ton tai")
     if not payload.password:
         raise HTTPException(status_code=400, detail="Can nhap mat khau")
-    allowed = [code for code in payload.allowed_offices if code in business_offices]
+    allowed = [code for code in payload.allowed_offices if code in BUSINESS_OFFICES]
     if not allowed:
         raise HTTPException(status_code=400, detail="Can chon it nhat 1 buu cuc")
     if payload.default_office not in allowed:
@@ -138,17 +129,16 @@ def api_create_user(payload: UserUpsertPayload, user: dict = Depends(require_aut
 @router.put("/api/users/{username}")
 def api_update_user(username: str, payload: UserUpsertPayload, user: dict = Depends(require_auth)) -> dict:
     require_admin(user)
-    business_offices = _business_offices()
     users = get_auth_users()
     target = next((item for item in users if item.get("username") == username), None)
     if not target:
         raise HTTPException(status_code=404, detail="Khong tim thay user")
-    allowed = [code for code in payload.allowed_offices if code in business_offices]
+    allowed = [code for code in payload.allowed_offices if code in BUSINESS_OFFICES]
     if not allowed:
         raise HTTPException(status_code=400, detail="Can chon it nhat 1 buu cuc")
     if payload.default_office not in allowed:
         raise HTTPException(status_code=400, detail="Buu cuc mac dinh phai nam trong danh sach duoc phep")
-    if username == "admin" and set(allowed) != set(business_offices.keys()):
+    if username == "admin" and set(allowed) != set(BUSINESS_OFFICES.keys()):
         raise HTTPException(status_code=400, detail="Khong duoc thu hep quyen cua admin")
     target["allowed_offices"] = allowed
     target["default_office"] = payload.default_office

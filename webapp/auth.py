@@ -5,13 +5,13 @@ import hashlib
 import hmac
 import json
 import secrets
-from collections.abc import Callable, Mapping
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import Cookie, HTTPException, status
 from pydantic import BaseModel
 
 from .config import BASE_DIR, CONFIG_FILE
+from .offices import BUSINESS_OFFICES, business_office_codes
 
 
 class LoginPayload(BaseModel):
@@ -29,9 +29,6 @@ class UserUpsertPayload(BaseModel):
 PASSWORD_HASH_PREFIX = "pbkdf2_sha256"
 PASSWORD_HASH_ITERATIONS = 260_000
 AUTH_SESSIONS: dict[str, dict] = {}
-
-_business_offices_provider: Callable[[], Mapping[str, Mapping[str, Any]]] = lambda: {}
-_all_office_codes_provider: Callable[[], list[str]] | None = None
 
 
 DEFAULT_CONFIG = {
@@ -61,25 +58,6 @@ DEFAULT_CONFIG = {
         ],
     }
 }
-
-
-def configure_auth_context(
-    business_offices_provider: Callable[[], Mapping[str, Mapping[str, Any]]],
-    all_office_codes_provider: Callable[[], list[str]] | None = None,
-) -> None:
-    global _business_offices_provider, _all_office_codes_provider
-    _business_offices_provider = business_offices_provider
-    _all_office_codes_provider = all_office_codes_provider
-
-
-def _business_offices() -> Mapping[str, Mapping[str, Any]]:
-    return _business_offices_provider()
-
-
-def _all_office_codes() -> list[str]:
-    if _all_office_codes_provider:
-        return _all_office_codes_provider()
-    return list(_business_offices().keys())
 
 
 def hash_password(password: str) -> str:
@@ -121,7 +99,7 @@ def load_config() -> dict:
             {
                 "username": username,
                 "password_hash": hash_password(password),
-                "allowed_offices": _all_office_codes(),
+                "allowed_offices": business_office_codes(),
                 "default_office": "530100",
             },
             {
@@ -146,8 +124,8 @@ def load_config() -> dict:
 
 def get_auth_users() -> list[dict]:
     users = load_config().get("auth", {}).get("users", [])
-    business_offices = _business_offices()
-    all_offices = _all_office_codes()
+    business_offices = BUSINESS_OFFICES
+    all_offices = business_office_codes()
     normalized_users: list[dict] = []
     changed = False
 
@@ -214,10 +192,9 @@ def require_admin(user: dict) -> dict:
 
 
 def sanitize_user_record(user: dict) -> dict:
-    business_offices = _business_offices()
     return {
         "username": user.get("username"),
-        "allowed_offices": [code for code in user.get("allowed_offices", []) if code in business_offices],
+        "allowed_offices": [code for code in user.get("allowed_offices", []) if code in BUSINESS_OFFICES],
         "default_office": user.get("default_office"),
         "is_admin": user.get("username") == "admin",
     }

@@ -1,0 +1,148 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from fastapi import HTTPException
+
+from .config import DEFAULT_SQL_PASSWORD, DEFAULT_SQL_SERVER, DEFAULT_SQL_USERNAME
+
+
+@dataclass(frozen=True)
+class OfficeConfig:
+    code: str
+    name: str
+    database: str
+    pos_code: str
+    server: str = DEFAULT_SQL_SERVER
+    username: str = DEFAULT_SQL_USERNAME
+    password: str = DEFAULT_SQL_PASSWORD
+    exclude_machine: str | None = None
+
+
+OFFICES = {
+    "530100": OfficeConfig(
+        code="530100",
+        name="BÆ°u cá»¥c Khai thÃ¡c cáº¥p 1 Huáº¿",
+        database="BCCP530100_2024",
+        pos_code="530100",
+        exclude_machine="530100-HUE",
+    ),
+    "535470": OfficeConfig(
+        code="535470",
+        name="BÆ°u cá»¥c váº­n hÃ nh HÆ°Æ¡ng TrÃ ",
+        database="BCCP535470",
+        pos_code="535470",
+        exclude_machine=None,
+    ),
+    "536250": OfficeConfig(
+        code="536250",
+        name="BCVH HÆ°Æ¡ng Thá»§y",
+        database="BCCP536250",
+        pos_code="536250",
+        exclude_machine=None,
+    ),
+    "537220": OfficeConfig(
+        code="537220",
+        name="BCVH PhÃº Lá»™c",
+        database="BCCP.537220",
+        pos_code="537220",
+        exclude_machine=None,
+    ),
+}
+
+BUSINESS_OFFICES = {
+    "533140": {
+        "code": "533140",
+        "name": "BCVH Thuáº­n HÃ³a",
+        "sql_code": None,
+        "collection_aliases": ["BCVH Thuáº­n HÃ³a"],
+        "transport_aliases": ["BCVH Thuáº­n HÃ³a", "BÆ°u cá»¥c Váº­n hÃ nh Thuáº­n HÃ³a", "BÆ°u cá»¥c Váº­n hÃ nh Thuáº­n HoÃ¡"],
+    },
+    "535470": {
+        "code": "535470",
+        "name": "BCVH HÆ°Æ¡ng TrÃ ",
+        "sql_code": "535470",
+        "collection_aliases": ["BCVH HÆ°Æ¡ng TrÃ "],
+        "transport_aliases": ["BCVH HÆ°Æ¡ng TrÃ ", "BÆ°u cá»¥c Váº­n hÃ nh HÆ°Æ¡ng TrÃ ", "BÆ°u cá»¥c váº­n hÃ nh HÆ°Æ¡ng TrÃ "],
+    },
+    "535790": {
+        "code": "535790",
+        "name": "BCVH A LÆ°á»›i",
+        "sql_code": None,
+        "collection_aliases": ["BCVH A LÆ°á»›i", "BCVH A LÆ°Æ¡Ìi"],
+        "transport_aliases": ["BCVH A LÆ°á»›i", "BCVH A LÆ°Æ¡Ìi"],
+    },
+    "536250": {
+        "code": "536250",
+        "name": "BCVH HÆ°Æ¡ng Thá»§y",
+        "sql_code": None,
+        "collection_aliases": ["BCVH HÆ°Æ¡ng Thá»§y", "BCVH HÆ°Æ¡ng ThuyÌ‰"],
+        "transport_aliases": ["BCVH HÆ°Æ¡ng Thá»§y", "BCVH HÆ°Æ¡ng ThuyÌ‰", "BÆ°u cá»¥c Váº­n hÃ nh HÆ°Æ¡ng Thá»§y", "BÆ°u cá»¥c Váº­n hÃ nh HÆ°Æ¡ng ThuyÌ‰"],
+    },
+    "537015": {
+        "code": "537015",
+        "name": "BCVH Thuáº­n An",
+        "sql_code": None,
+        "collection_aliases": ["BCVH Thuáº­n An"],
+        "transport_aliases": ["BCVH Thuáº­n An"],
+    },
+    "537220": {
+        "code": "537220",
+        "name": "BCVH PhÃº Lá»™c",
+        "sql_code": None,
+        "collection_aliases": ["BCVH PhÃº Lá»™c"],
+        "transport_aliases": ["BCVH PhÃº Lá»™c", "BÆ°u cá»¥c Váº­n hÃ nh PhÃº Lá»™c", "BÆ°u cá»¥c Váº­n hÃ nh PhuÌ LÃ´Ì£c"],
+    },
+    "530100": {
+        "code": "530100",
+        "name": "KTC1 Huáº¿ 1",
+        "sql_code": "530100",
+        "collection_aliases": ["KTC1 Huáº¿ 1"],
+        "transport_aliases": ["KTC1 Huáº¿ 1", "BC KTC1 Huáº¿", "BÆ°u cá»¥c Khai thÃ¡c cáº¥p 1 Huáº¿", "Äá»™i váº­n chuyá»ƒn - BÄ TP Huáº¿"],
+    },
+}
+
+BUSINESS_OFFICES["536250"]["sql_code"] = "536250"
+BUSINESS_OFFICES["537220"]["sql_code"] = "537220"
+
+
+def business_office_codes() -> list[str]:
+    return list(BUSINESS_OFFICES.keys())
+
+
+def normalize_business_office(office_code: str | None) -> dict:
+    if not office_code:
+        return BUSINESS_OFFICES["530100"]
+    office = BUSINESS_OFFICES.get(str(office_code))
+    if not office:
+        raise HTTPException(status_code=400, detail="office khong hop le")
+    return office
+
+
+def resolve_user_business_office(user: dict, office_code: str | None) -> dict:
+    allowed = [code for code in user.get("allowed_offices", []) if code in BUSINESS_OFFICES]
+    requested = office_code or user.get("default_office") or (allowed[0] if allowed else "530100")
+    if requested not in allowed:
+        raise HTTPException(status_code=403, detail="Ban khong duoc phep xem buu cuc nay")
+    return normalize_business_office(requested)
+
+
+def resolve_user_sql_office(user: dict, office_code: str | None, process_name: str = "cong doan nay") -> tuple[dict, OfficeConfig]:
+    business = resolve_user_business_office(user, office_code)
+    sql_code = business.get("sql_code")
+    if not sql_code or sql_code not in OFFICES:
+        raise HTTPException(status_code=400, detail=f"{business['name']} chua co Database cho {process_name}")
+    return business, OFFICES[sql_code]
+
+
+def resolve_user_office(user: dict, office_code: str | None) -> OfficeConfig:
+    return resolve_user_sql_office(user, office_code, "cong doan SQL")[1]
+
+
+def normalize_office(office_code: str | None) -> OfficeConfig:
+    if not office_code:
+        return OFFICES["530100"]
+    office = OFFICES.get(str(office_code))
+    if not office:
+        raise HTTPException(status_code=400, detail="office khÃ´ng há»£p lá»‡")
+    return office

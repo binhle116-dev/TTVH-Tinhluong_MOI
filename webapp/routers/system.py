@@ -20,6 +20,7 @@ from ..config import (
     env_configured,
     env_text,
 )
+from ..offices import business_office_codes, resolve_user_business_office
 
 
 router = APIRouter()
@@ -27,8 +28,6 @@ router = APIRouter()
 _current_date_provider: Callable[[], date] | None = None
 _resolve_sqlcmd_command: Callable[[], str | None] | None = None
 _warehouse_ready: Callable[[], bool] | None = None
-_business_office_codes: Callable[[], list[str]] | None = None
-_resolve_user_business_office: Callable[[dict, str | None], dict] | None = None
 _build_system_info: Callable[[str], dict] | None = None
 _build_data_status: Callable[[dict], dict] | None = None
 
@@ -38,24 +37,18 @@ def register_system_dependencies(
     current_date_provider: Callable[[], date],
     resolve_sqlcmd_command: Callable[[], str | None],
     warehouse_ready: Callable[[], bool],
-    business_office_codes: Callable[[], list[str]],
-    resolve_user_business_office: Callable[[dict, str | None], dict],
     build_system_info: Callable[[str], dict],
     build_data_status: Callable[[dict], dict],
 ) -> None:
     global _current_date_provider
     global _resolve_sqlcmd_command
     global _warehouse_ready
-    global _business_office_codes
-    global _resolve_user_business_office
     global _build_system_info
     global _build_data_status
 
     _current_date_provider = current_date_provider
     _resolve_sqlcmd_command = resolve_sqlcmd_command
     _warehouse_ready = warehouse_ready
-    _business_office_codes = business_office_codes
-    _resolve_user_business_office = resolve_user_business_office
     _build_system_info = build_system_info
     _build_data_status = build_data_status
 
@@ -103,8 +96,7 @@ def api_health() -> dict:
 @router.get("/health")
 def health() -> dict:
     current_date = _require_dependency(_current_date_provider, "current_date_provider")()
-    office_codes = _require_dependency(_business_office_codes, "business_office_codes")()
-    return {"status": "ok", "date": current_date.isoformat(), "offices": office_codes}
+    return {"status": "ok", "date": current_date.isoformat(), "offices": business_office_codes()}
 
 
 @router.get("/api/health/config")
@@ -170,7 +162,7 @@ def api_health_warehouse() -> dict:
 
 @router.get("/api/system-info")
 def api_system_info(office: str | None = Query(default=None), user: dict = Depends(require_auth)) -> dict:
-    business = _require_dependency(_resolve_user_business_office, "resolve_user_business_office")(user, office)
+    business = resolve_user_business_office(user, office)
     return _require_dependency(_build_system_info, "build_system_info")(business["code"])
 
 

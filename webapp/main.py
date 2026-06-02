@@ -10,7 +10,6 @@ import subprocess
 import tempfile
 import time
 import unicodedata
-from dataclasses import dataclass
 from datetime import date, datetime, time as dtime, timedelta
 from pathlib import Path
 
@@ -22,7 +21,6 @@ from starlette.background import BackgroundTask
 
 from .auth import (
     AUTH_SESSIONS,
-    configure_auth_context,
     require_auth,
 )
 from .config import (
@@ -31,9 +29,6 @@ from .config import (
     COLLECTION_GOOGLE_GID,
     COLLECTION_GOOGLE_SHEET_ID,
     COLLECTION_GOOGLE_WORKBOOK_URL,
-    DEFAULT_SQL_PASSWORD,
-    DEFAULT_SQL_SERVER,
-    DEFAULT_SQL_USERNAME,
     DELIVERY_DATA_DIR,
     KHL_DEFAULT_FILE,
     KTC1_SHIFT_SCHEDULE_FILE,
@@ -46,6 +41,16 @@ from .config import (
     USE_WAREHOUSE_DB,
     WAREHOUSE_DB_NAME,
     env_text,
+)
+from .offices import (
+    BUSINESS_OFFICES,
+    OFFICES,
+    OfficeConfig,
+    normalize_business_office,
+    normalize_office,
+    resolve_user_business_office,
+    resolve_user_office,
+    resolve_user_sql_office,
 )
 from .routers.auth_routes import register_auth_route_dependencies, router as auth_router
 from .routers.system import register_system_dependencies, router as system_router
@@ -69,105 +74,6 @@ SHIFT_LABELS = {
     "CA3": "Ca 3 / 21:00-05:00",
 }
 
-@dataclass(frozen=True)
-class OfficeConfig:
-    code: str
-    name: str
-    database: str
-    pos_code: str
-    server: str = DEFAULT_SQL_SERVER
-    username: str = DEFAULT_SQL_USERNAME
-    password: str = DEFAULT_SQL_PASSWORD
-    exclude_machine: str | None = None
-
-
-OFFICES = {
-    "530100": OfficeConfig(
-        code="530100",
-        name="Bưu cục Khai thác cấp 1 Huế",
-        database="BCCP530100_2024",
-        pos_code="530100",
-        exclude_machine="530100-HUE",
-    ),
-    "535470": OfficeConfig(
-        code="535470",
-        name="Bưu cục vận hành Hương Trà",
-        database="BCCP535470",
-        pos_code="535470",
-        exclude_machine=None,
-    ),
-    "536250": OfficeConfig(
-        code="536250",
-        name="BCVH Hương Thủy",
-        database="BCCP536250",
-        pos_code="536250",
-        exclude_machine=None,
-    ),
-    "537220": OfficeConfig(
-        code="537220",
-        name="BCVH Phú Lộc",
-        database="BCCP.537220",
-        pos_code="537220",
-        exclude_machine=None,
-    ),
-}
-
-BUSINESS_OFFICES = {
-    "533140": {
-        "code": "533140",
-        "name": "BCVH Thuận Hóa",
-        "sql_code": None,
-        "collection_aliases": ["BCVH Thuận Hóa"],
-        "transport_aliases": ["BCVH Thuận Hóa", "Bưu cục Vận hành Thuận Hóa", "Bưu cục Vận hành Thuận Hoá"],
-    },
-    "535470": {
-        "code": "535470",
-        "name": "BCVH Hương Trà",
-        "sql_code": "535470",
-        "collection_aliases": ["BCVH Hương Trà"],
-        "transport_aliases": ["BCVH Hương Trà", "Bưu cục Vận hành Hương Trà", "Bưu cục vận hành Hương Trà"],
-    },
-    "535790": {
-        "code": "535790",
-        "name": "BCVH A Lưới",
-        "sql_code": None,
-        "collection_aliases": ["BCVH A Lưới", "BCVH A Lưới"],
-        "transport_aliases": ["BCVH A Lưới", "BCVH A Lưới"],
-    },
-    "536250": {
-        "code": "536250",
-        "name": "BCVH Hương Thủy",
-        "sql_code": None,
-        "collection_aliases": ["BCVH Hương Thủy", "BCVH Hương Thuỷ"],
-        "transport_aliases": ["BCVH Hương Thủy", "BCVH Hương Thuỷ", "Bưu cục Vận hành Hương Thủy", "Bưu cục Vận hành Hương Thuỷ"],
-    },
-    "537015": {
-        "code": "537015",
-        "name": "BCVH Thuận An",
-        "sql_code": None,
-        "collection_aliases": ["BCVH Thuận An"],
-        "transport_aliases": ["BCVH Thuận An"],
-    },
-    "537220": {
-        "code": "537220",
-        "name": "BCVH Phú Lộc",
-        "sql_code": None,
-        "collection_aliases": ["BCVH Phú Lộc"],
-        "transport_aliases": ["BCVH Phú Lộc", "Bưu cục Vận hành Phú Lộc", "Bưu cục Vận hành Phú Lộc"],
-    },
-    "530100": {
-        "code": "530100",
-        "name": "KTC1 Huế 1",
-        "sql_code": "530100",
-        "collection_aliases": ["KTC1 Huế 1"],
-        "transport_aliases": ["KTC1 Huế 1", "BC KTC1 Huế", "Bưu cục Khai thác cấp 1 Huế", "Đội vận chuyển - BĐ TP Huế"],
-    },
-}
-
-BUSINESS_OFFICES["536250"]["sql_code"] = "536250"
-BUSINESS_OFFICES["537220"]["sql_code"] = "537220"
-configure_auth_context(lambda: BUSINESS_OFFICES, lambda: list(BUSINESS_OFFICES.keys()))
-
 QUERY_CACHE: dict[tuple, tuple[float, pd.DataFrame]] = {}
 META_CACHE: dict[tuple, tuple[float, dict]] = {}
 PRICING_CACHE: dict[str, tuple[float, dict]] = {}
@@ -184,10 +90,6 @@ def is_usable_excel_file(path: Path) -> bool:
     if name.startswith("~$"):
         return False
     return path.is_file()
-
-
-def business_office_codes() -> list[str]:
-    return list(BUSINESS_OFFICES.keys())
 
 
 def process_flags_for_office(office_code: str) -> dict[str, bool]:
@@ -211,15 +113,6 @@ def process_flags_for_office(office_code: str) -> dict[str, bool]:
     }
 
 
-def normalize_business_office(office_code: str | None) -> dict:
-    if not office_code:
-        return BUSINESS_OFFICES["530100"]
-    office = BUSINESS_OFFICES.get(str(office_code))
-    if not office:
-        raise HTTPException(status_code=400, detail="office khong hop le")
-    return office
-
-
 def public_offices_for_user(user: dict) -> list[dict]:
     allowed = user.get("allowed_offices", [])
     results = []
@@ -238,37 +131,8 @@ def public_offices_for_user(user: dict) -> list[dict]:
     return results
 
 
-def resolve_user_business_office(user: dict, office_code: str | None) -> dict:
-    allowed = [code for code in user.get("allowed_offices", []) if code in BUSINESS_OFFICES]
-    requested = office_code or user.get("default_office") or (allowed[0] if allowed else "530100")
-    if requested not in allowed:
-        raise HTTPException(status_code=403, detail="Ban khong duoc phep xem buu cuc nay")
-    return normalize_business_office(requested)
-
-
-def resolve_user_sql_office(user: dict, office_code: str | None, process_name: str = "cong doan nay") -> tuple[dict, OfficeConfig]:
-    business = resolve_user_business_office(user, office_code)
-    sql_code = business.get("sql_code")
-    if not sql_code or sql_code not in OFFICES:
-        raise HTTPException(status_code=400, detail=f"{business['name']} chua co Database cho {process_name}")
-    return business, OFFICES[sql_code]
-
-
-def resolve_user_office(user: dict, office_code: str | None) -> OfficeConfig:
-    return resolve_user_sql_office(user, office_code, "cong doan SQL")[1]
-
-
 def month_label(month: int) -> str:
     return f"Tháng {month:02d}/{CURRENT_YEAR}"
-
-
-def normalize_office(office_code: str | None) -> OfficeConfig:
-    if not office_code:
-        return OFFICES["530100"]
-    office = OFFICES.get(str(office_code))
-    if not office:
-        raise HTTPException(status_code=400, detail="office không hợp lệ")
-    return office
 
 
 def normalize_month(month: int | None) -> int | None:
@@ -6183,14 +6047,11 @@ register_system_dependencies(
     current_date_provider=lambda: CURRENT_DATE,
     resolve_sqlcmd_command=resolve_sqlcmd_command,
     warehouse_ready=warehouse_ready,
-    business_office_codes=business_office_codes,
-    resolve_user_business_office=resolve_user_business_office,
     build_system_info=build_system_info,
     build_data_status=build_data_status,
 )
 register_auth_route_dependencies(
     public_offices_for_user=public_offices_for_user,
-    business_offices_provider=lambda: BUSINESS_OFFICES,
 )
 app.include_router(auth_router)
 app.include_router(system_router)
