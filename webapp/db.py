@@ -9,7 +9,7 @@ from pathlib import Path
 import pandas as pd
 from fastapi import HTTPException
 
-from .config import SQLCMD_PATH, USE_WAREHOUSE_DB, WAREHOUSE_DB_NAME
+from .config import SQLCMD_PATH, SQL_TRUSTED_CONNECTION, USE_WAREHOUSE_DB, WAREHOUSE_DB_NAME
 from .offices import OfficeConfig
 
 
@@ -31,21 +31,25 @@ def resolve_sqlcmd_command() -> str | None:
     return shutil.which("sqlcmd")
 
 
-def run_sql(office: OfficeConfig, sql: str, columns: list[str], timeout: int = 180) -> pd.DataFrame:
-    sqlcmd = resolve_sqlcmd_command()
-    if not sqlcmd:
-        raise HTTPException(status_code=500, detail="Khong tim thay sqlcmd tren may")
-    if not office.server or not office.username or not office.password:
-        raise HTTPException(status_code=500, detail=f"Chua cau hinh SQL cho buu cuc {office.code}")
+def redact_secret(value: str | None) -> str:
+    if not value:
+        return ""
+    return "***REDACTED***"
 
+
+def redact_text(text: str, *secrets: str | None) -> str:
+    safe_text = str(text or "")
+    for secret in secrets:
+        if secret:
+            safe_text = safe_text.replace(secret, redact_secret(secret))
+    return safe_text
+
+
+def build_sqlcmd_command(sqlcmd: str, office: OfficeConfig, sql: str) -> tuple[list[str], list[str]]:
     command = [
         sqlcmd,
         "-S",
         office.server,
-        "-U",
-        office.username,
-        "-P",
-        office.password,
         "-d",
         office.database,
         "-u",
@@ -57,18 +61,52 @@ def run_sql(office: OfficeConfig, sql: str, columns: list[str], timeout: int = 1
         "-Q",
         f"SET NOCOUNT ON; {sql}",
     ]
+    if SQL_TRUSTED_CONNECTION:
+        auth_args = ["-E"]
+        safe_auth_args = ["-E"]
+    else:
+        auth_args = ["-U", office.username, "-P", office.password]
+        safe_auth_args = ["-U", office.username, "-P", redact_secret(office.password)]
+    command[3:3] = auth_args
+    safe_command = command.copy()
+    safe_command[3 : 3 + len(auth_args)] = safe_auth_args
+    return command, safe_command
 
-    result = subprocess.run(
-        command,
-        capture_output=True,
-        timeout=timeout,
-    )
+
+def safe_command_for_log(command: list[str]) -> list[str]:
+    safe_command = command.copy()
+    for index, value in enumerate(safe_command[:-1]):
+        if value.upper() == "-P":
+            safe_command[index + 1] = redact_secret(safe_command[index + 1])
+    return safe_command
+
+
+def run_sql(office: OfficeConfig, sql: str, columns: list[str], timeout: int = 180) -> pd.DataFrame:
+    sqlcmd = resolve_sqlcmd_command()
+    if not sqlcmd:
+        raise HTTPException(status_code=500, detail="Khong tim thay sqlcmd tren may")
+    if not office.server:
+        raise HTTPException(status_code=500, detail=f"Chua cau hinh SQL cho buu cuc {office.code}")
+    if not SQL_TRUSTED_CONNECTION and (not office.username or not office.password):
+        raise HTTPException(status_code=500, detail=f"Chua cau hinh SQL cho buu cuc {office.code}")
+
+    command, _safe_command = build_sqlcmd_command(sqlcmd, office, sql)
+
+    try:
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        raise HTTPException(status_code=500, detail=f"{office.code}: Loi truy van SQL Server qua thoi gian cho phep")
 
     stdout = decode_sqlcmd_bytes(result.stdout).strip()
     stderr = decode_sqlcmd_bytes(result.stderr).strip()
     error_lines = [line for line in stdout.splitlines() if line.lstrip().startswith("Msg ")]
     if result.returncode != 0 or stderr or error_lines:
         message = stderr or "\n".join(error_lines) or "Loi truy van SQL Server"
+        message = redact_text(message, office.password)
         raise HTTPException(status_code=500, detail=f"{office.code}: {message[:400]}")
 
     lines = [line for line in stdout.splitlines() if line.strip()]

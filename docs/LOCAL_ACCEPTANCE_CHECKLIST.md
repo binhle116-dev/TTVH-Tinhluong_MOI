@@ -90,7 +90,15 @@ Co the dung trinh duyet DevTools Network de xem JSON response.
 - Firewall cho port `8501` da duoc mo trong pham vi LAN can thiet.
 - `APP_HOST=0.0.0.0` chi dung khi san sang cho may khac truy cap.
 
-## 6. Ghi chu ETL audit
+## 6. Cau hinh SQL an toan khi chay LAN
+
+- Uu tien `SQL_TRUSTED_CONNECTION=true` neu SQL Server cho phep Windows authentication.
+- Khi dung trusted connection, khong can dien `DEFAULT_SQL_USERNAME` va `DEFAULT_SQL_PASSWORD`.
+- Neu bat buoc dung SQL auth, chi dien username/password trong `.env` tren may chay app.
+- Khong commit `.env`, khong gui mat khau qua chat, khong dua connection string day du vao issue/PR/log.
+- Kiem tra `/api/health/config` chi tra ve trang thai cau hinh, khong tra ve gia tri mat khau.
+
+## 7. Ghi chu ETL audit
 
 Neu `meta.load_audit` chi dai dien trang thai rebuild gan nhat, nen nang cap sau nay thanh bang lich su ETL rieng, vi du:
 

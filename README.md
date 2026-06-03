@@ -27,6 +27,7 @@ APP_COOKIE_SECURE=false
 DEFAULT_SQL_SERVER=
 DEFAULT_SQL_USERNAME=
 DEFAULT_SQL_PASSWORD=
+SQL_TRUSTED_CONNECTION=false
 WAREHOUSE_DB_NAME=TTVH_OPERATION_WAREHOUSE
 USE_WAREHOUSE_DB=true
 ```
@@ -89,6 +90,16 @@ Truoc khi chay LAN:
 - Kiem tra firewall cho port `8501`.
 - Dat `APP_COOKIE_SECURE=false` khi chay HTTP noi bo; chi dat `true` khi co HTTPS.
 - Dam bao `.env` va `webapp\config.json` chi nam tren may chay app.
+
+## Cau hinh SQL an toan khi chay LAN
+
+Uu tien dung Windows authentication/trusted connection neu may chay app va SQL Server cho phep:
+
+```text
+SQL_TRUSTED_CONNECTION=true
+```
+
+Khi `SQL_TRUSTED_CONNECTION=true`, app goi `sqlcmd` bang trusted connection va khong truyen username/password. Neu bat buoc dung SQL auth, chi dat `DEFAULT_SQL_USERNAME` va `DEFAULT_SQL_PASSWORD` trong `.env` tren may chay app; khong commit `.env`, khong gui mat khau qua chat, khong ghi mat khau vao README hoac file cau hinh mau.
 
 ## Kiem tra health
 
