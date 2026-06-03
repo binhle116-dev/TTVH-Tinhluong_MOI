@@ -48,6 +48,7 @@ from .offices import (
 )
 from .routers.auth_routes import router as auth_router
 from .routers.dashboard import register_dashboard_dependencies, router as dashboard_router
+from .routers.khl import register_khl_dependencies, router as khl_router
 from .routers.operations import register_operations_dependencies, router as operations_router
 from .routers.reports import register_report_dependencies, router as reports_router
 from .routers.system import register_system_dependencies, router as system_router
@@ -5873,8 +5874,14 @@ register_operations_dependencies(
     build_labor_directory=build_labor_directory,
     normalize_month=normalize_month,
 )
+register_khl_dependencies(
+    load_khl_dataframe=load_khl_dataframe,
+    khl_normalize=_khl_normalize,
+    khl_file_path=_khl_file_path,
+)
 app.include_router(auth_router)
 app.include_router(dashboard_router)
+app.include_router(khl_router)
 app.include_router(operations_router)
 app.include_router(reports_router)
 app.include_router(system_router)
@@ -5944,111 +5951,5 @@ def api_wages(
         "payroll_grand_total": payroll_board["grand_total"],
         "payroll_v2": payroll_v2,
     }
-
-
-@app.get("/khl", response_class=HTMLResponse)
-def khl_page(user: dict = Depends(require_auth)) -> HTMLResponse:
-    _ = user
-    html_path = STATIC_DIR / "khl.html"
-    if not html_path.exists():
-        raise HTTPException(status_code=500, detail="Missing static/khl.html")
-    return HTMLResponse(html_path.read_text(encoding="utf-8"))
-
-
-@app.get("/api/khl/summary")
-def api_khl_summary(user: dict = Depends(require_auth), file_path: str | None = Query(default=None)) -> dict:
-    _ = user
-    df = _khl_normalize(load_khl_dataframe(file_path))
-
-    total = int(len(df))
-    delivered = int(df["_is_delivered"].sum())
-    delivered_rate = (delivered / total) if total else 0.0
-
-    status_counts = df["_final_result"].value_counts(dropna=False).to_dict()
-    bcvh_health = df["Tình trạng BCVH"].value_counts(dropna=False).to_dict() if "Tình trạng BCVH" in df.columns else {}
-
-    j3_available = int(df["_j3_ok"].notna().sum())
-    j3_ok = int(df["_j3_ok"].fillna(False).sum()) if j3_available else 0
-    j3_rate = (j3_ok / j3_available) if j3_available else None
-
-    avg_days = float(df["Ngày (J+3)"].mean()) if "Ngày (J+3)" in df.columns else None
-    avg_hours = float(df["Toàn trình (h)\nJ+3"].mean()) if "Toàn trình (h)\nJ+3" in df.columns else None
-
-    return {
-        "file": str(_khl_file_path(file_path)),
-        "total": total,
-        "delivered": delivered,
-        "delivered_rate": delivered_rate,
-        "status_counts": status_counts,
-        "bcvh_health_counts": bcvh_health,
-        "j3_available": j3_available,
-        "j3_ok": j3_ok,
-        "j3_rate": j3_rate,
-        "avg_days_j3": avg_days,
-        "avg_hours_j3": avg_hours,
-    }
-
-
-@app.get("/api/khl/by-province")
-def api_khl_by_province(user: dict = Depends(require_auth), file_path: str | None = Query(default=None)) -> dict:
-    _ = user
-    df = _khl_normalize(load_khl_dataframe(file_path))
-    if "Tỉnh" not in df.columns:
-        return {"rows": []}
-
-    rows = []
-    for key, grp in df.groupby("Tỉnh", dropna=False):
-        total = int(len(grp))
-        delivered = int(grp["_is_delivered"].sum())
-        j3_avail = int(grp["_j3_ok"].notna().sum())
-        j3_ok = int(grp["_j3_ok"].fillna(False).sum()) if j3_avail else 0
-        rows.append(
-            {
-                "province": key or "(Blank)",
-                "total": total,
-                "delivered": delivered,
-                "delivered_rate": (delivered / total) if total else 0.0,
-                "j3_available": j3_avail,
-                "j3_ok": j3_ok,
-                "j3_rate": (j3_ok / j3_avail) if j3_avail else None,
-                "avg_days_j3": float(grp["Ngày (J+3)"].mean()) if "Ngày (J+3)" in grp.columns else None,
-            }
-        )
-
-    rows.sort(key=lambda r: (-(r["total"] or 0), r["province"]))
-    return {"rows": rows}
-
-
-@app.get("/api/khl/by-bcvh")
-def api_khl_by_bcvh(user: dict = Depends(require_auth), file_path: str | None = Query(default=None)) -> dict:
-    _ = user
-    df = _khl_normalize(load_khl_dataframe(file_path))
-    label_col = "BCVH" if "BCVH" in df.columns else ("Mã BCVH" if "Mã BCVH" in df.columns else None)
-    if not label_col:
-        return {"rows": []}
-
-    rows = []
-    for key, grp in df.groupby(label_col, dropna=False):
-        total = int(len(grp))
-        delivered = int(grp["_is_delivered"].sum())
-        health = ""
-        if "Tình trạng BCVH" in grp.columns and total:
-            try:
-                health = grp["Tình trạng BCVH"].mode().iloc[0]
-            except Exception:
-                health = ""
-        rows.append(
-            {
-                "bcvh": key or "(Blank)",
-                "total": total,
-                "delivered": delivered,
-                "delivered_rate": (delivered / total) if total else 0.0,
-                "health": health,
-                "avg_days_j3": float(grp["Ngày (J+3)"].mean()) if "Ngày (J+3)" in grp.columns else None,
-            }
-        )
-
-    rows.sort(key=lambda r: (-(r["total"] or 0), r["bcvh"]))
-    return {"rows": rows}
 
 
