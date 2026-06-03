@@ -45,15 +45,13 @@ from .offices import (
     normalize_business_office,
     normalize_office,
     resolve_user_business_office,
-    resolve_user_office,
 )
 from .routers.auth_routes import router as auth_router
+from .routers.dashboard import register_dashboard_dependencies, router as dashboard_router
 from .routers.reports import register_report_dependencies, router as reports_router
 from .routers.system import register_system_dependencies, router as system_router
 from .services.availability import (
     available_months_for_module,
-    days_by_month_for_module,
-    public_offices_for_user,
     register_availability_dependencies,
 )
 
@@ -5854,7 +5852,21 @@ register_report_dependencies(
     normalize_month=normalize_month,
     current_year_provider=lambda: CURRENT_YEAR,
 )
+register_dashboard_dependencies(
+    build_overview=build_overview,
+    build_daily=build_daily,
+    build_summary=build_summary,
+    build_mix=build_mix,
+    build_routes=build_routes,
+    build_monthly_comparison=build_monthly_comparison,
+    build_today=build_today,
+    normalize_month=normalize_month,
+    normalize_shift=normalize_shift,
+    current_date_provider=lambda: CURRENT_DATE,
+    shift_labels_provider=lambda: SHIFT_LABELS,
+)
 app.include_router(auth_router)
+app.include_router(dashboard_router)
 app.include_router(reports_router)
 app.include_router(system_router)
 
@@ -5869,95 +5881,6 @@ def index() -> FileResponse:
             "Expires": "0",
         },
     )
-
-
-@app.get("/api/filters")
-def api_filters(
-    office: str | None = Query(default=None),
-    module: str | None = Query(default=None),
-    user: dict = Depends(require_auth),
-) -> dict:
-    business = resolve_user_business_office(user, office)
-    months = available_months_for_module(business["code"], module)
-    sql_available = bool(business.get("sql_code"))
-    return {
-        "office": business["code"],
-        "office_name": business["name"],
-        "months": months,
-        "preferred_month": CURRENT_DATE.month if CURRENT_DATE.month in months else (months[-1] if months else None),
-        "days_by_month": days_by_month_for_module(business["code"], module),
-        "shifts": [{"code": code, "label": label} for code, label in SHIFT_LABELS.items()] if sql_available and module in {None, "overview", "production", "transit", "today", "wages", "downloads", "data"} else [],
-        "offices": public_offices_for_user(user),
-    }
-
-
-@app.get("/api/overview")
-def api_overview(office: str | None = Query(default=None), month: int | None = Query(default=None, ge=1, le=12), user: dict = Depends(require_auth)) -> dict:
-    return build_overview(resolve_user_office(user, office), normalize_month(month))
-
-
-@app.get("/api/daily")
-def api_daily(office: str | None = Query(default=None), month: int | None = Query(default=None, ge=1, le=12), user: dict = Depends(require_auth)) -> list[dict]:
-    return build_daily(resolve_user_office(user, office), normalize_month(month))
-
-
-@app.get("/api/summary")
-def api_summary(
-    office: str | None = Query(default=None),
-    month: int | None = Query(default=None, ge=1, le=12),
-    day: int | None = Query(default=None, ge=1, le=31),
-    shift: str | None = Query(default=None),
-    user: dict = Depends(require_auth),
-) -> dict:
-    return build_summary(resolve_user_office(user, office), normalize_month(month), day, normalize_shift(shift))
-
-
-@app.get("/api/mix")
-def api_mix(
-    office: str | None = Query(default=None),
-    month: int | None = Query(default=None, ge=1, le=12),
-    day: int | None = Query(default=None, ge=1, le=31),
-    shift: str | None = Query(default=None),
-    user: dict = Depends(require_auth),
-) -> dict:
-    return build_mix(resolve_user_office(user, office), normalize_month(month), day, normalize_shift(shift))
-
-
-@app.get("/api/routes")
-def api_routes(
-    office: str | None = Query(default=None),
-    month: int | None = Query(default=None, ge=1, le=12),
-    day: int | None = Query(default=None, ge=1, le=31),
-    shift: str | None = Query(default=None),
-    user: dict = Depends(require_auth),
-) -> list[dict]:
-    return build_routes(resolve_user_office(user, office), normalize_month(month), day, normalize_shift(shift))
-
-
-@app.get("/api/monthly-comparison")
-def api_monthly_comparison(office: str | None = Query(default=None), user: dict = Depends(require_auth)) -> list[dict]:
-    return build_monthly_comparison(resolve_user_office(user, office))
-
-
-@app.get("/api/today")
-def api_today(office: str | None = Query(default=None), user: dict = Depends(require_auth)) -> dict:
-    business = resolve_user_business_office(user, office)
-    sql_code = business.get("sql_code")
-    if not sql_code or sql_code not in OFFICES:
-        return {
-            "office_name": business["name"],
-            "date_label": CURRENT_DATE.strftime("%d/%m/%Y"),
-            "item_total": 0,
-            "transit_bags": 0,
-            "transit_items": 0,
-            "latest_item_relevant": "",
-            "latest_item_any": "",
-            "latest_transit_relevant": "",
-            "latest_transit_any": "",
-            "shifts": [],
-            "warning": f"{business['name']} chưa có Database cho công đoạn hôm nay",
-        }
-    return build_today(OFFICES[sql_code])
 
 
 @app.get("/api/transport")
