@@ -4,6 +4,32 @@ Lịch sử thay đổi chính của dự án VNPost Điều hành sản lượn
 
 Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user SQL thật, IP nội bộ, Google Sheet ID thật hoặc dữ liệu nghiệp vụ thật.
 
+## v0.3.4-dashboard-service
+
+* Mốc: P3.4
+* Ngày: 2026-06-03
+* Commit: `31d541e`
+* File chính:
+  * `webapp/services/dashboard_service.py`
+  * `webapp/routers/dashboard.py`
+  * `webapp/main.py`
+  * `tests/test_dashboard_service.py`
+* Thay đổi:
+  * Tách logic dashboard read-only khỏi `main.py` sang `webapp/services/dashboard_service.py`.
+  * Router dashboard import trực tiếp service, bỏ `register_dashboard_dependencies(...)`.
+  * Service nhận các dependency kỹ thuật qua `register_dashboard_service_dependencies(...)` để tránh refactor sâu nguồn dữ liệu.
+  * Giữ nguyên route dashboard và response JSON hiện tại.
+* Kiểm tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -m py_compile webapp/services/dashboard_service.py`: OK
+  * `python -m py_compile webapp/routers/dashboard.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: 18 passed
+  * Smoke local: `/`, `/api/health` trả 200; `/api/session`, `/api/filters`, `/api/overview`, `/api/today` trả 401 khi chưa đăng nhập, không 404.
+* Rủi ro còn lại:
+  * Dashboard service vẫn nhận helper dữ liệu từ `main.py`; chưa tách sâu data repository/dashboard repository.
+  * Chưa kiểm thử nội dung dashboard với SQL/Excel thật do phạm vi không đọc dữ liệu thật.
+
 ## v0.3.3-operations-service
 
 * Mốc: P3.3
@@ -426,4 +452,3 @@ Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user S
 * Rủi ro còn lại:
   * Trạng thái dữ liệu phụ thuộc warehouse/runtime thật.
   * Cần kiểm tra thủ công trước khi mở LAN.
-
