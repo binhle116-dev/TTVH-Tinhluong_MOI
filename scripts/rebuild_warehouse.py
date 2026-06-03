@@ -64,6 +64,24 @@ DELIVERY_SLP_PATTERN = "SanLuongChiTiet_*.xlsx"
 WAREHOUSE_SQL_SERVER = DEFAULT_SQL_SERVER
 
 
+def warning_message(message: str) -> str:
+    return redact_text(str(message), DEFAULT_SQL_PASSWORD, DEFAULT_SQL_USERNAME)
+
+
+def warn(message: str) -> None:
+    safe_message = warning_message(message)
+    LOAD_WARNINGS.append(safe_message)
+    print(safe_message)
+
+
+def safe_call(label: str, fallback, func, *args, **kwargs):
+    try:
+        return func(*args, **kwargs)
+    except Exception as exc:
+        warn(f"{label}: {exc}")
+        return fallback
+
+
 def resolve_bcp_command() -> str | None:
     configured = str(BCP_PATH)
     if configured and configured.lower() != "bcp":
@@ -242,6 +260,9 @@ def office_catalog_frame() -> pd.DataFrame:
     timestamp = datetime.utcnow().isoformat(sep=" ", timespec="seconds")
     rows = []
     for code, meta in BUSINESS_OFFICES.items():
+        transport_months = safe_call(f"office_catalog transport_months office {code}", [], transport_months_for_office, code)
+        collection_months = safe_call(f"office_catalog collection_months office {code}", [], collection_months_for_office, code)
+        delivery_months = safe_call(f"office_catalog delivery_months office {code}", [], delivery_months_for_office, code)
         rows.append(
             {
                 "office_code": meta["code"],
@@ -249,9 +270,9 @@ def office_catalog_frame() -> pd.DataFrame:
                 "sql_code": meta.get("sql_code") or "",
                 "pos_code": OFFICES[meta["sql_code"]].pos_code if meta.get("sql_code") in OFFICES else meta["code"],
                 "has_sql": 1 if meta.get("sql_code") in OFFICES else 0,
-                "has_transport": 1 if transport_months_for_office(code) else 0,
-                "has_collection": 1 if collection_months_for_office(code) else 0,
-                "has_delivery": 1 if delivery_months_for_office(code) else 0,
+                "has_transport": 1 if transport_months else 0,
+                "has_collection": 1 if collection_months else 0,
+                "has_delivery": 1 if delivery_months else 0,
                 "has_labor": 0,
                 "updated_at": timestamp,
             }
@@ -360,9 +381,7 @@ def production_and_transit_frames() -> tuple[pd.DataFrame, pd.DataFrame, pd.Data
             transit_df = fetch_transit_service_source_window(office, start_dt, end_dt)
             route_df = fetch_transit_route_source(office, start, end)
         except Exception as exc:
-            warning = f"Bo qua office {code} ({getattr(office, 'name', code)}) do loi nguon SQL: {exc}"
-            LOAD_WARNINGS.append(warning)
-            print(warning)
+            warn(f"Bo qua office {code} ({getattr(office, 'name', code)}) do loi nguon SQL: {exc}")
             continue
         office_name = BUSINESS_OFFICES.get(code, {}).get("name", office.name)
         if not item_df.empty:
@@ -784,9 +803,7 @@ def delivery_frames() -> tuple[pd.DataFrame, pd.DataFrame]:
         try:
             slp_frames.append(read_delivery_slp_file(path, pricing_map, payroll_ref, route_ref))
         except (PermissionError, OSError, ValueError, pd.errors.EmptyDataError, KeyError) as exc:
-            warning = f"Bo qua file SLP {path.name} do loi: {exc}"
-            LOAD_WARNINGS.append(warning)
-            print(warning)
+            warn(f"Bo qua file SLP {path.name} do loi: {exc}")
 
     slp_detail = pd.concat([frame for frame in slp_frames if not frame.empty], ignore_index=True) if slp_frames else empty_delivery_slp_df()
     processed_slp = pd.DataFrame()
@@ -845,15 +862,13 @@ def mart_frames() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     employee_rows = []
     process_detail_rows = []
     for office_code in BUSINESS_OFFICES:
-        months = available_months_for_module(office_code, "wages")
+        months = safe_call(f"mart_frames available_months office {office_code}", [], available_months_for_module, office_code, "wages")
         for month in months:
             try:
                 summary_rows, _ = build_payroll_board_for_office(office_code, month, None, None)
                 payroll_v2 = build_payroll_v2(office_code, month)
             except Exception as exc:
-                warning = f"Bo qua bang luong office {office_code} thang {month} do loi nguon: {exc}"
-                LOAD_WARNINGS.append(warning)
-                print(warning)
+                warn(f"Bo qua bang luong office {office_code} thang {month} do loi nguon: {exc}")
                 continue
             for row in summary_rows:
                 process_rows.append(
