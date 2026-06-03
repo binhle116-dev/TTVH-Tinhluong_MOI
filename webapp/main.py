@@ -46,7 +46,7 @@ from .offices import (
     resolve_user_business_office,
 )
 from .routers.auth_routes import router as auth_router
-from .routers.dashboard import register_dashboard_dependencies, router as dashboard_router
+from .routers.dashboard import router as dashboard_router
 from .routers.khl import router as khl_router
 from .routers.operations import router as operations_router
 from .routers.reports import router as reports_router
@@ -56,6 +56,7 @@ from .services.availability import (
     available_months_for_module,
     register_availability_dependencies,
 )
+from .services.dashboard_service import register_dashboard_service_dependencies
 from .services.operations_service import (
     build_collection,
     build_delivery,
@@ -4568,188 +4569,6 @@ def apply_filters(df: pd.DataFrame, month: int | None = None, day: int | None = 
     return filtered.copy()
 
 
-def build_summary(office: OfficeConfig, month: int | None, day: int | None, shift: str | None) -> dict:
-    item, transit, _ = analysis_data(office)
-    item = apply_filters(item, month, day, shift)
-    transit = apply_filters(transit, month, day, shift)
-
-    top_item = None
-    if not item.empty:
-        row = item.groupby("Loai", as_index=False)["SoLuong"].sum().sort_values("SoLuong", ascending=False).iloc[0]
-        top_item = {"label": str(row["Loai"]), "value": int(row["SoLuong"])}
-
-    top_transit = None
-    if not transit.empty:
-        row = transit.groupby("ServiceCode", as_index=False)["SoTui"].sum().sort_values("SoTui", ascending=False).iloc[0]
-        top_transit = {"label": str(row["ServiceCode"]), "value": int(row["SoTui"])}
-
-    scope = [office.name, month_label(month) if month else "Tất cả tháng", f"Ngày {day}" if day else "Toàn tháng", SHIFT_LABELS.get(shift, "Tất cả ca")]
-    return {
-        "office_name": office.name,
-        "scope_label": " / ".join(scope),
-        "item_total": int(item["SoLuong"].sum()) if not item.empty else 0,
-        "transit_bags": int(transit["SoTui"].sum()) if not transit.empty else 0,
-        "transit_items": int(transit["TongSoLuongBuuGui"].sum()) if not transit.empty else 0,
-        "transit_weight": round(float(transit["TongKhoiLuongKg"].sum()), 3) if not transit.empty else 0.0,
-        "top_item_type": top_item,
-        "top_transit_service": top_transit,
-    }
-
-
-def build_overview(office: OfficeConfig, month: int | None) -> dict:
-    item, transit, _ = analysis_data(office)
-    item = apply_filters(item, month=month)
-    transit = apply_filters(transit, month=month)
-    meta = fetch_meta(office)
-
-    item_total = int(item["SoLuong"].sum()) if not item.empty else 0
-    transit_bags = int(transit["SoTui"].sum()) if not transit.empty else 0
-    shift_cards = []
-    for shift in ["CA1", "CA2", "CA3"]:
-        item_value = int(item.loc[item["Ca"] == shift, "SoLuong"].sum()) if not item.empty else 0
-        transit_value = int(transit.loc[transit["Ca"] == shift, "SoTui"].sum()) if not transit.empty else 0
-        transit_items = int(transit.loc[transit["Ca"] == shift, "TongSoLuongBuuGui"].sum()) if not transit.empty else 0
-        shift_cards.append(
-            {
-                "code": shift,
-                "label": SHIFT_LABELS[shift],
-                "item_volume": item_value,
-                "item_share": round(item_value * 100 / item_total, 1) if item_total else 0,
-                "transit_bags": transit_value,
-                "transit_bag_share": round(transit_value * 100 / transit_bags, 1) if transit_bags else 0,
-                "transit_items": transit_items,
-            }
-        )
-
-    top_item_days = (
-        item.groupby(["Thang", "Ngay", "Ca"], as_index=False)["SoLuong"].sum().sort_values("SoLuong", ascending=False).head(6).to_dict(orient="records")
-        if not item.empty
-        else []
-    )
-    top_transit_days = (
-        transit.groupby(["Thang", "Ngay", "Ca"], as_index=False)["SoTui"].sum().sort_values("SoTui", ascending=False).head(6).to_dict(orient="records")
-        if not transit.empty
-        else []
-    )
-
-    return {
-        "office_name": office.name,
-        "kpis": {
-            "item_total": item_total,
-            "transit_bags": transit_bags,
-            "transit_items": int(transit["TongSoLuongBuuGui"].sum()) if not transit.empty else 0,
-            "transit_weight": round(float(transit["TongKhoiLuongKg"].sum()), 3) if not transit.empty else 0.0,
-            "latest_item_relevant": meta["latest_item_relevant"],
-            "latest_transit_relevant": meta["latest_transit_relevant"],
-        },
-        "shift_cards": shift_cards,
-        "top_item_days": top_item_days,
-        "top_transit_days": top_transit_days,
-    }
-
-
-def build_daily(office: OfficeConfig, month: int | None) -> list[dict]:
-    item, transit, _ = analysis_data(office)
-    item = apply_filters(item, month=month)
-    transit = apply_filters(transit, month=month)
-    days = sorted(set(item.get("Ngay", pd.Series(dtype=int)).tolist()) | set(transit.get("Ngay", pd.Series(dtype=int)).tolist()))
-
-    rows: list[dict] = []
-    for day in days:
-        row = {"day": int(day), "item_total": 0, "transit_bags_total": 0}
-        for shift in ["CA1", "CA2", "CA3"]:
-            item_value = int(item[(item["Ngay"] == day) & (item["Ca"] == shift)]["SoLuong"].sum()) if not item.empty else 0
-            transit_value = int(transit[(transit["Ngay"] == day) & (transit["Ca"] == shift)]["SoTui"].sum()) if not transit.empty else 0
-            row[f"{shift}_item"] = item_value
-            row[f"{shift}_transit_bags"] = transit_value
-            row["item_total"] += item_value
-            row["transit_bags_total"] += transit_value
-        rows.append(row)
-    return rows
-
-
-def build_mix(office: OfficeConfig, month: int | None, day: int | None, shift: str | None) -> dict:
-    item, transit, _ = analysis_data(office)
-    item = apply_filters(item, month, day, shift)
-    transit = apply_filters(transit, month, day, shift)
-    item_mix = (
-        item.groupby("Loai", as_index=False)["SoLuong"].sum().sort_values("SoLuong", ascending=False).head(12).to_dict(orient="records")
-        if not item.empty
-        else []
-    )
-    transit_mix = (
-        transit.groupby("ServiceCode", as_index=False)[["SoTui", "TongSoLuongBuuGui"]].sum().sort_values("SoTui", ascending=False).head(12).to_dict(orient="records")
-        if not transit.empty
-        else []
-    )
-    return {"item_mix": item_mix, "transit_mix": transit_mix}
-
-
-def build_routes(office: OfficeConfig, month: int | None, day: int | None, shift: str | None) -> list[dict]:
-    _, _, routes = analysis_data(office)
-    routes = apply_filters(routes, month, day, shift)
-    if routes.empty:
-        return []
-    grouped = (
-        routes.groupby(["Tuyen", "ServiceCode"], as_index=False)[["SoTui", "TongSoLuongBuuGui", "TongKhoiLuongKg"]]
-        .sum()
-        .sort_values(["SoTui", "TongSoLuongBuuGui"], ascending=False)
-        .head(20)
-    )
-    grouped["TongKhoiLuongKg"] = grouped["TongKhoiLuongKg"].round(3)
-    return grouped.to_dict(orient="records")
-
-
-def build_monthly_comparison(office: OfficeConfig) -> list[dict]:
-    item, transit, _ = analysis_data(office)
-    if item.empty and transit.empty:
-        return []
-
-    item_month = item.groupby("Thang", as_index=False)["SoLuong"].sum().rename(columns={"SoLuong": "item_total"})
-    transit_month = (
-        transit.groupby("Thang", as_index=False)[["SoTui", "TongSoLuongBuuGui"]]
-        .sum()
-        .rename(columns={"SoTui": "transit_bags", "TongSoLuongBuuGui": "transit_items"})
-    )
-    merged = item_month.merge(transit_month, on="Thang", how="outer").fillna(0).sort_values("Thang")
-    merged["item_total"] = merged["item_total"].astype(int)
-    merged["transit_bags"] = merged["transit_bags"].astype(int)
-    merged["transit_items"] = merged["transit_items"].astype(int)
-    merged["item_change_pct"] = merged["item_total"].pct_change().fillna(0) * 100
-    merged["transit_change_pct"] = merged["transit_bags"].pct_change().fillna(0) * 100
-    return merged.round({"item_change_pct": 1, "transit_change_pct": 1}).to_dict(orient="records")
-
-
-def build_today(office: OfficeConfig) -> dict:
-    now = datetime.now()
-    # "Ngày khai thác" chạy từ 05:00 đến 05:00 hôm sau.
-    operating_day = CURRENT_DATE if now.time() >= dtime(5, 0) else (CURRENT_DATE - timedelta(days=1))
-    start_dt = datetime.combine(operating_day, dtime(5, 0, 0))
-    end_dt = start_dt + timedelta(days=1)
-    item = fetch_item_detail_window(office, start_dt, end_dt)
-    transit = fetch_transit_service_window(office, start_dt, end_dt)
-    meta = fetch_meta(office)
-
-    shifts = []
-    for shift in ["CA1", "CA2", "CA3"]:
-        item_value = int(item.loc[item["Ca"] == shift, "SoLuong"].sum()) if not item.empty else 0
-        transit_value = int(transit.loc[transit["Ca"] == shift, "SoTui"].sum()) if not transit.empty else 0
-        transit_items = int(transit.loc[transit["Ca"] == shift, "TongSoLuongBuuGui"].sum()) if not transit.empty else 0
-        shifts.append({"code": shift, "label": SHIFT_LABELS[shift], "item_total": item_value, "transit_bags": transit_value, "transit_items": transit_items})
-
-    return {
-        "office_name": office.name,
-        "date_label": operating_day.strftime("%d/%m/%Y"),
-        "item_total": int(item["SoLuong"].sum()) if not item.empty else 0,
-        "transit_bags": int(transit["SoTui"].sum()) if not transit.empty else 0,
-        "transit_items": int(transit["TongSoLuongBuuGui"].sum()) if not transit.empty else 0,
-        "latest_item_relevant": meta["latest_item_relevant"],
-        "latest_item_any": meta["latest_item_any"],
-        "latest_transit_relevant": meta["latest_transit_relevant"],
-        "latest_transit_any": meta["latest_transit_any"],
-        "shifts": shifts,
-    }
-
 
 def build_system_info(office_code: str) -> dict:
     business = normalize_business_office(office_code)
@@ -4990,18 +4809,17 @@ register_report_service_dependencies(
     transport_rate_per_km_provider=lambda: TRANSPORT_RATE_PER_KM,
     transport_rate_per_kg_provider=lambda: TRANSPORT_RATE_PER_KG,
 )
-register_dashboard_dependencies(
-    build_overview=build_overview,
-    build_daily=build_daily,
-    build_summary=build_summary,
-    build_mix=build_mix,
-    build_routes=build_routes,
-    build_monthly_comparison=build_monthly_comparison,
-    build_today=build_today,
-    normalize_month=normalize_month,
-    normalize_shift=normalize_shift,
+register_dashboard_service_dependencies(
     current_date_provider=lambda: CURRENT_DATE,
     shift_labels_provider=lambda: SHIFT_LABELS,
+    analysis_data=analysis_data,
+    apply_filters=apply_filters,
+    fetch_meta=fetch_meta,
+    month_label=month_label,
+    fetch_item_detail_window=fetch_item_detail_window,
+    fetch_transit_service_window=fetch_transit_service_window,
+    normalize_month=normalize_month,
+    normalize_shift=normalize_shift,
 )
 register_operations_service_dependencies(
     normalize_month=normalize_month,
@@ -5059,4 +4877,3 @@ def index() -> FileResponse:
             "Expires": "0",
         },
     )
-
