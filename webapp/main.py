@@ -48,6 +48,7 @@ from .offices import (
 )
 from .routers.auth_routes import router as auth_router
 from .routers.dashboard import register_dashboard_dependencies, router as dashboard_router
+from .routers.operations import register_operations_dependencies, router as operations_router
 from .routers.reports import register_report_dependencies, router as reports_router
 from .routers.system import register_system_dependencies, router as system_router
 from .services.availability import (
@@ -5865,8 +5866,16 @@ register_dashboard_dependencies(
     current_date_provider=lambda: CURRENT_DATE,
     shift_labels_provider=lambda: SHIFT_LABELS,
 )
+register_operations_dependencies(
+    build_transport=build_transport,
+    build_collection=build_collection,
+    build_delivery=build_delivery,
+    build_labor_directory=build_labor_directory,
+    normalize_month=normalize_month,
+)
 app.include_router(auth_router)
 app.include_router(dashboard_router)
+app.include_router(operations_router)
 app.include_router(reports_router)
 app.include_router(system_router)
 
@@ -5881,42 +5890,6 @@ def index() -> FileResponse:
             "Expires": "0",
         },
     )
-
-
-@app.get("/api/transport")
-def api_transport(
-    office: str | None = Query(default=None),
-    month: int | None = Query(default=None, ge=1, le=12),
-    user: dict = Depends(require_auth),
-) -> dict:
-    business = resolve_user_business_office(user, office)
-    return build_transport(business["code"], normalize_month(month))
-
-
-@app.get("/api/collection")
-def api_collection(
-    office: str | None = Query(default=None),
-    month: int | None = Query(default=None, ge=1, le=12),
-    user: dict = Depends(require_auth),
-) -> dict:
-    business = resolve_user_business_office(user, office)
-    return build_collection(business["code"], normalize_month(month))
-
-
-@app.get("/api/labor-directory")
-def api_labor_directory(office: str | None = Query(default=None), user: dict = Depends(require_auth)) -> dict:
-    business = resolve_user_business_office(user, office)
-    return build_labor_directory(business["code"])
-
-
-@app.get("/api/delivery")
-def api_delivery(
-    office: str | None = Query(default=None),
-    month: int | None = Query(default=None, ge=1, le=12),
-    user: dict = Depends(require_auth),
-) -> dict:
-    business = resolve_user_business_office(user, office)
-    return build_delivery(business["code"], normalize_month(month))
 
 
 @app.get("/api/wages")
