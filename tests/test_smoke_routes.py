@@ -26,6 +26,8 @@ def test_protected_routes_without_login_return_401_not_404():
         "/api/collection",
         "/api/delivery",
         "/api/downloads",
+        "/api/download-report?kind=bundle&month=1",
+        "/api/download-payslip?month=1&employee_key=test",
         "/api/wages",
     ]
     for path in protected_paths:
