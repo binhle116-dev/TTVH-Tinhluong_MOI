@@ -20,7 +20,6 @@ from webapp.main import (  # noqa: E402
     BUSINESS_OFFICES,
     CURRENT_YEAR,
     OFFICES,
-    SQLCMD_PATH,
     add_collection_wages,
     analysis_data,
     available_months_for_module,
@@ -47,52 +46,137 @@ from webapp.main import (  # noqa: E402
     read_delivery_route_sheet,
     transport_months_for_office,
 )
+from webapp.config import (  # noqa: E402
+    BCP_PATH,
+    DEFAULT_SQL_PASSWORD,
+    DEFAULT_SQL_SERVER,
+    DEFAULT_SQL_USERNAME,
+    SQL_TRUSTED_CONNECTION,
+    WAREHOUSE_DB_NAME,
+)
+from webapp.db import redact_text, resolve_sqlcmd_command  # noqa: E402
 
-DB_NAME = "TTVH_OPERATION_WAREHOUSE"
+DB_NAME = WAREHOUSE_DB_NAME
 SCHEMA_FILE = ROOT_DIR / "database" / "init_warehouse.sql"
-BCP_PATH = Path(r"C:\Program Files\Microsoft SQL Server\110\Tools\Binn\bcp.exe")
 LOAD_WARNINGS: list[str] = []
 DELIVERY_SLP_DIR = ROOT_DIR / "database" / "delivery_slp_sync"
 DELIVERY_SLP_PATTERN = "SanLuongChiTiet_*.xlsx"
+WAREHOUSE_SQL_SERVER = DEFAULT_SQL_SERVER
+
+
+def resolve_bcp_command() -> str | None:
+    configured = str(BCP_PATH)
+    if configured and configured.lower() != "bcp":
+        return configured if Path(configured).exists() else None
+    return shutil.which("bcp")
 
 
 def ensure_tools() -> None:
-    if not SQLCMD_PATH.exists():
-        raise RuntimeError(f"Khong tim thay sqlcmd: {SQLCMD_PATH}")
-    if not BCP_PATH.exists():
-        raise RuntimeError(f"Khong tim thay bcp: {BCP_PATH}")
+    if not resolve_sqlcmd_command():
+        raise RuntimeError("Khong tim thay sqlcmd. Hay cau hinh SQLCMD_PATH hoac them sqlcmd vao PATH")
+    if not resolve_bcp_command():
+        raise RuntimeError("Khong tim thay bcp. Hay cau hinh BCP_PATH hoac them bcp vao PATH")
+    if not WAREHOUSE_SQL_SERVER:
+        raise RuntimeError("Chua cau hinh DEFAULT_SQL_SERVER/SQL_SERVER cho warehouse")
+    if not SQL_TRUSTED_CONNECTION and (not DEFAULT_SQL_USERNAME or not DEFAULT_SQL_PASSWORD):
+        raise RuntimeError("Chua cau hinh DEFAULT_SQL_USERNAME/DEFAULT_SQL_PASSWORD cho SQL auth")
     if not SCHEMA_FILE.exists():
         raise RuntimeError(f"Khong tim thay file schema: {SCHEMA_FILE}")
 
 
-def run_sqlcmd(query: str, database: str = "master") -> None:
+def sql_auth_args() -> tuple[list[str], list[str]]:
+    if SQL_TRUSTED_CONNECTION:
+        return ["-E"], ["-E"]
+    return ["-U", DEFAULT_SQL_USERNAME, "-P", DEFAULT_SQL_PASSWORD], ["-U", DEFAULT_SQL_USERNAME, "-P", "***REDACTED***"]
+
+
+def bcp_auth_args() -> tuple[list[str], list[str]]:
+    if SQL_TRUSTED_CONNECTION:
+        return ["-T"], ["-T"]
+    return ["-U", DEFAULT_SQL_USERNAME, "-P", DEFAULT_SQL_PASSWORD], ["-U", DEFAULT_SQL_USERNAME, "-P", "***REDACTED***"]
+
+
+def command_error_message(result: subprocess.CompletedProcess[str], fallback: str) -> str:
+    message = result.stderr.strip() or result.stdout.strip() or fallback
+    return redact_text(message, DEFAULT_SQL_PASSWORD)
+
+
+def build_sqlcmd_command(query: str, database: str = "master") -> tuple[list[str], list[str]]:
+    sqlcmd = resolve_sqlcmd_command()
+    if not sqlcmd:
+        raise RuntimeError("Khong tim thay sqlcmd. Hay cau hinh SQLCMD_PATH hoac them sqlcmd vao PATH")
+    auth_args, safe_auth_args = sql_auth_args()
     command = [
-        str(SQLCMD_PATH),
+        sqlcmd,
         "-S",
-        "localhost",
-        "-E",
+        WAREHOUSE_SQL_SERVER,
         "-d",
         database,
         "-Q",
         f"SET NOCOUNT ON; {query}",
     ]
-    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="ignore")
-    if result.returncode != 0 or result.stderr.strip():
-        raise RuntimeError(result.stderr.strip() or result.stdout.strip() or f"Loi chay sqlcmd: {query[:200]}")
+    command[3:3] = auth_args
+    safe_command = command.copy()
+    safe_command[3 : 3 + len(auth_args)] = safe_auth_args
+    return command, safe_command
 
 
-def run_sql_file(path: Path) -> None:
+def build_sql_file_command(path: Path) -> tuple[list[str], list[str]]:
+    sqlcmd = resolve_sqlcmd_command()
+    if not sqlcmd:
+        raise RuntimeError("Khong tim thay sqlcmd. Hay cau hinh SQLCMD_PATH hoac them sqlcmd vao PATH")
+    auth_args, safe_auth_args = sql_auth_args()
     command = [
-        str(SQLCMD_PATH),
+        sqlcmd,
         "-S",
-        "localhost",
-        "-E",
+        WAREHOUSE_SQL_SERVER,
         "-i",
         str(path),
     ]
+    command[3:3] = auth_args
+    safe_command = command.copy()
+    safe_command[3 : 3 + len(auth_args)] = safe_auth_args
+    return command, safe_command
+
+
+def build_bcp_command(table_name: str, file_path: Path) -> tuple[list[str], list[str]]:
+    bcp = resolve_bcp_command()
+    if not bcp:
+        raise RuntimeError("Khong tim thay bcp. Hay cau hinh BCP_PATH hoac them bcp vao PATH")
+    auth_args, safe_auth_args = bcp_auth_args()
+    command = [
+        bcp,
+        table_name,
+        "in",
+        str(file_path),
+        "-S",
+        WAREHOUSE_SQL_SERVER,
+        "-d",
+        DB_NAME,
+        "-w",
+        "-t",
+        "\t",
+        "-r",
+        "\n",
+    ]
+    command[6:6] = auth_args
+    safe_command = command.copy()
+    safe_command[6 : 6 + len(auth_args)] = safe_auth_args
+    return command, safe_command
+
+
+def run_sqlcmd(query: str, database: str = "master") -> None:
+    command, _safe_command = build_sqlcmd_command(query, database)
     result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="ignore")
     if result.returncode != 0 or result.stderr.strip():
-        raise RuntimeError(result.stderr.strip() or result.stdout.strip() or f"Loi chay file SQL: {path}")
+        raise RuntimeError(command_error_message(result, f"Loi chay sqlcmd: {query[:200]}"))
+
+
+def run_sql_file(path: Path) -> None:
+    command, _safe_command = build_sql_file_command(path)
+    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="ignore")
+    if result.returncode != 0 or result.stderr.strip():
+        raise RuntimeError(command_error_message(result, f"Loi chay file SQL: {path}"))
 
 
 def normalize_scalar(value):
@@ -142,27 +226,12 @@ def load_table(table_name: str, frame: pd.DataFrame) -> int:
     try:
         file_path = temp_dir / f"{table_name.replace('.', '_')}.txt"
         write_bcp_file(prepared, file_path)
-        command = [
-            str(BCP_PATH),
-            table_name,
-            "in",
-            str(file_path),
-            "-S",
-            "localhost",
-            "-T",
-            "-d",
-            DB_NAME,
-            "-w",
-            "-t",
-            "\t",
-            "-r",
-            "\n",
-        ]
+        command, _safe_command = build_bcp_command(table_name, file_path)
         result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="ignore")
         if result.returncode != 0:
-            raise RuntimeError(result.stderr.strip() or result.stdout.strip() or f"BCP loi cho {table_name}")
+            raise RuntimeError(command_error_message(result, f"BCP loi cho {table_name}"))
         if "rows copied" not in (result.stdout or "").lower():
-            raise RuntimeError(result.stdout.strip() or f"BCP khong xac nhan so dong da nap cho {table_name}")
+            raise RuntimeError(command_error_message(result, f"BCP khong xac nhan so dong da nap cho {table_name}"))
         print(f"{table_name}: {len(prepared)} rows")
         return len(prepared)
     finally:

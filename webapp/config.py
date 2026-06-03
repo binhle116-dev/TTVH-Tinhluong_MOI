@@ -52,6 +52,7 @@ APP_COOKIE_SECURE = env_bool("APP_COOKIE_SECURE", False)
 STATIC_DIR = BASE_DIR / "static"
 CONFIG_FILE = BASE_DIR / "config.json"
 SQLCMD_PATH = env_path("SQLCMD_PATH", Path("sqlcmd"))
+BCP_PATH = env_path("BCP_PATH", Path("bcp"))
 KHL_DEFAULT_FILE = env_path("KHL_FILE_PATH", BASE_DIR / "data" / "KHL.xlsx")
 WAREHOUSE_DB_NAME = env_text("WAREHOUSE_DB_NAME", "TTVH_OPERATION_WAREHOUSE")
 USE_WAREHOUSE_DB = env_bool("USE_WAREHOUSE_DB", True)
