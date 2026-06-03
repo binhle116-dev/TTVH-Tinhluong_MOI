@@ -98,7 +98,30 @@ Co the dung trinh duyet DevTools Network de xem JSON response.
 - Khong commit `.env`, khong gui mat khau qua chat, khong dua connection string day du vao issue/PR/log.
 - Kiem tra `/api/health/config` chi tra ve trang thai cau hinh, khong tra ve gia tri mat khau.
 
-## 7. Ghi chu ETL audit
+## 7. Nghiem thu chuc nang sau v0.2-router-split
+
+Sau P2.11, cac route tang ngoai da duoc tach sang `webapp/routers/*`. Khi chay local, kiem tra lan luot:
+
+- Dang nhap: vao dashboard, dang nhap thanh cong bang user runtime trong `webapp/config.json`; khong dung mat khau mau tren moi truong that.
+- Tong quan: mo module tong quan, doi buu cuc/thang neu co quyen, khong co loi 404/500 do route.
+- San luong: kiem tra san luong ngay/ca, co cau dich vu, tuyen/qua giang va hom nay tai duoc nhu truoc.
+- Van chuyen: mo module van chuyen, kiem tra trang thai OK/WARN phu hop voi nguon local/warehouse.
+- Thu gom: mo module thu gom, kiem tra bang tong hop/chi tiet tai duoc hoac hien WARN co kiem soat neu thieu nguon.
+- Phat: mo module phat, kiem tra bang tong hop/chi tiet tai duoc hoac hien WARN co kiem soat neu thieu nguon.
+- KHL: mo `/khl`, dang nhap neu can, kiem tra summary/by-province/by-bcvh khong 404.
+- Tien luong: mo module tien luong, kiem tra `/api/wages` tai duoc sau dang nhap; khong so sanh/commit du lieu luong that.
+- Tai bao cao: kiem tra danh sach tai bao cao va mot file mau neu co du lieu test/an toan; xac nhan file tam duoc cleanup.
+- Dang xuat: dang xuat va xac nhan cac API can auth tra 401 khi goi lai.
+
+Kiem tra nhanh khong dang nhap:
+
+```powershell
+python scripts\smoke_check.py
+```
+
+Ket qua `AUTH`/`401` cho route can dang nhap la hop le; `404` tren cac route tren la loi can sua.
+
+## 8. Ghi chu ETL audit
 
 Neu `meta.load_audit` chi dai dien trang thai rebuild gan nhat, nen nang cap sau nay thanh bang lich su ETL rieng, vi du:
 

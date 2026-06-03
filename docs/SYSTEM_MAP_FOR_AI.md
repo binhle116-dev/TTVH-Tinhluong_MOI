@@ -2,11 +2,67 @@
 
 Pham vi doc: tai lieu nay duoc lap tu ma nguon va file cau hinh mau, khong mo `data/`, `backup/`, `exports/`, `logs/`, `temp/`, khong mo file Excel/PDF/DOCX/archive va khong sao chep mat khau/token/du lieu nhan su/luong thuc te.
 
-Commit tham chieu cho permalink hien co: `b97ae48b55c2fcdc02936dc673c9b4e60c77e412`.
+Commit tham chieu ban dau cho mot so permalink cu: `b97ae48b55c2fcdc02936dc673c9b4e60c77e412`.
+
+Checkpoint hien tai sau P2.11: `f3c7a7c884e8f203f7c17a174124928f8feb9478`.
 
 Base permalink: `https://github.com/binhle116-dev/TTVH-Tinhluong_MOI/blob/b97ae48b55c2fcdc02936dc673c9b4e60c77e412/`
 
-Luu y: `start_webapp_local.ps1`, `run_local.bat` va file tai lieu nay dang la thay doi local tren nhanh `fix/remove-hardcoded-secrets`; chung chua co permalink theo SHA neu chua commit/push.
+Luu y: mot so permalink theo dong trong cac muc cu co the da lech sau cac buoc tach router P2.2-P2.11. Uu tien xem muc `Checkpoint v0.2-router-split` ben duoi de nam kien truc hien tai.
+
+## Checkpoint v0.2-router-split
+
+Trang thai tai commit `f3c7a7c884e8f203f7c17a174124928f8feb9478`:
+
+- Router tang ngoai da duoc tach khoi `webapp/main.py`.
+- `webapp/main.py` van la entry point FastAPI va van con nhieu service/business logic, ham build KPI, ham doc/chuan hoa du lieu, ham tao bao cao va logic tinh luong.
+- Chua tach sau payroll/wages service; `webapp/routers/wages.py` chi boc route `/api/wages` va goi dependency tu `main.py`.
+- Chua tach sau report service; `webapp/routers/reports.py` chi boc route download/report va goi dependency tao report tu `main.py`.
+- Chua tach sau KHL service; `webapp/routers/khl.py` chi boc route KHL va goi dependency `load_khl_dataframe`, `_khl_normalize`, `_khl_file_path` tu `main.py`.
+- Response JSON duoc giu nguyen theo muc tieu refactor he thong; cac buoc P2.2-P2.11 khong co chu dich thay doi contract frontend.
+- Chua tao git tag trong Codex. Lenh tag goi y neu can danh dau checkpoint:
+
+```powershell
+git tag v0.2-router-split
+git push origin v0.2-router-split
+```
+
+### Kien truc module hien tai
+
+| File/module | Vai tro hien tai |
+|---|---|
+| `webapp/config.py` | Tap trung cau hinh an toan tu env/path runtime, host/port, SQLCMD, warehouse, file path runtime. |
+| `webapp/auth.py` | Payload auth/user, session, config user, password hash/verify, dependency `require_auth`/`require_admin`. |
+| `webapp/offices.py` | Metadata buu cuc, mapping business/sql office va resolver office theo user. |
+| `webapp/db.py` | Helper ky thuat SQLCMD/SQL Server/warehouse, redaction command/password, trusted connection runtime. |
+| `webapp/services/availability.py` | Helper trang thai cong doan, thang/ngay co du lieu, danh sach office public theo user. |
+| `webapp/routers/system.py` | Health, config/files/warehouse health, system-info, data-status. |
+| `webapp/routers/auth_routes.py` | Login/logout/session va quan tri user. |
+| `webapp/routers/reports.py` | Downloads, report Excel, payslip download. |
+| `webapp/routers/dashboard.py` | Dashboard read-only: filters, overview, daily, summary, mix, routes, monthly-comparison, today. |
+| `webapp/routers/operations.py` | Cong doan van hanh: transport, collection, delivery, labor-directory. |
+| `webapp/routers/khl.py` | Trang va API KHL: `/khl`, `/api/khl/summary`, `/api/khl/by-province`, `/api/khl/by-bcvh`. |
+| `webapp/routers/wages.py` | API tien luong `/api/wages`, chi tach route va giu logic tinh luong trong `main.py`. |
+
+### Router registration hien tai
+
+`webapp/main.py` khoi tao `FastAPI`, mount static, dang ky dependency cho cac router, sau do include:
+
+- `auth_router`
+- `dashboard_router`
+- `khl_router`
+- `operations_router`
+- `reports_router`
+- `system_router`
+- `wages_router`
+
+### Gioi han con lai sau checkpoint
+
+- `main.py` van can tiep tuc tach service/repository theo module nghiep vu o P3.
+- Payroll/wages can bo test nghiep vu rieng truoc khi tach sau hon.
+- Report generation can tach service va test filename/media_type/cleanup rieng.
+- KHL service can tach doc/chuan hoa workbook, dong thoi kiem soat viec tra path file runtime.
+- Cac permalink cu trong tai lieu nay can cap nhat neu dung lam tai lieu chinh thuc cho AI khac.
 
 ## A. Tong quan he thong
 
