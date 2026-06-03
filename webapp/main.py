@@ -52,6 +52,7 @@ from .routers.khl import register_khl_dependencies, router as khl_router
 from .routers.operations import register_operations_dependencies, router as operations_router
 from .routers.reports import register_report_dependencies, router as reports_router
 from .routers.system import register_system_dependencies, router as system_router
+from .routers.wages import register_wages_dependencies, router as wages_router
 from .services.availability import (
     available_months_for_module,
     register_availability_dependencies,
@@ -5879,12 +5880,22 @@ register_khl_dependencies(
     khl_normalize=_khl_normalize,
     khl_file_path=_khl_file_path,
 )
+register_wages_dependencies(
+    build_wages_for_office=build_wages_for_office,
+    build_payroll_board=build_payroll_board,
+    build_payroll_v2=build_payroll_v2,
+    normalize_month=normalize_month,
+    normalize_shift=normalize_shift,
+    month_label=month_label,
+    shift_labels_provider=lambda: SHIFT_LABELS,
+)
 app.include_router(auth_router)
 app.include_router(dashboard_router)
 app.include_router(khl_router)
 app.include_router(operations_router)
 app.include_router(reports_router)
 app.include_router(system_router)
+app.include_router(wages_router)
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -5897,59 +5908,5 @@ def index() -> FileResponse:
             "Expires": "0",
         },
     )
-
-
-@app.get("/api/wages")
-def api_wages(
-    office: str | None = Query(default=None),
-    month: int | None = Query(default=None, ge=1, le=12),
-    day: int | None = Query(default=None, ge=1, le=31),
-    shift: str | None = Query(default=None),
-    compare: bool = Query(default=False),
-    employee_key: str | None = Query(default=None),
-    user: dict = Depends(require_auth),
-) -> dict:
-    # If compare=true, compute for all offices the user can access (or a single office if only one is available).
-    shift_norm = normalize_shift(shift)
-    month_norm = normalize_month(month)
-    allowed = [code for code in user.get("allowed_offices", []) if code in BUSINESS_OFFICES]
-    selected_office = resolve_user_business_office(user, office)
-    target_codes = [selected_office["code"]]
-    if compare:
-        target_codes = allowed or [selected_office["code"]]
-
-    scope = [month_label(month_norm) if month_norm else "Tất cả tháng", f"Ngày {day}" if day else "Toàn tháng", SHIFT_LABELS.get(shift_norm, "Tất cả ca")]
-    office_rows = []
-    for code in target_codes:
-        business = BUSINESS_OFFICES.get(code)
-        if not business:
-            continue
-        sql_code = business.get("sql_code")
-        if sql_code and sql_code in OFFICES:
-            office_rows.append(build_wages_for_office(OFFICES[sql_code], month_norm, day, shift_norm))
-        else:
-            office_rows.append(
-                {
-                    "office_code": business["code"],
-                    "office_name": business["name"],
-                    "error": f"{business['name']} chưa có Database cho công đoạn tiền lương",
-                    "totals": {"grand_total": 0, "items_wage": 0, "transit_wage": 0, "transit_weight_kg": 0, "items_count": 0, "transit_bags": 0},
-                    "by_shift": [],
-                    "by_day": [],
-                }
-            )
-    payroll_board = build_payroll_board(target_codes, month_norm, day, shift_norm)
-    payroll_v2 = build_payroll_v2(selected_office["code"], month_norm, employee_key=employee_key)
-    return {
-        "scope_label": " / ".join(scope),
-        "selected_office": selected_office["code"],
-        "currency": "VND",
-        "offices": office_rows,
-        "payroll_summary": payroll_board["summary_rows"],
-        "payroll_rows": payroll_board["detail_rows"],
-        "payroll_employee_count": payroll_board["employee_count"],
-        "payroll_grand_total": payroll_board["grand_total"],
-        "payroll_v2": payroll_v2,
-    }
 
 
