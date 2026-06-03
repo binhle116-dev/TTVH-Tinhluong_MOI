@@ -27,7 +27,6 @@ from .config import (
     COLLECTION_GOOGLE_WORKBOOK_URL,
     DEFAULT_SQL_SERVER,
     DELIVERY_DATA_DIR,
-    KHL_DEFAULT_FILE,
     KTC1_SHIFT_SCHEDULE_FILE,
     LABOR_FILE,
     PRICING_FILE,
@@ -49,7 +48,7 @@ from .offices import (
 )
 from .routers.auth_routes import router as auth_router
 from .routers.dashboard import register_dashboard_dependencies, router as dashboard_router
-from .routers.khl import register_khl_dependencies, router as khl_router
+from .routers.khl import router as khl_router
 from .routers.operations import register_operations_dependencies, router as operations_router
 from .routers.reports import register_report_dependencies, router as reports_router
 from .routers.system import register_system_dependencies, router as system_router
@@ -157,73 +156,6 @@ def cached_meta(cache_key: tuple, loader) -> dict:
     data = loader()
     META_CACHE[cache_key] = (now, data)
     return dict(data)
-
-
-def _safe_str(value) -> str:
-    if value is None:
-        return ""
-    return str(value).strip()
-
-
-def _khl_file_path(file_path: str | None) -> Path:
-    if file_path:
-        return Path(file_path)
-    return KHL_DEFAULT_FILE
-
-
-def load_khl_dataframe(file_path: str | None = None) -> pd.DataFrame:
-    path = _khl_file_path(file_path)
-    if not path.exists():
-        raise HTTPException(status_code=404, detail=f"Khong tim thay file Excel: {path}")
-
-    stat = path.stat()
-    cache_key = ("khl", str(path.resolve()), stat.st_mtime_ns, stat.st_size)
-
-    def _load() -> pd.DataFrame:
-        # The workbook has a metadata row, then a header row.
-        df = pd.read_excel(path, sheet_name="Chi tiet", header=1, engine="openpyxl")
-        df = df.dropna(how="all")
-        df.columns = [str(c).strip() for c in df.columns]
-        return df
-
-    return cached_dataframe(cache_key, _load)
-
-
-def _khl_normalize(df: pd.DataFrame) -> pd.DataFrame:
-    frame = df.copy()
-    # Normalize common columns
-    for col in ("Số hiệu BG", "Mã BCVH", "BCVH", "Tỉnh", "Kết quả phát lần 1", "Kết quả phát lần 2", "Tình trạng BCVH"):
-        if col in frame.columns:
-            frame[col] = frame[col].map(_safe_str)
-
-    # Dates/times can be mixed formats in the sheet
-    for col in ("Ngày chấp nhận", "Ngày phát lần 1", "Ngày phát lần 2"):
-        if col in frame.columns:
-            frame[col] = pd.to_datetime(frame[col], errors="coerce", dayfirst=True)
-
-    # J+3 columns
-    if "Ngày (J+3)" in frame.columns:
-        frame["Ngày (J+3)"] = pd.to_numeric(frame["Ngày (J+3)"], errors="coerce")
-    if "Toàn trình (h)\nJ+3" in frame.columns:
-        frame["Toàn trình (h)\nJ+3"] = pd.to_numeric(frame["Toàn trình (h)\nJ+3"], errors="coerce")
-
-    # Compute final delivery result
-    if "Kết quả phát lần 2" in frame.columns:
-        frame["_final_result"] = frame["Kết quả phát lần 2"].where(frame["Kết quả phát lần 2"] != "", frame.get("Kết quả phát lần 1", ""))
-    else:
-        frame["_final_result"] = frame.get("Kết quả phát lần 1", "")
-
-    frame["_is_delivered"] = frame["_final_result"].eq("Đã phát thành công")
-
-    # J+3 compliance: use days if available; fallback to hours <= 72.
-    if "Ngày (J+3)" in frame.columns:
-        frame["_j3_ok"] = frame["Ngày (J+3)"].le(3)
-    elif "Toàn trình (h)\nJ+3" in frame.columns:
-        frame["_j3_ok"] = frame["Toàn trình (h)\nJ+3"].le(72)
-    else:
-        frame["_j3_ok"] = pd.NA
-
-    return frame
 
 
 def to_int_series(series: pd.Series) -> pd.Series:
@@ -5875,11 +5807,6 @@ register_operations_dependencies(
     build_delivery=build_delivery,
     build_labor_directory=build_labor_directory,
     normalize_month=normalize_month,
-)
-register_khl_dependencies(
-    load_khl_dataframe=load_khl_dataframe,
-    khl_normalize=_khl_normalize,
-    khl_file_path=_khl_file_path,
 )
 register_wages_dependencies(
     build_wages_for_office=build_wages_for_office,
