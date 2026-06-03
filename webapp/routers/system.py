@@ -17,11 +17,16 @@ from ..config import (
     STATIC_DIR,
     TRANSPORT_DATA_DIR,
     USE_WAREHOUSE_DB,
+    WAREHOUSE_SQL_PASSWORD,
+    WAREHOUSE_SQL_SERVER,
+    WAREHOUSE_SQL_TRUSTED_CONNECTION,
+    WAREHOUSE_SQL_USERNAME,
     env_configured,
     env_text,
+    office_sql_configured,
 )
 from ..db import resolve_sqlcmd_command, warehouse_ready
-from ..offices import business_office_codes, resolve_user_business_office
+from ..offices import OFFICES, business_office_codes, resolve_user_business_office
 
 
 router = APIRouter()
@@ -67,6 +72,22 @@ def status_item(name: str, ok: bool, warn_if_missing: bool = True) -> dict:
     return {"name": name, "status": "WARN" if warn_if_missing else "ERROR"}
 
 
+def office_source_status_item(office_code: str) -> dict:
+    configured = office_sql_configured(office_code)
+    has_database = configured["database"] or bool(OFFICES.get(office_code) and OFFICES[office_code].database)
+    ok = configured["server"] and has_database and configured["auth"]
+    return {
+        "name": f"OFFICE_{office_code}_SQL_SOURCE",
+        "status": "OK" if ok else "WARN",
+        "details": {
+            "server": "OK" if configured["server"] else "WARN",
+            "database": "OK" if has_database else "WARN",
+            "auth": "OK" if configured["auth"] else "WARN",
+            "trusted_connection": "ON" if configured["trusted_connection"] else "OFF",
+        },
+    }
+
+
 def safe_exists(path: Path) -> bool:
     try:
         return path.exists()
@@ -94,20 +115,22 @@ def health() -> dict:
 
 @router.get("/api/health/config")
 def api_health_config() -> dict:
+    warehouse_auth_ok = WAREHOUSE_SQL_TRUSTED_CONNECTION or bool(WAREHOUSE_SQL_USERNAME and WAREHOUSE_SQL_PASSWORD)
     items = [
         status_item("APP_ENV", env_configured("APP_ENV")),
         status_item("APP_HOST", env_configured("APP_HOST")),
         status_item("APP_PORT", env_configured("APP_PORT")),
         status_item("APP_COOKIE_SECURE", env_configured("APP_COOKIE_SECURE")),
         status_item("SQLCMD_PATH_OR_PATH", bool(resolve_sqlcmd_command())),
-        status_item("DEFAULT_SQL_SERVER", env_configured("DEFAULT_SQL_SERVER") or env_configured("SQL_SERVER")),
-        status_item("DEFAULT_SQL_USERNAME", env_configured("DEFAULT_SQL_USERNAME") or env_configured("SQL_USERNAME")),
-        status_item("DEFAULT_SQL_PASSWORD", env_configured("DEFAULT_SQL_PASSWORD") or env_configured("SQL_PASSWORD")),
+        status_item("WAREHOUSE_SQL_SERVER", bool(WAREHOUSE_SQL_SERVER)),
+        status_item("WAREHOUSE_SQL_AUTH", warehouse_auth_ok),
+        status_item("DEFAULT_SQL_SOURCE_FALLBACK", env_configured("DEFAULT_SQL_SERVER") or env_configured("SQL_SERVER")),
         status_item("WAREHOUSE_DB_NAME", env_configured("WAREHOUSE_DB_NAME")),
         status_item("USE_WAREHOUSE_DB", env_configured("USE_WAREHOUSE_DB")),
         status_item("COLLECTION_GOOGLE_SHEET_ID", env_configured("COLLECTION_GOOGLE_SHEET_ID")),
         status_item("COLLECTION_GOOGLE_GID", env_configured("COLLECTION_GOOGLE_GID")),
     ]
+    items.extend(office_source_status_item(code) for code in OFFICES)
     return {
         "status": health_status(items),
         "message": "Configuration presence check completed",

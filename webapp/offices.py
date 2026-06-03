@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from fastapi import HTTPException
 
-from .config import DEFAULT_SQL_PASSWORD, DEFAULT_SQL_SERVER, DEFAULT_SQL_USERNAME
+from .config import DEFAULT_SQL_PASSWORD, DEFAULT_SQL_SERVER, DEFAULT_SQL_USERNAME, SQL_TRUSTED_CONNECTION, office_sql_config
 
 
 @dataclass(frozen=True)
@@ -16,6 +16,7 @@ class OfficeConfig:
     server: str = DEFAULT_SQL_SERVER
     username: str = DEFAULT_SQL_USERNAME
     password: str = DEFAULT_SQL_PASSWORD
+    trusted_connection: bool = SQL_TRUSTED_CONNECTION
     exclude_machine: str | None = None
 
 
@@ -23,30 +24,30 @@ OFFICES = {
     "530100": OfficeConfig(
         code="530100",
         name="BÆ°u cá»¥c Khai thÃ¡c cáº¥p 1 Huáº¿",
-        database="BCCP530100_2024",
         pos_code="530100",
         exclude_machine="530100-HUE",
+        **office_sql_config("530100", "BCCP530100_2024"),
     ),
     "535470": OfficeConfig(
         code="535470",
         name="BÆ°u cá»¥c váº­n hÃ nh HÆ°Æ¡ng TrÃ ",
-        database="BCCP535470",
         pos_code="535470",
         exclude_machine=None,
+        **office_sql_config("535470", "BCCP535470"),
     ),
     "536250": OfficeConfig(
         code="536250",
         name="BCVH HÆ°Æ¡ng Thá»§y",
-        database="BCCP536250",
         pos_code="536250",
         exclude_machine=None,
+        **office_sql_config("536250", "BCCP536250"),
     ),
     "537220": OfficeConfig(
         code="537220",
         name="BCVH PhÃº Lá»™c",
-        database="BCCP.537220",
         pos_code="537220",
         exclude_machine=None,
+        **office_sql_config("537220", "BCCP.537220"),
     ),
 }
 

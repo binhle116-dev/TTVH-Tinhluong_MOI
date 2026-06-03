@@ -92,11 +92,40 @@ Co the dung trinh duyet DevTools Network de xem JSON response.
 
 ## 6. Cau hinh SQL an toan khi chay LAN
 
-- Uu tien `SQL_TRUSTED_CONNECTION=true` neu SQL Server cho phep Windows authentication.
-- Khi dung trusted connection, khong can dien `DEFAULT_SQL_USERNAME` va `DEFAULT_SQL_PASSWORD`.
-- Neu bat buoc dung SQL auth, chi dien username/password trong `.env` tren may chay app.
+- SQL nguon BCCP co the nam tren nhieu server; cau hinh tung buu cuc bang `OFFICE_<ma_buu_cuc>_SQL_*`.
+- Warehouse la database dich rieng; cau hinh bang `WAREHOUSE_SQL_*` va `WAREHOUSE_DB_NAME`.
+- `DEFAULT_SQL_*` chi la fallback khi office chua co bien rieng.
+- Uu tien trusted connection neu SQL Server cho phep Windows authentication.
+- Neu bat buoc dung SQL auth, dung user read-only cho SQL nguon va user rieng cho warehouse dich; khong dung `sa` neu co the.
+- Khi dung trusted connection cho office/warehouse, khong can dien username/password cho nguon do.
+- Neu dung SQL auth, chi dien username/password trong `.env` tren may chay app.
 - Khong commit `.env`, khong gui mat khau qua chat, khong dua connection string day du vao issue/PR/log.
 - Kiem tra `/api/health/config` chi tra ve trang thai cau hinh, khong tra ve gia tri mat khau.
+
+Vi du bien `.env`:
+
+```text
+WAREHOUSE_SQL_SERVER=
+WAREHOUSE_SQL_USERNAME=
+WAREHOUSE_SQL_PASSWORD=
+WAREHOUSE_SQL_TRUSTED_CONNECTION=false
+WAREHOUSE_DB_NAME=TTVH_OPERATION_WAREHOUSE
+
+OFFICE_530100_SQL_SERVER=
+OFFICE_530100_SQL_DATABASE=BCCP530100_2024
+OFFICE_530100_SQL_USERNAME=
+OFFICE_530100_SQL_PASSWORD=
+OFFICE_530100_SQL_TRUSTED_CONNECTION=false
+```
+
+Kiem tra bang `sqlcmd`:
+
+```powershell
+sqlcmd -S <source-server> -d <source-database> -U <readonly-user> -P <password> -Q "SELECT 1"
+sqlcmd -S <warehouse-server> -d TTVH_OPERATION_WAREHOUSE -U <warehouse-user> -P <password> -Q "SELECT 1"
+```
+
+Neu dung Windows auth/trusted connection, thay `-U ... -P ...` bang `-E`.
 
 ## 7. Nghiem thu chuc nang sau v0.2-router-split
 

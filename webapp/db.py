@@ -9,7 +9,15 @@ from pathlib import Path
 import pandas as pd
 from fastapi import HTTPException
 
-from .config import SQLCMD_PATH, SQL_TRUSTED_CONNECTION, USE_WAREHOUSE_DB, WAREHOUSE_DB_NAME
+from .config import (
+    SQLCMD_PATH,
+    USE_WAREHOUSE_DB,
+    WAREHOUSE_DB_NAME,
+    WAREHOUSE_SQL_PASSWORD,
+    WAREHOUSE_SQL_SERVER,
+    WAREHOUSE_SQL_TRUSTED_CONNECTION,
+    WAREHOUSE_SQL_USERNAME,
+)
 from .offices import OfficeConfig
 
 
@@ -61,7 +69,7 @@ def build_sqlcmd_command(sqlcmd: str, office: OfficeConfig, sql: str) -> tuple[l
         "-Q",
         f"SET NOCOUNT ON; {sql}",
     ]
-    if SQL_TRUSTED_CONNECTION:
+    if office.trusted_connection:
         auth_args = ["-E"]
         safe_auth_args = ["-E"]
     else:
@@ -87,7 +95,7 @@ def run_sql(office: OfficeConfig, sql: str, columns: list[str], timeout: int = 1
         raise HTTPException(status_code=500, detail="Khong tim thay sqlcmd tren may")
     if not office.server:
         raise HTTPException(status_code=500, detail=f"Chua cau hinh SQL cho buu cuc {office.code}")
-    if not SQL_TRUSTED_CONNECTION and (not office.username or not office.password):
+    if not office.trusted_connection and (not office.username or not office.password):
         raise HTTPException(status_code=500, detail=f"Chua cau hinh SQL cho buu cuc {office.code}")
 
     command, _safe_command = build_sqlcmd_command(sqlcmd, office, sql)
@@ -106,7 +114,7 @@ def run_sql(office: OfficeConfig, sql: str, columns: list[str], timeout: int = 1
     error_lines = [line for line in stdout.splitlines() if line.lstrip().startswith("Msg ")]
     if result.returncode != 0 or stderr or error_lines:
         message = stderr or "\n".join(error_lines) or "Loi truy van SQL Server"
-        message = redact_text(message, office.password)
+        message = redact_text(message, office.password, office.username)
         raise HTTPException(status_code=500, detail=f"{office.code}: {message[:400]}")
 
     lines = [line for line in stdout.splitlines() if line.strip()]
@@ -129,10 +137,15 @@ def run_local_sql(database: str, sql: str, columns: list[str], timeout: int = 18
     try:
         import pyodbc
 
-        conn = pyodbc.connect(
-            f"DRIVER={{SQL Server}};SERVER=localhost;DATABASE={database};Trusted_Connection=yes;",
-            timeout=timeout,
-        )
+        if not WAREHOUSE_SQL_SERVER:
+            raise RuntimeError("Chua cau hinh WAREHOUSE_SQL_SERVER")
+        if WAREHOUSE_SQL_TRUSTED_CONNECTION:
+            connection_string = f"DRIVER={{SQL Server}};SERVER={WAREHOUSE_SQL_SERVER};DATABASE={database};Trusted_Connection=yes;"
+        else:
+            if not WAREHOUSE_SQL_USERNAME or not WAREHOUSE_SQL_PASSWORD:
+                raise RuntimeError("Chua cau hinh WAREHOUSE_SQL_USERNAME/WAREHOUSE_SQL_PASSWORD")
+            connection_string = f"DRIVER={{SQL Server}};SERVER={WAREHOUSE_SQL_SERVER};DATABASE={database};UID={WAREHOUSE_SQL_USERNAME};PWD={WAREHOUSE_SQL_PASSWORD};"
+        conn = pyodbc.connect(connection_string, timeout=timeout)
         try:
             cursor = conn.cursor()
             cursor.execute(f"SET NOCOUNT ON; {sql}")
@@ -154,7 +167,8 @@ def run_local_sql(database: str, sql: str, columns: list[str], timeout: int = 18
         finally:
             conn.close()
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Loi truy van SQL Server local: {str(exc)[:300]}")
+        message = redact_text(str(exc), WAREHOUSE_SQL_PASSWORD, WAREHOUSE_SQL_USERNAME)
+        raise HTTPException(status_code=500, detail=f"Loi truy van SQL Server warehouse: {message[:300]}")
 
 
 def warehouse_ready() -> bool:

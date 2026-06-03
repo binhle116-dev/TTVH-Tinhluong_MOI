@@ -49,10 +49,12 @@ from webapp.main import (  # noqa: E402
 from webapp.config import (  # noqa: E402
     BCP_PATH,
     DEFAULT_SQL_PASSWORD,
-    DEFAULT_SQL_SERVER,
     DEFAULT_SQL_USERNAME,
-    SQL_TRUSTED_CONNECTION,
     WAREHOUSE_DB_NAME,
+    WAREHOUSE_SQL_PASSWORD,
+    WAREHOUSE_SQL_SERVER,
+    WAREHOUSE_SQL_TRUSTED_CONNECTION,
+    WAREHOUSE_SQL_USERNAME,
 )
 from webapp.db import redact_text, resolve_sqlcmd_command  # noqa: E402
 
@@ -61,11 +63,12 @@ SCHEMA_FILE = ROOT_DIR / "database" / "init_warehouse.sql"
 LOAD_WARNINGS: list[str] = []
 DELIVERY_SLP_DIR = ROOT_DIR / "database" / "delivery_slp_sync"
 DELIVERY_SLP_PATTERN = "SanLuongChiTiet_*.xlsx"
-WAREHOUSE_SQL_SERVER = DEFAULT_SQL_SERVER
-
 
 def warning_message(message: str) -> str:
-    return redact_text(str(message), DEFAULT_SQL_PASSWORD, DEFAULT_SQL_USERNAME)
+    secrets = [DEFAULT_SQL_PASSWORD, DEFAULT_SQL_USERNAME, WAREHOUSE_SQL_PASSWORD, WAREHOUSE_SQL_USERNAME]
+    for office in OFFICES.values():
+        secrets.extend([office.password, office.username])
+    return redact_text(str(message), *secrets)
 
 
 def warn(message: str) -> None:
@@ -95,28 +98,28 @@ def ensure_tools() -> None:
     if not resolve_bcp_command():
         raise RuntimeError("Khong tim thay bcp. Hay cau hinh BCP_PATH hoac them bcp vao PATH")
     if not WAREHOUSE_SQL_SERVER:
-        raise RuntimeError("Chua cau hinh DEFAULT_SQL_SERVER/SQL_SERVER cho warehouse")
-    if not SQL_TRUSTED_CONNECTION and (not DEFAULT_SQL_USERNAME or not DEFAULT_SQL_PASSWORD):
-        raise RuntimeError("Chua cau hinh DEFAULT_SQL_USERNAME/DEFAULT_SQL_PASSWORD cho SQL auth")
+        raise RuntimeError("Chua cau hinh WAREHOUSE_SQL_SERVER cho warehouse")
+    if not WAREHOUSE_SQL_TRUSTED_CONNECTION and (not WAREHOUSE_SQL_USERNAME or not WAREHOUSE_SQL_PASSWORD):
+        raise RuntimeError("Chua cau hinh WAREHOUSE_SQL_USERNAME/WAREHOUSE_SQL_PASSWORD cho SQL auth")
     if not SCHEMA_FILE.exists():
         raise RuntimeError(f"Khong tim thay file schema: {SCHEMA_FILE}")
 
 
 def sql_auth_args() -> tuple[list[str], list[str]]:
-    if SQL_TRUSTED_CONNECTION:
+    if WAREHOUSE_SQL_TRUSTED_CONNECTION:
         return ["-E"], ["-E"]
-    return ["-U", DEFAULT_SQL_USERNAME, "-P", DEFAULT_SQL_PASSWORD], ["-U", DEFAULT_SQL_USERNAME, "-P", "***REDACTED***"]
+    return ["-U", WAREHOUSE_SQL_USERNAME, "-P", WAREHOUSE_SQL_PASSWORD], ["-U", WAREHOUSE_SQL_USERNAME, "-P", "***REDACTED***"]
 
 
 def bcp_auth_args() -> tuple[list[str], list[str]]:
-    if SQL_TRUSTED_CONNECTION:
+    if WAREHOUSE_SQL_TRUSTED_CONNECTION:
         return ["-T"], ["-T"]
-    return ["-U", DEFAULT_SQL_USERNAME, "-P", DEFAULT_SQL_PASSWORD], ["-U", DEFAULT_SQL_USERNAME, "-P", "***REDACTED***"]
+    return ["-U", WAREHOUSE_SQL_USERNAME, "-P", WAREHOUSE_SQL_PASSWORD], ["-U", WAREHOUSE_SQL_USERNAME, "-P", "***REDACTED***"]
 
 
 def command_error_message(result: subprocess.CompletedProcess[str], fallback: str) -> str:
     message = result.stderr.strip() or result.stdout.strip() or fallback
-    return redact_text(message, DEFAULT_SQL_PASSWORD)
+    return redact_text(message, WAREHOUSE_SQL_PASSWORD, WAREHOUSE_SQL_USERNAME)
 
 
 def build_sqlcmd_command(query: str, database: str = "master") -> tuple[list[str], list[str]]:

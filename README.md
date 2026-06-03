@@ -28,8 +28,17 @@ DEFAULT_SQL_SERVER=
 DEFAULT_SQL_USERNAME=
 DEFAULT_SQL_PASSWORD=
 SQL_TRUSTED_CONNECTION=false
+WAREHOUSE_SQL_SERVER=
+WAREHOUSE_SQL_USERNAME=
+WAREHOUSE_SQL_PASSWORD=
+WAREHOUSE_SQL_TRUSTED_CONNECTION=false
 WAREHOUSE_DB_NAME=TTVH_OPERATION_WAREHOUSE
 USE_WAREHOUSE_DB=true
+OFFICE_530100_SQL_SERVER=
+OFFICE_530100_SQL_DATABASE=BCCP530100_2024
+OFFICE_530100_SQL_USERNAME=
+OFFICE_530100_SQL_PASSWORD=
+OFFICE_530100_SQL_TRUSTED_CONNECTION=false
 ```
 
 ## Chay local
@@ -93,13 +102,39 @@ Truoc khi chay LAN:
 
 ## Cau hinh SQL an toan khi chay LAN
 
-Uu tien dung Windows authentication/trusted connection neu may chay app va SQL Server cho phep:
+He thong co 2 nhom SQL rieng:
+
+- SQL nguon theo tung buu cuc: `OFFICE_<ma_buu_cuc>_SQL_*`.
+- SQL warehouse dich: `WAREHOUSE_SQL_*` va `WAREHOUSE_DB_NAME`.
+
+`DEFAULT_SQL_*` chi la fallback khi office chua co bien rieng. Khong dung mot `DEFAULT_SQL_SERVER` cho tat ca neu cac database BCCP nam tren nhieu server.
+
+Vi du:
 
 ```text
-SQL_TRUSTED_CONNECTION=true
+OFFICE_530100_SQL_SERVER=
+OFFICE_530100_SQL_DATABASE=BCCP530100_2024
+OFFICE_530100_SQL_USERNAME=
+OFFICE_530100_SQL_PASSWORD=
+OFFICE_530100_SQL_TRUSTED_CONNECTION=false
+
+WAREHOUSE_SQL_SERVER=
+WAREHOUSE_SQL_USERNAME=
+WAREHOUSE_SQL_PASSWORD=
+WAREHOUSE_SQL_TRUSTED_CONNECTION=false
+WAREHOUSE_DB_NAME=TTVH_OPERATION_WAREHOUSE
 ```
 
-Khi `SQL_TRUSTED_CONNECTION=true`, app goi `sqlcmd` bang trusted connection va khong truyen username/password. Neu bat buoc dung SQL auth, chi dat `DEFAULT_SQL_USERNAME` va `DEFAULT_SQL_PASSWORD` trong `.env` tren may chay app; khong commit `.env`, khong gui mat khau qua chat, khong ghi mat khau vao README hoac file cau hinh mau.
+Uu tien Windows authentication/trusted connection neu moi truong cho phep. Neu dung SQL auth, nen dung user read-only cho SQL nguon va user rieng cho warehouse dich. Khong dung `sa` neu co the. Mat khau chi dat trong `.env`, khong commit, khong gui qua chat, khong ghi vao README/file mau.
+
+Kiem tra tung nguon bang `sqlcmd` tren may chay app:
+
+```powershell
+sqlcmd -S <source-server> -d <source-database> -U <readonly-user> -P <password> -Q "SELECT 1"
+sqlcmd -S <warehouse-server> -d TTVH_OPERATION_WAREHOUSE -U <warehouse-user> -P <password> -Q "SELECT 1"
+```
+
+Neu dung trusted connection, thay `-U ... -P ...` bang `-E`.
 
 ## Kiem tra health
 
