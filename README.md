@@ -147,6 +147,12 @@ http://127.0.0.1:8501/api/health/warehouse
 
 Health API chi tra ve `OK`, `WARN`, `ERROR`, message va cac ten hang muc kiem tra. API khong tra ve mat khau, token, SQL password, du lieu luong/nhan su hoac noi dung file runtime.
 
+## Tai lieu
+
+- `CHANGELOG.md`: lich su thay doi va cac moc nang cap du an.
+- `docs/LOCAL_ACCEPTANCE_CHECKLIST.md`: checklist nghiem thu local truoc khi chay LAN.
+- `docs/SYSTEM_MAP_FOR_AI.md`: ban do he thong cho tro ly AI/nguoi phat trien tiep theo.
+
 ## KHL dashboard
 
 - Dat `KHL_FILE_PATH` trong `.env` de tro den file KHL runtime.

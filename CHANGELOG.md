@@ -1,0 +1,429 @@
+# CHANGELOG
+
+Lịch sử thay đổi chính của dự án VNPost Điều hành sản lượng / TTVH-Tinhluong_MOI.
+
+Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user SQL thật, IP nội bộ, Google Sheet ID thật hoặc dữ liệu nghiệp vụ thật.
+
+## v0.3.3-operations-service
+
+* Mốc: P3.3
+* Ngày: 2026-06-03
+* Commit: `47bab0f`
+* File chính:
+  * `webapp/services/operations_service.py`
+  * `webapp/routers/operations.py`
+  * `webapp/main.py`
+  * `tests/test_operations_service.py`
+* Thay đổi:
+  * Tách `build_transport`, `build_collection`, `build_delivery`, `build_labor_directory` khỏi `main.py`.
+  * Router operations import trực tiếp service, bỏ `register_operations_dependencies(...)`.
+  * Service vẫn nhận các helper dữ liệu qua `register_operations_service_dependencies(...)` để tránh refactor sâu nguồn dữ liệu.
+* Kiểm tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -m py_compile webapp/services/operations_service.py`: OK
+  * `python -m py_compile webapp/routers/operations.py`: OK
+  * `python -m pytest tests`: 17 passed
+  * Smoke local: `/`, `/api/health` trả 200; các route operations khi chưa đăng nhập trả 401, không 404.
+* Rủi ro còn lại:
+  * Chưa kiểm thử nội dung dữ liệu vận hành thật do phạm vi không đọc dữ liệu thật.
+
+## v0.3.2-report-service
+
+* Mốc: P3.2
+* Ngày: 2026-06-03
+* Commit: `fe1038c`
+* File chính:
+  * `webapp/services/report_service.py`
+  * `webapp/routers/reports.py`
+  * `webapp/main.py`
+  * `tests/test_report_service.py`
+  * `tests/test_smoke_routes.py`
+* Thay đổi:
+  * Tách các hàm tạo báo cáo khỏi `main.py`.
+  * Tạo `VALID_REPORT_KINDS` và `safe_payslip_name`.
+  * Router reports import trực tiếp service, bỏ `register_report_dependencies(...)`.
+  * Giữ nguyên `FileResponse`, `BackgroundTask`, `media_type`, filename và danh sách kind hợp lệ.
+* Kiểm tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -m py_compile webapp/services/report_service.py`: OK
+  * `python -m py_compile webapp/routers/reports.py`: OK
+  * `python -m pytest tests`: 16 passed
+  * Smoke local cho download routes: 401 khi chưa đăng nhập, không 404.
+* Rủi ro còn lại:
+  * Service vẫn nhận dependency nghiệp vụ từ `main.py` để tránh refactor sâu.
+  * Chưa kiểm thử nội dung Excel thật.
+
+## v0.3.1-khl-service
+
+* Mốc: P3.1
+* Ngày: 2026-06-03
+* Commit: `7893aaf`
+* File chính:
+  * `webapp/services/khl_service.py`
+  * `webapp/routers/khl.py`
+  * `webapp/main.py`
+  * `tests/test_khl_service.py`
+* Thay đổi:
+  * Tách helper KHL khỏi `main.py`.
+  * Tách `khl_file_path`, `load_khl_dataframe`, `khl_normalize`, `build_khl_summary`, `build_khl_by_province`, `build_khl_by_bcvh`.
+  * Router KHL import trực tiếp service, bỏ dependency registration.
+* Kiểm tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -m py_compile webapp/services/khl_service.py`: OK
+  * `python -m py_compile webapp/routers/khl.py`: OK
+  * `python -m pytest tests`: 14 passed
+* Rủi ro còn lại:
+  * Chưa kiểm thử với file KHL thật do phạm vi không mở Excel thật.
+
+## v0.3.0-test-baseline
+
+* Mốc: P3.0
+* Ngày: 2026-06-03
+* Commit: `e571cb3`
+* File chính:
+  * `tests/test_app_imports.py`
+  * `tests/test_smoke_routes.py`
+  * `tests/test_config_safety.py`
+  * `tests/test_warehouse_config.py`
+  * `requirements.txt`
+  * `webapp/config.py`
+* Thay đổi:
+  * Tạo bộ test nền trước khi refactor service nghiệp vụ.
+  * Kiểm tra import app, router đã đăng ký, route smoke khi chưa đăng nhập, an toàn config và warehouse config.
+  * Thêm `pytest`, `httpx`.
+* Kiểm tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -m pytest tests`: 11 passed
+* Rủi ro còn lại:
+  * Test mới chủ yếu bảo vệ import, route và cấu hình; chưa kiểm thử dữ liệu thật.
+
+## v0.2.1-multi-sql-warehouse
+
+* Mốc: P2.7.4
+* Ngày: 2026-06-03
+* Commit: `1c3393f`
+* File chính:
+  * `.env.example`
+  * `webapp/config.py`
+  * `webapp/offices.py`
+  * `webapp/db.py`
+  * `scripts/rebuild_warehouse.py`
+  * `webapp/routers/system.py`
+  * `README.md`
+  * `docs/LOCAL_ACCEPTANCE_CHECKLIST.md`
+* Thay đổi:
+  * Hỗ trợ nhiều SQL source theo từng bưu cục.
+  * Tách cấu hình warehouse đích riêng khỏi cấu hình source.
+  * `DEFAULT_SQL_*` chỉ còn là fallback.
+  * `/api/health/config` hiển thị trạng thái cấu hình ở mức OK/WARN, không trả giá trị nhạy cảm.
+* Kiểm tra:
+  * `python -m py_compile webapp/config.py`: OK
+  * `python -m py_compile webapp/offices.py`: OK
+  * `python -m py_compile webapp/db.py`: OK
+  * `python -m py_compile scripts/rebuild_warehouse.py`: OK
+  * Import `webapp.main` và `scripts.rebuild_warehouse`: OK
+* Rủi ro còn lại:
+  * Cần cấu hình runtime thật trên máy chạy app để kiểm thử kết nối nhiều source.
+
+## P2.7.3-source-failure-tolerance
+
+* Mốc: P2.7.3
+* Ngày: 2026-06-03
+* Commit: `83a7b59`
+* File chính:
+  * `scripts/rebuild_warehouse.py`
+* Thay đổi:
+  * Rebuild warehouse chịu lỗi khi một database bưu cục source không truy cập được.
+  * Ghi warning đã redact và tiếp tục nạp dataset khác.
+  * Lỗi warehouse đích, schema, `sqlcmd`, `bcp` vẫn fail-fast.
+* Kiểm tra:
+  * `python -m py_compile scripts/rebuild_warehouse.py`: OK
+  * Import script: OK
+* Rủi ro còn lại:
+  * Cần chạy rebuild thật trong môi trường SQL nội bộ để nghiệm thu warning/audit.
+
+## P2.7.2-rebuild-warehouse-runtime-config
+
+* Mốc: P2.7.2
+* Ngày: 2026-06-03
+* Commit: `f611dfa`
+* File chính:
+  * `scripts/rebuild_warehouse.py`
+  * `.env.example`
+* Thay đổi:
+  * Đồng bộ `scripts/rebuild_warehouse.py` với cấu hình DB runtime.
+  * Bỏ hard-code server/path/database mặc định trong luồng warehouse khi có cấu hình `.env`.
+  * Thêm `BCP_PATH`.
+* Kiểm tra:
+  * `python -m py_compile scripts/rebuild_warehouse.py`: OK
+  * Import script: OK
+* Rủi ro còn lại:
+  * Không chạy rebuild thật trong môi trường Codex.
+
+## Checkpoint v0.2-router-split
+
+* Mốc: Checkpoint sau P2.11
+* Ngày: 2026-06-03
+* Commit: `d2071d9`
+* File chính:
+  * `docs/SYSTEM_MAP_FOR_AI.md`
+  * `docs/LOCAL_ACCEPTANCE_CHECKLIST.md`
+* Thay đổi:
+  * Ghi nhận trạng thái sau khi đã tách router tầng ngoài khỏi `main.py`.
+  * Xác nhận `main.py` vẫn còn service/business logic.
+  * Cập nhật checklist nghiệm thu local.
+* Kiểm tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * Import `webapp.main`: OK
+* Rủi ro còn lại:
+  * Các service nghiệp vụ lớn vẫn chưa được tách ở thời điểm checkpoint.
+
+## v0.2-router-split-wages
+
+* Mốc: P2.11
+* Ngày: 2026-06-03
+* Commit: `f3c7a7c`
+* File chính:
+  * `webapp/routers/wages.py`
+  * `webapp/main.py`
+* Thay đổi:
+  * Tách route `/api/wages` sang router riêng.
+  * Chỉ tách route, không sửa logic tính lương.
+* Kiểm tra:
+  * Compile router/main: OK
+  * Import app: OK
+  * Smoke route `/api/wages`: 401 khi chưa đăng nhập, không 404.
+* Rủi ro còn lại:
+  * Service payroll/wages vẫn chưa tách sâu.
+
+## P2.10-khl-router
+
+* Mốc: P2.10
+* Ngày: 2026-06-03
+* Commit: `409911a`
+* File chính:
+  * `webapp/routers/khl.py`
+  * `webapp/main.py`
+* Thay đổi:
+  * Tách route `/khl` và `/api/khl/*` sang router riêng.
+  * Giữ nguyên response JSON và frontend KHL.
+* Kiểm tra:
+  * Compile router/main: OK
+  * Import app: OK
+* Rủi ro còn lại:
+  * Logic xử lý KHL vẫn còn ở `main.py` cho tới P3.1.
+
+## P2.9-operations-router
+
+* Mốc: P2.9
+* Ngày: 2026-06-03
+* Commit: `d7185a1`
+* File chính:
+  * `webapp/routers/operations.py`
+  * `webapp/main.py`
+* Thay đổi:
+  * Tách các route `/api/transport`, `/api/collection`, `/api/delivery`, `/api/labor-directory`.
+  * Giữ response JSON hiện tại.
+* Kiểm tra:
+  * Compile router/main: OK
+  * Import app: OK
+  * Smoke operations routes khi chưa đăng nhập: 401, không 404.
+* Rủi ro còn lại:
+  * Logic operations vẫn còn ở `main.py` cho tới P3.3.
+
+## P2.8-dashboard-router
+
+* Mốc: P2.8
+* Ngày: 2026-06-03
+* Commit: `01f4d36`
+* File chính:
+  * `webapp/routers/dashboard.py`
+  * `webapp/main.py`
+* Thay đổi:
+  * Tách các API dashboard read-only: filters, overview, daily, summary, mix, routes, monthly-comparison, today.
+  * Dùng dependency registration để giữ logic build ở `main.py`.
+* Kiểm tra:
+  * Compile router/main: OK
+  * Import app: OK
+* Rủi ro còn lại:
+  * Dashboard service chưa tách sâu.
+
+## P2.7.1-db-sqlcmd-hardening
+
+* Mốc: P2.7.1
+* Ngày: 2026-06-03
+* Commit: `840068b`
+* File chính:
+  * `webapp/db.py`
+  * `.env.example`
+  * `README.md`
+* Thay đổi:
+  * Hardening runtime `sqlcmd`.
+  * Tách command thật và command đã redact để log/debug an toàn.
+  * Hỗ trợ trusted connection qua cấu hình môi trường.
+* Kiểm tra:
+  * Compile `webapp/db.py`, `webapp/main.py`, `webapp/routers/system.py`: OK
+  * Import app: OK
+* Rủi ro còn lại:
+  * Cần kiểm thử với SQL Server runtime thật.
+
+## P2.7-db-helpers
+
+* Mốc: P2.7
+* Ngày: 2026-06-02
+* Commit: `8d19129`
+* File chính:
+  * `webapp/db.py`
+  * `webapp/main.py`
+  * `webapp/routers/system.py`
+* Thay đổi:
+  * Tách helper kỹ thuật liên quan SQL Server, SQLCMD và warehouse khỏi `main.py`.
+  * Không chuyển các hàm nghiệp vụ `fetch_*`, `build_*`, report hoặc payroll.
+* Kiểm tra:
+  * Compile DB/router/main: OK
+  * Import app: OK
+* Rủi ro còn lại:
+  * Query nghiệp vụ vẫn ở `main.py`.
+
+## P2.6-reports-router
+
+* Mốc: P2.6
+* Ngày: 2026-06-02
+* Commit: `29fad35`
+* File chính:
+  * `webapp/routers/reports.py`
+  * `webapp/main.py`
+* Thay đổi:
+  * Tách các route tải báo cáo: `/api/downloads`, `/api/download-report`, `/api/download-payslip`.
+  * Giữ nguyên filename, `media_type`, `FileResponse`, `BackgroundTask`.
+* Kiểm tra:
+  * Compile router/main: OK
+  * Import app: OK
+* Rủi ro còn lại:
+  * Logic tạo báo cáo vẫn ở `main.py` cho tới P3.2.
+
+## P2.5-availability-service
+
+* Mốc: P2.5
+* Ngày: 2026-06-02
+* Commit: `8baa4bc`
+* File chính:
+  * `webapp/services/availability.py`
+  * `webapp/main.py`
+  * `webapp/routers/auth_routes.py`
+  * `webapp/routers/system.py`
+* Thay đổi:
+  * Tách logic xác định module/công đoạn khả dụng, tháng có dữ liệu và public offices.
+  * Giảm dependency giữa router auth/system và `main.py`.
+* Kiểm tra:
+  * Compile service/router/main: OK
+  * Import app: OK
+* Rủi ro còn lại:
+  * Một số dependency dữ liệu vẫn đăng ký từ `main.py`.
+
+## P2.4-office-metadata
+
+* Mốc: P2.4
+* Ngày: 2026-06-02
+* Commit: `e7326e8`
+* File chính:
+  * `webapp/offices.py`
+  * `webapp/main.py`
+  * `webapp/routers/auth_routes.py`
+  * `webapp/routers/system.py`
+* Thay đổi:
+  * Tách `OfficeConfig`, `OFFICES`, `BUSINESS_OFFICES` và helper bưu cục.
+  * Giảm phụ thuộc biến toàn cục trong router.
+* Kiểm tra:
+  * Compile offices/router/main: OK
+  * Import app: OK
+* Rủi ro còn lại:
+  * Một số resolver vẫn phụ thuộc nghiệp vụ ở các module khác.
+
+## P2.3-auth-router
+
+* Mốc: P2.3
+* Ngày: 2026-06-02
+* Commit: `0670100`
+* File chính:
+  * `webapp/routers/auth_routes.py`
+  * `webapp/auth.py`
+  * `webapp/main.py`
+* Thay đổi:
+  * Tách các API đăng nhập, đăng xuất, session và quản trị user.
+  * Giữ nguyên response JSON.
+* Kiểm tra:
+  * Compile auth router/main: OK
+  * `/api/session` và `/api/users` khi chưa đăng nhập trả 401, không 404.
+* Rủi ro còn lại:
+  * Cần kiểm thử đầy đủ luồng admin/user thật ở môi trường local.
+
+## P2.2-system-router
+
+* Mốc: P2.2
+* Ngày: 2026-06-02
+* Commit: `dc5c1db`
+* File chính:
+  * `webapp/routers/system.py`
+  * `webapp/main.py`
+* Thay đổi:
+  * Tách các route hệ thống: health, config, files, warehouse, data-status, system-info.
+  * Dùng `APIRouter`.
+* Kiểm tra:
+  * Compile system router/main: OK
+  * Import app: OK
+* Rủi ro còn lại:
+  * Một số dependency hệ thống vẫn đăng ký từ `main.py`.
+
+## P2.1-config-auth
+
+* Mốc: P2.1
+* Ngày: 2026-06-02
+* Commit: `e843169`
+* File chính:
+  * `webapp/config.py`
+  * `webapp/auth.py`
+  * `webapp/main.py`
+* Thay đổi:
+  * Tách cấu hình an toàn sang `webapp/config.py`.
+  * Tách xác thực, session, user config sang `webapp/auth.py`.
+  * Giữ route và response JSON hiện tại.
+* Kiểm tra:
+  * Compile `main.py`, `config.py`, `auth.py`: OK
+  * Import app: OK
+* Rủi ro còn lại:
+  * Một số logic nghiệp vụ vẫn nằm trong `main.py`.
+
+## P0/P1-local-lan-health-data-status
+
+* Mốc: P0/P1
+* Ngày: 2026-06-02
+* Commit chính:
+  * `c866c10` - Add local startup and health checks
+  * `14695a6` - Harden P0 local and LAN configuration
+  * `f1e6024` - Add data status dashboard module
+  * `1df0145` - Add local acceptance smoke checks
+* File chính:
+  * `.env.example`
+  * `start_webapp_local.ps1`
+  * `start_webapp_lan.ps1`
+  * `run_local.bat`
+  * `webapp/config.example.json`
+  * `scripts/smoke_check.py`
+  * `docs/LOCAL_ACCEPTANCE_CHECKLIST.md`
+  * `webapp/main.py`
+  * `webapp/static/js/api.js`
+  * `README.md`
+* Thay đổi:
+  * Chuẩn hóa chạy local và LAN.
+  * Thêm health check: `/api/health`, `/api/health/config`, `/api/health/files`, `/api/health/warehouse`.
+  * Tách cấu hình nhạy cảm khỏi code bằng `.env.example` và config mẫu.
+  * Thêm module “Trạng thái dữ liệu” qua `/api/data-status`.
+  * Thêm script smoke check và checklist nghiệm thu local.
+* Kiểm tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python scripts/smoke_check.py`: chạy được khi server local sẵn sàng.
+* Rủi ro còn lại:
+  * Trạng thái dữ liệu phụ thuộc warehouse/runtime thật.
+  * Cần kiểm tra thủ công trước khi mở LAN.
+
