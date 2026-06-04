@@ -4,6 +4,34 @@ Lịch sử thay đổi chính của dự án VNPost Điều hành sản lượn
 
 Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user SQL thật, IP nội bộ, Google Sheet ID thật hoặc dữ liệu nghiệp vụ thật.
 
+## v0.4.6.1-transport-raw-repository
+
+* Moc: P4.6.1 - Tach transport raw repository
+* Ngay: 2026-06-04
+* Commit: `1270029` Extract transport raw repository
+* File chinh:
+  * `webapp/repositories/transport_repository.py`
+  * `webapp/main.py`
+  * `webapp/services/availability.py`
+  * `webapp/services/operations_service.py`
+  * `webapp/services/report_service.py`
+  * `tests/test_transport_repository.py`
+  * `tests/test_operations_service.py`
+* Thay doi:
+  * Tach cum transport raw gom loader file, cache, month filter, alias filter, breakdown va monthly comparison sang repository rieng.
+  * `operations_service`, `report_service`, `availability` import truc tiep helper transport tu repository, giam dependency registration tu `main.py`.
+  * `main.py` giu wiring nghiep vu hien co, chi import lai helper transport tu repository moi.
+  * Khong doc du lieu that, khong doi response JSON, khong sua cong thuc tinh luong, khong sua don gia.
+* Kiem tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -m py_compile webapp/repositories/transport_repository.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: 45 passed, 1 warning
+  * Smoke local: `/`, `/api/health` tra 200; `/api/session`, `/api/transport`, `/api/wages`, `/api/downloads` tra 401 khi chua dang nhap, khong 404.
+* Rui ro con lai:
+  * Transport repository van nhan mot so dependency nhe tu `main.py` de giu nguyen crosswalk lao dong va dinh dang `month_label`.
+  * Collection/delivery raw loaders va pricing/labor loaders van con trong `main.py`.
+
 ## v0.4.5-metadata-date-helper
 
 * Moc: P4.5 - Tach metadata/date helper
