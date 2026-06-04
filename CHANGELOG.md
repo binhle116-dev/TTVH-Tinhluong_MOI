@@ -4,6 +4,31 @@ Lịch sử thay đổi chính của dự án VNPost Điều hành sản lượn
 
 Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user SQL thật, IP nội bộ, Google Sheet ID thật hoặc dữ liệu nghiệp vụ thật.
 
+## v0.4.1-warehouse-repository
+
+* Mốc: P4.1 - Tách warehouse repository
+* Ngày: 2026-06-04
+* Commit: `e88c402` Extract warehouse repository
+* File chính:
+  * `webapp/repositories/__init__.py`
+  * `webapp/repositories/warehouse_repository.py`
+  * `webapp/main.py`
+  * `tests/test_warehouse_repository.py`
+* Thay đổi:
+  * Tạo repository warehouse để gom các truy vấn data-status từ `ops.*`, `mart.*`, `meta.load_audit`.
+  * Chuyển `normalize_month_list`, `data_status_row`, `warehouse_status_rows` khỏi `main.py`.
+  * `main.py` import `data_status_row` và `warehouse_status_rows` từ `webapp.repositories.warehouse_repository`.
+  * Không đổi schema warehouse, không đọc dữ liệu thật, không đổi response JSON.
+* Kiểm tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -m py_compile webapp/repositories/warehouse_repository.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: 26 passed, 1 warning
+  * Smoke local: `/`, `/api/health`, `/api/health/warehouse` trả 200; `/api/session`, `/api/data-status` trả 401 khi chưa đăng nhập, không 404.
+* Rủi ro còn lại:
+  * Các nhánh warehouse trong cache pricing/labor/transport/collection/delivery vẫn còn trong `main.py` vì còn phụ thuộc loader/công thức theo công đoạn.
+  * Chưa tách SQL source/BCCP data access.
+
 ## v0.3.6-wages-service
 
 * Mốc: P3.5 - Tách wages/payroll service
