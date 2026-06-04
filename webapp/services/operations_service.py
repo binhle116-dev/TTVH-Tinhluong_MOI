@@ -6,6 +6,13 @@ import pandas as pd
 from fastapi import HTTPException
 
 from ..offices import normalize_business_office
+from ..repositories.transport_repository import (
+    build_transport_monthly_comparison as repo_build_transport_monthly_comparison,
+    cached_transport as repo_cached_transport,
+    transport_breakdowns as repo_transport_breakdowns,
+    transport_data as repo_transport_data,
+    transport_months_for_office as repo_transport_months_for_office,
+)
 
 
 TRANSPORT_RATE_PER_KM = 0.0
@@ -14,11 +21,6 @@ TRANSPORT_RATE_PER_KG = 0.0
 _NORMALIZE_MONTH: Callable[[int | None], int | None] | None = None
 _CACHED_LABOR_DIRECTORY: Callable[[], dict] | None = None
 _CLEAN_PHONE_TEXT: Callable[[object], str] | None = None
-_CACHED_TRANSPORT: Callable[[], dict] | None = None
-_TRANSPORT_DATA: Callable[..., pd.DataFrame] | None = None
-_TRANSPORT_BREAKDOWNS: Callable[[pd.DataFrame], tuple[dict, list[dict], list[dict], list[dict]]] | None = None
-_TRANSPORT_MONTHS_FOR_OFFICE: Callable[[str], list[int]] | None = None
-_BUILD_TRANSPORT_MONTHLY_COMPARISON: Callable[[str | None], list[dict]] | None = None
 _MONTH_LABEL: Callable[[int], str] | None = None
 _WAREHOUSE_READY: Callable[[], bool] | None = None
 _BUILD_DELIVERY_SQL: Callable[[str, int | None], dict] | None = None
@@ -42,11 +44,6 @@ def register_operations_service_dependencies(
     normalize_month: Callable[[int | None], int | None],
     cached_labor_directory: Callable[[], dict],
     clean_phone_text: Callable[[object], str],
-    cached_transport: Callable[[], dict],
-    transport_data: Callable[..., pd.DataFrame],
-    transport_breakdowns: Callable[[pd.DataFrame], tuple[dict, list[dict], list[dict], list[dict]]],
-    transport_months_for_office: Callable[[str], list[int]],
-    build_transport_monthly_comparison: Callable[[str | None], list[dict]],
     month_label: Callable[[int], str],
     warehouse_ready: Callable[[], bool],
     build_delivery_sql: Callable[[str, int | None], dict],
@@ -67,8 +64,7 @@ def register_operations_service_dependencies(
     transport_rate_per_kg: float,
 ) -> None:
     global TRANSPORT_RATE_PER_KM, TRANSPORT_RATE_PER_KG
-    global _NORMALIZE_MONTH, _CACHED_LABOR_DIRECTORY, _CLEAN_PHONE_TEXT, _CACHED_TRANSPORT, _TRANSPORT_DATA, _TRANSPORT_BREAKDOWNS
-    global _TRANSPORT_MONTHS_FOR_OFFICE, _BUILD_TRANSPORT_MONTHLY_COMPARISON, _MONTH_LABEL
+    global _NORMALIZE_MONTH, _CACHED_LABOR_DIRECTORY, _CLEAN_PHONE_TEXT, _MONTH_LABEL
     global _WAREHOUSE_READY, _BUILD_DELIVERY_SQL, _CACHED_DELIVERY, _DELIVERY_DATA, _DELIVERY_MONTHS_FOR_OFFICE, _BUILD_DELIVERY_MONTHLY_COMPARISON
     global _CACHED_COLLECTION, _COLLECTION_DATA, _COLLECTION_MONTHS_FOR_OFFICE, _ADD_COLLECTION_WAGES
     global _EMPTY_COLLECTION_SUMMARY_DF, _EMPTY_COLLECTION_DETAIL_DF, _COLLECTION_VEHICLE_ORDER, _IS_COLLECTION_KNOWN_OFFICE, _BUILD_COLLECTION_MONTHLY_COMPARISON
@@ -76,11 +72,6 @@ def register_operations_service_dependencies(
     _NORMALIZE_MONTH = normalize_month
     _CACHED_LABOR_DIRECTORY = cached_labor_directory
     _CLEAN_PHONE_TEXT = clean_phone_text
-    _CACHED_TRANSPORT = cached_transport
-    _TRANSPORT_DATA = transport_data
-    _TRANSPORT_BREAKDOWNS = transport_breakdowns
-    _TRANSPORT_MONTHS_FOR_OFFICE = transport_months_for_office
-    _BUILD_TRANSPORT_MONTHLY_COMPARISON = build_transport_monthly_comparison
     _MONTH_LABEL = month_label
     _WAREHOUSE_READY = warehouse_ready
     _BUILD_DELIVERY_SQL = build_delivery_sql
@@ -120,23 +111,23 @@ def clean_phone_text(value) -> str:
 
 
 def cached_transport() -> dict:
-    return _require_dependency(_CACHED_TRANSPORT, "cached_transport")()
+    return repo_cached_transport()
 
 
 def transport_data(*args, **kwargs) -> pd.DataFrame:
-    return _require_dependency(_TRANSPORT_DATA, "transport_data")(*args, **kwargs)
+    return repo_transport_data(*args, **kwargs)
 
 
 def transport_breakdowns(data: pd.DataFrame):
-    return _require_dependency(_TRANSPORT_BREAKDOWNS, "transport_breakdowns")(data)
+    return repo_transport_breakdowns(data)
 
 
 def transport_months_for_office(office_code: str) -> list[int]:
-    return _require_dependency(_TRANSPORT_MONTHS_FOR_OFFICE, "transport_months_for_office")(office_code)
+    return repo_transport_months_for_office(office_code)
 
 
 def build_transport_monthly_comparison(office_code: str | None = None) -> list[dict]:
-    return _require_dependency(_BUILD_TRANSPORT_MONTHLY_COMPARISON, "build_transport_monthly_comparison")(office_code)
+    return repo_build_transport_monthly_comparison(office_code)
 
 
 def month_label(month: int) -> str:

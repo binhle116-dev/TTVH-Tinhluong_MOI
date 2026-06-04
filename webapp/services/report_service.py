@@ -8,6 +8,11 @@ import pandas as pd
 from fastapi import HTTPException
 
 from ..offices import OFFICES, OfficeConfig, normalize_business_office
+from ..repositories.transport_repository import (
+    transport_breakdowns as repo_transport_breakdowns,
+    transport_data as repo_transport_data,
+    transport_months_for_office as repo_transport_months_for_office,
+)
 
 
 VALID_REPORT_KINDS = {"item", "transit", "transport", "collection", "delivery", "payroll", "payroll_v2", "bundle"}
@@ -18,14 +23,11 @@ NORMALIZE_MONTH_PROVIDER: Callable[[int | None], int | None] | None = None
 MONTH_LABEL_PROVIDER: Callable[[int], str] | None = None
 MONTH_WINDOW_PROVIDER: Callable[[int], tuple[object, object]] | None = None
 MONTHS_FOR_OFFICE: Callable[[OfficeConfig], list[int]] | None = None
-TRANSPORT_MONTHS_FOR_OFFICE: Callable[[str], list[int]] | None = None
 COLLECTION_MONTHS_FOR_OFFICE: Callable[[str], list[int]] | None = None
 DELIVERY_MONTHS_FOR_OFFICE: Callable[[str], list[int]] | None = None
 FETCH_ITEM_DETAIL: Callable[..., pd.DataFrame] | None = None
 FETCH_TRANSIT_SERVICE: Callable[..., pd.DataFrame] | None = None
 FETCH_TRANSIT_ROUTE: Callable[..., pd.DataFrame] | None = None
-TRANSPORT_DATA: Callable[..., pd.DataFrame] | None = None
-TRANSPORT_BREAKDOWNS: Callable[[pd.DataFrame], tuple[dict, list[dict], list[dict], list[dict]]] | None = None
 BUILD_DELIVERY: Callable[[str, int], dict] | None = None
 COLLECTION_DATA: Callable[[str, int], tuple[pd.DataFrame, pd.DataFrame]] | None = None
 ADD_COLLECTION_WAGES: Callable[[pd.DataFrame], pd.DataFrame] | None = None
@@ -46,14 +48,11 @@ def register_report_service_dependencies(
     month_label_provider: Callable[[int], str],
     month_window_provider: Callable[[int], tuple[object, object]],
     months_for_office: Callable[[OfficeConfig], list[int]],
-    transport_months_for_office: Callable[[str], list[int]],
     collection_months_for_office: Callable[[str], list[int]],
     delivery_months_for_office: Callable[[str], list[int]],
     fetch_item_detail: Callable[..., pd.DataFrame],
     fetch_transit_service: Callable[..., pd.DataFrame],
     fetch_transit_route: Callable[..., pd.DataFrame],
-    transport_data: Callable[..., pd.DataFrame],
-    transport_breakdowns: Callable[[pd.DataFrame], tuple[dict, list[dict], list[dict], list[dict]]],
     build_delivery: Callable[[str, int], dict],
     collection_data: Callable[[str, int], tuple[pd.DataFrame, pd.DataFrame]],
     add_collection_wages: Callable[[pd.DataFrame], pd.DataFrame],
@@ -66,9 +65,9 @@ def register_report_service_dependencies(
     transport_rate_per_kg_provider: Callable[[], float],
 ) -> None:
     global CURRENT_DATE_PROVIDER, CURRENT_YEAR_PROVIDER, NORMALIZE_MONTH_PROVIDER, MONTH_LABEL_PROVIDER, MONTH_WINDOW_PROVIDER
-    global MONTHS_FOR_OFFICE, TRANSPORT_MONTHS_FOR_OFFICE, COLLECTION_MONTHS_FOR_OFFICE, DELIVERY_MONTHS_FOR_OFFICE
+    global MONTHS_FOR_OFFICE, COLLECTION_MONTHS_FOR_OFFICE, DELIVERY_MONTHS_FOR_OFFICE
     global FETCH_ITEM_DETAIL, FETCH_TRANSIT_SERVICE, FETCH_TRANSIT_ROUTE
-    global TRANSPORT_DATA, TRANSPORT_BREAKDOWNS, BUILD_DELIVERY, COLLECTION_DATA, ADD_COLLECTION_WAGES
+    global BUILD_DELIVERY, COLLECTION_DATA, ADD_COLLECTION_WAGES
     global BUILD_PAYROLL_BOARD, BUILD_PAYROLL_V2, BUILD_LABOR_DIRECTORY, CLEAN_PHONE_TEXT
     global SHIFT_ORDER_PROVIDER, TRANSPORT_RATE_PER_KM_PROVIDER, TRANSPORT_RATE_PER_KG_PROVIDER
 
@@ -78,14 +77,11 @@ def register_report_service_dependencies(
     MONTH_LABEL_PROVIDER = month_label_provider
     MONTH_WINDOW_PROVIDER = month_window_provider
     MONTHS_FOR_OFFICE = months_for_office
-    TRANSPORT_MONTHS_FOR_OFFICE = transport_months_for_office
     COLLECTION_MONTHS_FOR_OFFICE = collection_months_for_office
     DELIVERY_MONTHS_FOR_OFFICE = delivery_months_for_office
     FETCH_ITEM_DETAIL = fetch_item_detail
     FETCH_TRANSIT_SERVICE = fetch_transit_service
     FETCH_TRANSIT_ROUTE = fetch_transit_route
-    TRANSPORT_DATA = transport_data
-    TRANSPORT_BREAKDOWNS = transport_breakdowns
     BUILD_DELIVERY = build_delivery
     COLLECTION_DATA = collection_data
     ADD_COLLECTION_WAGES = add_collection_wages
@@ -129,7 +125,7 @@ def months_for_office(office: OfficeConfig) -> list[int]:
 
 
 def transport_months_for_office(office_code: str) -> list[int]:
-    return _require_dependency(TRANSPORT_MONTHS_FOR_OFFICE, "transport_months_for_office")(office_code)
+    return repo_transport_months_for_office(office_code)
 
 
 def collection_months_for_office(office_code: str) -> list[int]:
@@ -153,11 +149,11 @@ def fetch_transit_route(*args, **kwargs) -> pd.DataFrame:
 
 
 def transport_data(*args, **kwargs) -> pd.DataFrame:
-    return _require_dependency(TRANSPORT_DATA, "transport_data")(*args, **kwargs)
+    return repo_transport_data(*args, **kwargs)
 
 
 def transport_breakdowns(data: pd.DataFrame):
-    return _require_dependency(TRANSPORT_BREAKDOWNS, "transport_breakdowns")(data)
+    return repo_transport_breakdowns(data)
 
 
 def build_delivery(office_code: str, month: int) -> dict:
