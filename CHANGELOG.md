@@ -4,6 +4,30 @@ Lịch sử thay đổi chính của dự án VNPost Điều hành sản lượn
 
 Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user SQL thật, IP nội bộ, Google Sheet ID thật hoặc dữ liệu nghiệp vụ thật.
 
+## v0.4.7-pricing-service
+
+* Moc: P4.7 - Tach pricing service
+* Ngay: 2026-06-04
+* Commit: `0c33276` Extract pricing service
+* File chinh:
+  * `webapp/services/pricing_service.py`
+  * `webapp/main.py`
+  * `tests/test_pricing_service.py`
+* Thay doi:
+  * Tach `cached_pricing` va `pricing_for_office` sang service rieng.
+  * Tai su dung parser thu gom tu `collection_repository` de tranh nhan doi logic pricing thu gom.
+  * `main.py` import lai helper pricing tu service moi de giu tuong thich cho wages, collection repository va script rebuild.
+  * Khong doc du lieu that, khong doi don gia, khong doi cong thuc, khong doi response JSON.
+* Kiem tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -m py_compile webapp/services/pricing_service.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: 54 passed, 1 warning
+  * Smoke local: `/` 200, `/api/health` 200, `/api/session` 401, `/api/collection` 401, `/api/wages` 401, `/api/downloads` 401.
+* Rui ro con lai:
+  * `pricing_service` van phu thuoc parser `parse_collection_pricing_sheet` tu `collection_repository`.
+  * Labor loader va mot so helper nghiep vu khac van con o `main.py`.
+
 ## v0.4.6.3-delivery-raw-repository
 
 * Moc: P4.6.3 - Tach delivery raw repository
