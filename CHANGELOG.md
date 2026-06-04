@@ -4,6 +4,33 @@ Lịch sử thay đổi chính của dự án VNPost Điều hành sản lượn
 
 Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user SQL thật, IP nội bộ, Google Sheet ID thật hoặc dữ liệu nghiệp vụ thật.
 
+## v0.3.6-wages-service
+
+* Mốc: P3.5 - Tách wages/payroll service
+* Ngày: 2026-06-04
+* Commit: `1cff319`
+* File chính:
+  * `webapp/services/wages_service.py`
+  * `webapp/routers/wages.py`
+  * `webapp/main.py`
+  * `tests/test_wages_baseline.py`
+* Thay đổi:
+  * Tách `build_wages_for_office`, `build_payroll_board`, `build_payroll_board_for_office`, `build_payroll_v2` khỏi `main.py`.
+  * Tách các helper trực tiếp của wages/payroll như process order, `round_money`, `loai_to_price_key`, giải thích biến động payroll.
+  * Router wages import trực tiếp `build_wages_response` từ `webapp.services.wages_service`, bỏ `register_wages_dependencies(...)`.
+  * Service vẫn nhận dependency dữ liệu qua `register_wages_service_dependencies(...)` để tránh refactor sâu data layer.
+  * Không sửa công thức tính lương, không sửa đơn giá, không đổi response JSON.
+* Kiểm tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -m py_compile webapp/services/wages_service.py`: OK
+  * `python -m py_compile webapp/routers/wages.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: 22 passed
+  * Smoke local: `/`, `/api/health` trả 200; `/api/session`, `/api/wages` trả 401 khi chưa đăng nhập, không 404.
+* Rủi ro còn lại:
+  * Wages service vẫn nhận nhiều helper từ `main.py`; chưa tách sâu repository/data access cho pricing, SQL, collection, transport, delivery.
+  * Chưa kiểm thử công thức với dữ liệu thật do phạm vi không đọc dữ liệu thật.
+
 ## v0.3.5-wages-baseline-tests
 
 * Mốc: P3.5-prep - Bổ sung test nền wages/payroll
