@@ -4,6 +4,29 @@ Lịch sử thay đổi chính của dự án VNPost Điều hành sản lượn
 
 Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user SQL thật, IP nội bộ, Google Sheet ID thật hoặc dữ liệu nghiệp vụ thật.
 
+## v0.4.5-metadata-date-helper
+
+* Moc: P4.5 - Tach metadata/date helper
+* Ngay: 2026-06-04
+* Commit: `531f19e` Extract metadata date helpers
+* File chinh:
+  * `webapp/repositories/metadata_repository.py`
+  * `webapp/main.py`
+  * `tests/test_metadata_repository.py`
+* Thay doi:
+  * Tao repository metadata de gom `fetch_meta` va `build_days_by_month`.
+  * `main.py` import lai cac helper metadata/date nay tu repository moi de giu tuong thich voi wiring hien co.
+  * Giu nguyen response JSON, khong chay SQL that, khong sua cong thuc tinh luong, khong sua don gia.
+* Kiem tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -m py_compile webapp/repositories/metadata_repository.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: 42 passed, 1 warning
+  * Smoke local: `/`, `/api/health` tra 200; `/api/session`, `/api/filters`, `/api/overview`, `/api/wages` tra 401 khi chua dang nhap, khong 404.
+* Rui ro con lai:
+  * Transport/collection/delivery raw loaders, pricing/labor loaders va mot so helper chung van con o `main.py`.
+  * `month_window` va `analysis_window` chua tach rieng vi dang duoc dung trong production repository va cac service, nen de lai de tranh mo rong pham vi.
+
 ## v0.4.4-production-repository-wrapper
 
 * Moc: P4.4 - Tach production/transit repository wrapper
