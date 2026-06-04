@@ -4,6 +4,27 @@ Lịch sử thay đổi chính của dự án VNPost Điều hành sản lượn
 
 Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user SQL thật, IP nội bộ, Google Sheet ID thật hoặc dữ liệu nghiệp vụ thật.
 
+## v0.3.5-wages-baseline-tests
+
+* Mốc: P3.5-prep - Bổ sung test nền wages/payroll
+* Ngày: 2026-06-04
+* Commit: `98bc7b6`
+* File chính:
+  * `tests/test_wages_baseline.py`
+* Thay đổi:
+  * Bổ sung test route `/api/wages` khi chưa đăng nhập trả 401, không 404.
+  * Bổ sung test router `webapp.routers.wages` đã được đăng ký trong FastAPI app.
+  * Bổ sung test import router wages và kiểm tra `SHIFT_LABELS`, `normalize_month`, `normalize_shift` với dữ liệu giả.
+  * Bổ sung test response shape `/api/wages` bằng dependency giả, không dùng dữ liệu thật.
+  * Chưa sửa logic tính lương, công thức, đơn giá hoặc response JSON.
+* Kiểm tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -m py_compile webapp/routers/wages.py`: OK
+  * `python -m pytest tests`: 22 passed
+* Rủi ro còn lại:
+  * Test mới chỉ bảo vệ wiring/response shape cấp cao; chưa kiểm chứng công thức lương thật.
+  * Chưa tách `wages_service.py`; đây là bước chuẩn bị trước refactor.
+
 ## v0.3.4-dashboard-service
 
 * Mốc: P3.4
