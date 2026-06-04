@@ -4,6 +4,30 @@ Lịch sử thay đổi chính của dự án VNPost Điều hành sản lượn
 
 Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user SQL thật, IP nội bộ, Google Sheet ID thật hoặc dữ liệu nghiệp vụ thật.
 
+## v0.4.2-source-sql-repository
+
+* Mốc: P4.2 - Tách Source SQL/BCCP repository
+* Ngày: 2026-06-04
+* Commit: `53384e1` Extract source SQL repository
+* File chính:
+  * `webapp/repositories/source_sql_repository.py`
+  * `webapp/main.py`
+  * `tests/test_source_sql_repository.py`
+* Thay đổi:
+  * Tạo repository Source SQL/BCCP cho các truy vấn nguồn thuần dùng `run_sql`.
+  * Chuyển `fetch_item_detail_source_window`, `fetch_transit_service_source_window`, `fetch_transit_route_source` khỏi `main.py`.
+  * `main.py` import lại các hàm này từ repository để giữ tương thích với script/service hiện có.
+  * Không chạy SQL thật, không đổi response JSON, không sửa công thức tính lương.
+* Kiểm tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -m py_compile webapp/repositories/source_sql_repository.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: 29 passed, 1 warning
+  * Smoke local: `/`, `/api/health` trả 200; `/api/session`, `/api/filters`, `/api/overview`, `/api/wages` trả 401 khi chưa đăng nhập, không 404.
+* Rủi ro còn lại:
+  * `fetch_item_detail`, `fetch_transit_service`, `fetch_transit_route`, `analysis_data`, `months_for_office` vẫn ở `main.py` vì còn gắn cache và warehouse fallback.
+  * Chưa tách cache helper và warehouse/raw data wrappers cho dashboard/report/wages.
+
 ## v0.4.1-warehouse-repository
 
 * Mốc: P4.1 - Tách warehouse repository
