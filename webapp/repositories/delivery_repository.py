@@ -11,6 +11,7 @@ import pandas as pd
 from ..config import DELIVERY_DATA_DIR, WAREHOUSE_DB_NAME
 from ..db import run_local_sql, warehouse_ready
 from ..offices import BUSINESS_OFFICES
+from ..services.labor_service import apply_labor_identity_crosswalk, normalize_hrm_code, normalize_postman_code
 from ..utils.cache import CACHE_TTL_SECONDS, DELIVERY_CACHE
 from ..utils.dataframe import clean_cell_text, clean_code_text, normalize_text, to_float_series, to_int_series
 
@@ -18,24 +19,15 @@ from ..utils.dataframe import clean_cell_text, clean_code_text, normalize_text, 
 CURRENT_YEAR = date.today().year
 
 _MONTH_LABEL_PROVIDER: Callable[[int], str] | None = None
-_NORMALIZE_HRM_CODE: Callable[[object], str] | None = None
-_NORMALIZE_POSTMAN_CODE: Callable[[object], str] | None = None
-_APPLY_LABOR_IDENTITY_CROSSWALK: Callable[[pd.DataFrame], pd.DataFrame] | None = None
 
 
 def register_delivery_repository_dependencies(
     *,
     month_label: Callable[[int], str],
-    normalize_hrm_code: Callable[[object], str],
-    normalize_postman_code: Callable[[object], str],
-    apply_labor_identity_crosswalk: Callable[[pd.DataFrame], pd.DataFrame],
 ) -> None:
-    global _MONTH_LABEL_PROVIDER, _NORMALIZE_HRM_CODE, _NORMALIZE_POSTMAN_CODE, _APPLY_LABOR_IDENTITY_CROSSWALK
+    global _MONTH_LABEL_PROVIDER
 
     _MONTH_LABEL_PROVIDER = month_label
-    _NORMALIZE_HRM_CODE = normalize_hrm_code
-    _NORMALIZE_POSTMAN_CODE = normalize_postman_code
-    _APPLY_LABOR_IDENTITY_CROSSWALK = apply_labor_identity_crosswalk
 
 
 def _month_label(month: int) -> str:
@@ -45,21 +37,15 @@ def _month_label(month: int) -> str:
 
 
 def _normalize_hrm_code(value) -> str:
-    if _NORMALIZE_HRM_CODE is not None:
-        return _NORMALIZE_HRM_CODE(value)
-    return clean_cell_text(value)
+    return normalize_hrm_code(value)
 
 
 def _normalize_postman_code(value) -> str:
-    if _NORMALIZE_POSTMAN_CODE is not None:
-        return _NORMALIZE_POSTMAN_CODE(value)
-    return clean_cell_text(value)
+    return normalize_postman_code(value)
 
 
 def _apply_labor_identity_crosswalk(frame: pd.DataFrame) -> pd.DataFrame:
-    if _APPLY_LABOR_IDENTITY_CROSSWALK is None:
-        return frame
-    return _APPLY_LABOR_IDENTITY_CROSSWALK(frame)
+    return apply_labor_identity_crosswalk(frame)
 
 
 def _is_usable_excel_file(path: Path) -> bool:

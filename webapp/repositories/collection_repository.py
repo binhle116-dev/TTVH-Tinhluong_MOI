@@ -11,6 +11,7 @@ import pandas as pd
 from ..config import COLLECTION_GOOGLE_WORKBOOK_URL, WAREHOUSE_DB_NAME
 from ..db import run_local_sql, warehouse_ready
 from ..offices import BUSINESS_OFFICES, normalize_business_office
+from ..services.labor_service import normalize_hrm_code
 from ..utils.cache import CACHE_TTL_SECONDS, COLLECTION_CACHE
 from ..utils.dataframe import clean_cell_text, normalize_text, safe_float, to_float_series, to_int_series
 
@@ -20,20 +21,17 @@ CURRENT_YEAR = CURRENT_DATE.year
 
 
 _MONTH_LABEL_PROVIDER: Callable[[int], str] | None = None
-_NORMALIZE_HRM_CODE: Callable[[object], str] | None = None
 _CACHED_PRICING: Callable[[], dict] | None = None
 
 
 def register_collection_repository_dependencies(
     *,
     month_label: Callable[[int], str],
-    normalize_hrm_code: Callable[[object], str],
     cached_pricing: Callable[[], dict],
 ) -> None:
-    global _MONTH_LABEL_PROVIDER, _NORMALIZE_HRM_CODE, _CACHED_PRICING
+    global _MONTH_LABEL_PROVIDER, _CACHED_PRICING
 
     _MONTH_LABEL_PROVIDER = month_label
-    _NORMALIZE_HRM_CODE = normalize_hrm_code
     _CACHED_PRICING = cached_pricing
 
 
@@ -44,9 +42,7 @@ def _month_label(month: int) -> str:
 
 
 def _normalize_hrm_code(value) -> str:
-    if _NORMALIZE_HRM_CODE is not None:
-        return _NORMALIZE_HRM_CODE(value)
-    return clean_cell_text(value)
+    return normalize_hrm_code(value)
 
 
 def _cached_pricing() -> dict:

@@ -6,6 +6,7 @@ import pandas as pd
 from fastapi import HTTPException
 
 from ..offices import normalize_business_office
+from ..services.labor_service import cached_labor_directory
 from ..repositories.collection_repository import (
     add_collection_wages as repo_add_collection_wages,
     build_collection_monthly_comparison as repo_build_collection_monthly_comparison,
@@ -36,7 +37,6 @@ TRANSPORT_RATE_PER_KM = 0.0
 TRANSPORT_RATE_PER_KG = 0.0
 
 _NORMALIZE_MONTH: Callable[[int | None], int | None] | None = None
-_CACHED_LABOR_DIRECTORY: Callable[[], dict] | None = None
 _CLEAN_PHONE_TEXT: Callable[[object], str] | None = None
 _MONTH_LABEL: Callable[[int], str] | None = None
 _WAREHOUSE_READY: Callable[[], bool] | None = None
@@ -46,7 +46,6 @@ _BUILD_DELIVERY_SQL: Callable[[str, int | None], dict] | None = None
 def register_operations_service_dependencies(
     *,
     normalize_month: Callable[[int | None], int | None],
-    cached_labor_directory: Callable[[], dict],
     clean_phone_text: Callable[[object], str],
     month_label: Callable[[int], str],
     warehouse_ready: Callable[[], bool],
@@ -55,11 +54,10 @@ def register_operations_service_dependencies(
     transport_rate_per_kg: float,
 ) -> None:
     global TRANSPORT_RATE_PER_KM, TRANSPORT_RATE_PER_KG
-    global _NORMALIZE_MONTH, _CACHED_LABOR_DIRECTORY, _CLEAN_PHONE_TEXT, _MONTH_LABEL
+    global _NORMALIZE_MONTH, _CLEAN_PHONE_TEXT, _MONTH_LABEL
     global _WAREHOUSE_READY, _BUILD_DELIVERY_SQL
 
     _NORMALIZE_MONTH = normalize_month
-    _CACHED_LABOR_DIRECTORY = cached_labor_directory
     _CLEAN_PHONE_TEXT = clean_phone_text
     _MONTH_LABEL = month_label
     _WAREHOUSE_READY = warehouse_ready
@@ -76,12 +74,6 @@ def _require_dependency(value, name: str):
 
 def normalize_operations_month(month: int | None) -> int | None:
     return _require_dependency(_NORMALIZE_MONTH, "normalize_month")(month)
-
-
-def cached_labor_directory() -> dict:
-    return _require_dependency(_CACHED_LABOR_DIRECTORY, "cached_labor_directory")()
-
-
 def clean_phone_text(value) -> str:
     return _require_dependency(_CLEAN_PHONE_TEXT, "clean_phone_text")(value)
 

@@ -26,11 +26,8 @@ from webapp.main import (  # noqa: E402
     build_payroll_board_for_office,
     build_payroll_v2,
     cached_collection,
-    cached_labor_directory,
     cached_pricing,
     cached_transport,
-    normalize_hrm_code,
-    normalize_postman_code,
     fetch_item_detail_source_window,
     fetch_transit_service_source_window,
     fetch_transit_route_source,
@@ -44,6 +41,7 @@ from webapp.main import (  # noqa: E402
     read_delivery_route_sheet,
     transport_months_for_office,
 )
+from webapp.services.labor_service import cached_labor_directory, normalize_hrm_code, normalize_postman_code  # noqa: E402
 from webapp.utils.dataframe import clean_cell_text, clean_code_text  # noqa: E402
 from webapp.config import (  # noqa: E402
     BCP_PATH,

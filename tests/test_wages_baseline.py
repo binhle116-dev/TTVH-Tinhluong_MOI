@@ -75,10 +75,7 @@ def test_wages_response_shape_with_fake_dependencies(monkeypatch):
 
     main.app.dependency_overrides[require_auth] = lambda: fake_user
     wages_service.register_wages_service_dependencies(
-        cached_labor_directory=main.cached_labor_directory,
         clean_cell_text=main.clean_cell_text,
-        normalize_hrm_code=main.normalize_hrm_code,
-        labor_employee_key=main.labor_employee_key,
         normalize_text=main.normalize_text,
         cached_pricing=main.cached_pricing,
         pricing_for_office=main.pricing_for_office,
@@ -118,10 +115,7 @@ def test_wages_response_shape_with_fake_dependencies(monkeypatch):
     finally:
         main.app.dependency_overrides.pop(require_auth, None)
         wages_service.register_wages_service_dependencies(
-            cached_labor_directory=main.cached_labor_directory,
             clean_cell_text=main.clean_cell_text,
-            normalize_hrm_code=main.normalize_hrm_code,
-            labor_employee_key=main.labor_employee_key,
             normalize_text=main.normalize_text,
             cached_pricing=main.cached_pricing,
             pricing_for_office=main.pricing_for_office,

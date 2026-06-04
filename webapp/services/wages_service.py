@@ -6,13 +6,11 @@ import pandas as pd
 from fastapi import HTTPException
 
 from ..offices import BUSINESS_OFFICES, OFFICES, OfficeConfig, normalize_business_office, resolve_user_business_office
+from ..services.labor_service import cached_labor_directory, labor_employee_key, normalize_hrm_code
 from ..services.availability import available_months_for_module
 
 
-_CACHED_LABOR_DIRECTORY: Callable[[], dict] | None = None
 _CLEAN_CELL_TEXT: Callable[[object], str] | None = None
-_NORMALIZE_HRM_CODE: Callable[[object], str] | None = None
-_LABOR_EMPLOYEE_KEY: Callable[[str, str, str], str] | None = None
 _NORMALIZE_TEXT: Callable[[str], str] | None = None
 _CACHED_PRICING: Callable[[], dict] | None = None
 _PRICING_FOR_OFFICE: Callable[[OfficeConfig, dict], dict[str, float]] | None = None
@@ -32,10 +30,7 @@ _SHIFT_LABELS_PROVIDER: Callable[[], dict[str, str]] | None = None
 
 def register_wages_service_dependencies(
     *,
-    cached_labor_directory: Callable[[], dict],
     clean_cell_text: Callable[[object], str],
-    normalize_hrm_code: Callable[[object], str],
-    labor_employee_key: Callable[[str, str, str], str],
     normalize_text: Callable[[str], str],
     cached_pricing: Callable[[], dict],
     pricing_for_office: Callable[[OfficeConfig, dict], dict[str, float]],
@@ -52,16 +47,13 @@ def register_wages_service_dependencies(
     month_label: Callable[[int], str],
     shift_labels_provider: Callable[[], dict[str, str]],
 ) -> None:
-    global _CACHED_LABOR_DIRECTORY, _CLEAN_CELL_TEXT, _NORMALIZE_HRM_CODE, _LABOR_EMPLOYEE_KEY, _NORMALIZE_TEXT
+    global _CLEAN_CELL_TEXT, _NORMALIZE_TEXT
     global _CACHED_PRICING, _PRICING_FOR_OFFICE, _ANALYSIS_DATA, _APPLY_FILTERS, _TO_FLOAT_SERIES
     global _READ_KTC1_SHIFT_SCHEDULE, _ALLOCATE_OFFICE_WAGE_BY_SHIFT_SCHEDULE
     global _BUILD_COLLECTION, _BUILD_TRANSPORT, _BUILD_DELIVERY
     global _NORMALIZE_MONTH, _NORMALIZE_SHIFT, _MONTH_LABEL, _SHIFT_LABELS_PROVIDER
 
-    _CACHED_LABOR_DIRECTORY = cached_labor_directory
     _CLEAN_CELL_TEXT = clean_cell_text
-    _NORMALIZE_HRM_CODE = normalize_hrm_code
-    _LABOR_EMPLOYEE_KEY = labor_employee_key
     _NORMALIZE_TEXT = normalize_text
     _CACHED_PRICING = cached_pricing
     _PRICING_FOR_OFFICE = pricing_for_office
@@ -83,22 +75,8 @@ def _require_dependency(value, name: str):
     if value is None:
         raise HTTPException(status_code=500, detail=f"Wages service dependency is not configured: {name}")
     return value
-
-
-def cached_labor_directory() -> dict:
-    return _require_dependency(_CACHED_LABOR_DIRECTORY, "cached_labor_directory")()
-
-
 def clean_cell_text(value) -> str:
     return _require_dependency(_CLEAN_CELL_TEXT, "clean_cell_text")(value)
-
-
-def normalize_hrm_code(value) -> str:
-    return _require_dependency(_NORMALIZE_HRM_CODE, "normalize_hrm_code")(value)
-
-
-def labor_employee_key(employee_code: str, employee_name: str, office_code: str) -> str:
-    return _require_dependency(_LABOR_EMPLOYEE_KEY, "labor_employee_key")(employee_code, employee_name, office_code)
 
 
 def normalize_text(value: str) -> str:

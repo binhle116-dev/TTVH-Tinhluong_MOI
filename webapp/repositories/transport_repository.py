@@ -11,6 +11,7 @@ import pandas as pd
 from ..config import TRANSPORT_DATA_DIR, WAREHOUSE_DB_NAME
 from ..db import run_local_sql, warehouse_audit_token, warehouse_ready
 from ..offices import normalize_business_office
+from ..services.labor_service import apply_labor_identity_crosswalk_to_transport, normalize_hrm_code
 from ..utils.cache import CACHE_TTL_SECONDS, TRANSPORT_CACHE
 from ..utils.dataframe import clean_cell_text, normalize_text, to_float_series, to_int_series
 
@@ -23,21 +24,15 @@ CURRENT_YEAR = date.today().year
 
 
 _MONTH_LABEL_PROVIDER: Callable[[int], str] | None = None
-_APPLY_LABOR_IDENTITY_CROSSWALK_TO_TRANSPORT: Callable[[pd.DataFrame], pd.DataFrame] | None = None
-_NORMALIZE_HRM_CODE: Callable[[object], str] | None = None
 
 
 def register_transport_repository_dependencies(
     *,
     month_label: Callable[[int], str],
-    apply_labor_identity_crosswalk_to_transport: Callable[[pd.DataFrame], pd.DataFrame],
-    normalize_hrm_code: Callable[[object], str],
 ) -> None:
-    global _MONTH_LABEL_PROVIDER, _APPLY_LABOR_IDENTITY_CROSSWALK_TO_TRANSPORT, _NORMALIZE_HRM_CODE
+    global _MONTH_LABEL_PROVIDER
 
     _MONTH_LABEL_PROVIDER = month_label
-    _APPLY_LABOR_IDENTITY_CROSSWALK_TO_TRANSPORT = apply_labor_identity_crosswalk_to_transport
-    _NORMALIZE_HRM_CODE = normalize_hrm_code
 
 
 def _month_label(month: int) -> str:
@@ -47,21 +42,11 @@ def _month_label(month: int) -> str:
 
 
 def _normalize_hrm_code(value) -> str:
-    if _NORMALIZE_HRM_CODE is not None:
-        return _NORMALIZE_HRM_CODE(value)
-    text = clean_cell_text(value).removesuffix(".0").strip()
-    if not text or text.lower() in {"null", "none", "nan"}:
-        return ""
-    digits = re.sub(r"\D", "", text)
-    if digits:
-        return digits[-8:].zfill(8)
-    return text.upper()
+    return normalize_hrm_code(value)
 
 
 def _apply_transport_crosswalk(frame: pd.DataFrame) -> pd.DataFrame:
-    if _APPLY_LABOR_IDENTITY_CROSSWALK_TO_TRANSPORT is None:
-        return frame
-    return _APPLY_LABOR_IDENTITY_CROSSWALK_TO_TRANSPORT(frame)
+    return apply_labor_identity_crosswalk_to_transport(frame)
 
 
 def _is_usable_excel_file(path: Path) -> bool:

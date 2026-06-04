@@ -1,32 +1,35 @@
 import pandas as pd
 
+from webapp.services import operations_service
+
 from webapp.services.operations_service import build_labor_directory, normalize_operations_month, register_operations_service_dependencies
 
 
 def test_operations_service_normalizes_month_and_labor_directory():
+    operations_service.cached_labor_directory = lambda: {
+        "rows": [
+            {
+                "office_code": "530100",
+                "office_name": "Office A",
+                "employee_code": "E001",
+                "employee_name": "Worker A",
+                "phone": " 0900000000 ",
+                "job_title": "Staff",
+                "contract_type": "HD",
+                "process_guess": "Phat",
+            },
+            {
+                "office_code": "535470",
+                "office_name": "Office B",
+                "employee_code": "E002",
+                "employee_name": "Worker B",
+            },
+        ],
+        "error": None,
+    }
+
     register_operations_service_dependencies(
         normalize_month=lambda month: 12 if month is None else month,
-        cached_labor_directory=lambda: {
-            "rows": [
-                {
-                    "office_code": "530100",
-                    "office_name": "Office A",
-                    "employee_code": "E001",
-                    "employee_name": "Worker A",
-                    "phone": " 0900000000 ",
-                    "job_title": "Staff",
-                    "contract_type": "HD",
-                    "process_guess": "Phat",
-                },
-                {
-                    "office_code": "535470",
-                    "office_name": "Office B",
-                    "employee_code": "E002",
-                    "employee_name": "Worker B",
-                },
-            ],
-            "error": None,
-        },
         clean_phone_text=lambda value: str(value).strip(),
         month_label=lambda month: f"Thang {month}",
         warehouse_ready=lambda: False,
