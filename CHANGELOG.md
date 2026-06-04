@@ -4,6 +4,38 @@ Lịch sử thay đổi chính của dự án VNPost Điều hành sản lượn
 
 Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user SQL thật, IP nội bộ, Google Sheet ID thật hoặc dữ liệu nghiệp vụ thật.
 
+## v0.4.3-cache-dataframe-utils
+
+* Moc: P4.3 - Tach cache/dataframe utils
+* Ngay: 2026-06-04
+* Commit: `8b5a54c` Extract cache and dataframe utils
+* File chinh:
+  * `webapp/utils/__init__.py`
+  * `webapp/utils/cache.py`
+  * `webapp/utils/dataframe.py`
+  * `webapp/main.py`
+  * `webapp/repositories/source_sql_repository.py`
+  * `scripts/rebuild_warehouse.py`
+  * `tests/test_cache_utils.py`
+  * `tests/test_dataframe_utils.py`
+* Thay doi:
+  * Tao module cache dung chung de gom `CACHE_TTL_SECONDS`, cache store va helper `cached_dataframe`, `cached_mapping`.
+  * Tao module dataframe dung chung de gom `clean_cell_text`, `clean_code_text`, `normalize_text`, `clean_phone_text`, `safe_float`, `to_int_series`, `to_float_series`.
+  * `main.py` import lai cac helper nay tu `webapp.utils` de giu tuong thich, khong doi response JSON.
+  * `source_sql_repository.py` va `scripts/rebuild_warehouse.py` chuyen sang dung helper dung chung, giam trung lap xu ly du lieu.
+  * Khong doc du lieu that, khong chay SQL that, khong sua cong thuc tinh luong, khong sua don gia.
+* Kiem tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -m py_compile webapp/utils/cache.py`: OK
+  * `python -m py_compile webapp/utils/dataframe.py`: OK
+  * `python -m py_compile webapp/repositories/source_sql_repository.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: 35 passed, 1 warning
+  * Smoke local: `/`, `/api/health` tra 200; `/api/session`, `/api/filters`, `/api/wages` tra 401 khi chua dang nhap, khong 404.
+* Rui ro con lai:
+  * `main.py` van con nhieu helper domain-specific cho source SQL, warehouse fallback va raw loaders theo cong doan.
+  * Buoc tiep theo nen tach production/transit raw repository hoac cache wrapper theo domain de giam tiep dependency registration.
+
 ## v0.4.2-source-sql-repository
 
 * Mốc: P4.2 - Tách Source SQL/BCCP repository
