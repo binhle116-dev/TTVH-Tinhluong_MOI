@@ -4,6 +4,34 @@ Lịch sử thay đổi chính của dự án VNPost Điều hành sản lượn
 
 Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user SQL thật, IP nội bộ, Google Sheet ID thật hoặc dữ liệu nghiệp vụ thật.
 
+## v0.4.6.2-collection-raw-repository
+
+* Moc: P4.6.2 - Tach collection raw repository
+* Ngay: 2026-06-04
+* Commit: `7ce55a0` Extract collection raw repository
+* File chinh:
+  * `webapp/repositories/collection_repository.py`
+  * `webapp/main.py`
+  * `webapp/services/availability.py`
+  * `webapp/services/operations_service.py`
+  * `webapp/services/report_service.py`
+  * `tests/test_collection_repository.py`
+  * `tests/test_operations_service.py`
+* Thay doi:
+  * Tach cum collection raw gom loader Google Sheets, cache, alias filter, monthly comparison va tinh wage thu gom sang repository rieng.
+  * `operations_service`, `report_service`, `availability` import truc tiep helper collection tu repository, giam dependency registration tu `main.py`.
+  * `main.py` giu wiring nghiep vu hien co, chi import lai helper collection tu repository moi de giu tuong thich voi script va service khac.
+  * Khong doc du lieu that, khong doi response JSON, khong sua cong thuc tinh luong, khong sua don gia.
+* Kiem tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -m py_compile webapp/repositories/collection_repository.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: 48 passed, 1 warning
+  * Smoke local: khong co server dang chay tren `127.0.0.1:8501`, nen khong xac nhan duoc ma HTTP trong turn nay.
+* Rui ro con lai:
+  * Collection repository van nhan dependency tu `main.py` cho `month_label`, `normalize_hrm_code`, `cached_pricing` de giu nguyen logic hien co.
+  * Delivery raw loader, pricing/labor loader va mot so helper domain-specific van con o `main.py`.
+
 ## v0.4.6.1-transport-raw-repository
 
 * Moc: P4.6.1 - Tach transport raw repository
