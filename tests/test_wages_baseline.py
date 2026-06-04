@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 from webapp import main
 from webapp.auth import require_auth
 from webapp.routers import wages
+from webapp.services import wages_service
 
 
 client = TestClient(main.app)
@@ -24,6 +25,7 @@ def test_wages_router_import_and_registration():
 
     assert wages.router is not None
     assert "webapp.routers.wages" in route_modules
+    assert wages_service.build_wages_response is not None
 
 
 def test_wages_constants_and_normalizers_are_available():
@@ -34,7 +36,7 @@ def test_wages_constants_and_normalizers_are_available():
     assert main.normalize_shift("ca1") == "CA1"
 
 
-def test_wages_response_shape_with_fake_dependencies():
+def test_wages_response_shape_with_fake_dependencies(monkeypatch):
     fake_user = {
         "username": "tester",
         "role": "viewer",
@@ -67,11 +69,27 @@ def test_wages_response_shape_with_fake_dependencies():
             "rows": [],
         }
 
+    monkeypatch.setattr(wages_service, "build_wages_for_office", fake_build_wages_for_office)
+    monkeypatch.setattr(wages_service, "build_payroll_board", fake_build_payroll_board)
+    monkeypatch.setattr(wages_service, "build_payroll_v2", fake_build_payroll_v2)
+
     main.app.dependency_overrides[require_auth] = lambda: fake_user
-    wages.register_wages_dependencies(
-        build_wages_for_office=fake_build_wages_for_office,
-        build_payroll_board=fake_build_payroll_board,
-        build_payroll_v2=fake_build_payroll_v2,
+    wages_service.register_wages_service_dependencies(
+        cached_labor_directory=main.cached_labor_directory,
+        clean_cell_text=main.clean_cell_text,
+        normalize_hrm_code=main.normalize_hrm_code,
+        labor_employee_key=main.labor_employee_key,
+        normalize_text=main.normalize_text,
+        cached_pricing=main.cached_pricing,
+        pricing_for_office=main.pricing_for_office,
+        analysis_data=main.analysis_data,
+        apply_filters=main.apply_filters,
+        to_float_series=main.to_float_series,
+        read_ktc1_shift_schedule=main.read_ktc1_shift_schedule,
+        allocate_office_wage_by_shift_schedule=main.allocate_office_wage_by_shift_schedule,
+        build_collection=main.build_collection,
+        build_transport=main.build_transport,
+        build_delivery=main.build_delivery,
         normalize_month=lambda month: month,
         normalize_shift=lambda shift: shift.upper() if shift else None,
         month_label=lambda month: f"Month {month}",
@@ -99,10 +117,22 @@ def test_wages_response_shape_with_fake_dependencies():
         assert payload["payroll_v2"]["employee_key"] == "E001"
     finally:
         main.app.dependency_overrides.pop(require_auth, None)
-        wages.register_wages_dependencies(
-            build_wages_for_office=main.build_wages_for_office,
-            build_payroll_board=main.build_payroll_board,
-            build_payroll_v2=main.build_payroll_v2,
+        wages_service.register_wages_service_dependencies(
+            cached_labor_directory=main.cached_labor_directory,
+            clean_cell_text=main.clean_cell_text,
+            normalize_hrm_code=main.normalize_hrm_code,
+            labor_employee_key=main.labor_employee_key,
+            normalize_text=main.normalize_text,
+            cached_pricing=main.cached_pricing,
+            pricing_for_office=main.pricing_for_office,
+            analysis_data=main.analysis_data,
+            apply_filters=main.apply_filters,
+            to_float_series=main.to_float_series,
+            read_ktc1_shift_schedule=main.read_ktc1_shift_schedule,
+            allocate_office_wage_by_shift_schedule=main.allocate_office_wage_by_shift_schedule,
+            build_collection=main.build_collection,
+            build_transport=main.build_transport,
+            build_delivery=main.build_delivery,
             normalize_month=main.normalize_month,
             normalize_shift=main.normalize_shift,
             month_label=main.month_label,
