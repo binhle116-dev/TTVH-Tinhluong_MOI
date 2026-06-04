@@ -31,10 +31,6 @@ def test_operations_service_normalizes_month_and_labor_directory():
         month_label=lambda month: f"Thang {month}",
         warehouse_ready=lambda: False,
         build_delivery_sql=lambda office_code, month: {},
-        cached_delivery=lambda: {},
-        delivery_data=lambda *args, **kwargs: pd.DataFrame(),
-        delivery_months_for_office=lambda office_code: [],
-        build_delivery_monthly_comparison=lambda office_code: [],
         transport_rate_per_km=1693.0,
         transport_rate_per_kg=15.0,
     )

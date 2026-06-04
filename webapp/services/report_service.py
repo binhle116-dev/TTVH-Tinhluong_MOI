@@ -13,6 +13,7 @@ from ..repositories.collection_repository import (
     collection_data as repo_collection_data,
     collection_months_for_office as repo_collection_months_for_office,
 )
+from ..repositories.delivery_repository import delivery_months_for_office as repo_delivery_months_for_office
 from ..repositories.transport_repository import (
     transport_breakdowns as repo_transport_breakdowns,
     transport_data as repo_transport_data,
@@ -28,7 +29,6 @@ NORMALIZE_MONTH_PROVIDER: Callable[[int | None], int | None] | None = None
 MONTH_LABEL_PROVIDER: Callable[[int], str] | None = None
 MONTH_WINDOW_PROVIDER: Callable[[int], tuple[object, object]] | None = None
 MONTHS_FOR_OFFICE: Callable[[OfficeConfig], list[int]] | None = None
-DELIVERY_MONTHS_FOR_OFFICE: Callable[[str], list[int]] | None = None
 FETCH_ITEM_DETAIL: Callable[..., pd.DataFrame] | None = None
 FETCH_TRANSIT_SERVICE: Callable[..., pd.DataFrame] | None = None
 FETCH_TRANSIT_ROUTE: Callable[..., pd.DataFrame] | None = None
@@ -50,7 +50,6 @@ def register_report_service_dependencies(
     month_label_provider: Callable[[int], str],
     month_window_provider: Callable[[int], tuple[object, object]],
     months_for_office: Callable[[OfficeConfig], list[int]],
-    delivery_months_for_office: Callable[[str], list[int]],
     fetch_item_detail: Callable[..., pd.DataFrame],
     fetch_transit_service: Callable[..., pd.DataFrame],
     fetch_transit_route: Callable[..., pd.DataFrame],
@@ -64,7 +63,7 @@ def register_report_service_dependencies(
     transport_rate_per_kg_provider: Callable[[], float],
 ) -> None:
     global CURRENT_DATE_PROVIDER, CURRENT_YEAR_PROVIDER, NORMALIZE_MONTH_PROVIDER, MONTH_LABEL_PROVIDER, MONTH_WINDOW_PROVIDER
-    global MONTHS_FOR_OFFICE, DELIVERY_MONTHS_FOR_OFFICE
+    global MONTHS_FOR_OFFICE
     global FETCH_ITEM_DETAIL, FETCH_TRANSIT_SERVICE, FETCH_TRANSIT_ROUTE
     global BUILD_DELIVERY
     global BUILD_PAYROLL_BOARD, BUILD_PAYROLL_V2, BUILD_LABOR_DIRECTORY, CLEAN_PHONE_TEXT
@@ -76,7 +75,6 @@ def register_report_service_dependencies(
     MONTH_LABEL_PROVIDER = month_label_provider
     MONTH_WINDOW_PROVIDER = month_window_provider
     MONTHS_FOR_OFFICE = months_for_office
-    DELIVERY_MONTHS_FOR_OFFICE = delivery_months_for_office
     FETCH_ITEM_DETAIL = fetch_item_detail
     FETCH_TRANSIT_SERVICE = fetch_transit_service
     FETCH_TRANSIT_ROUTE = fetch_transit_route
@@ -129,7 +127,7 @@ def collection_months_for_office(office_code: str) -> list[int]:
 
 
 def delivery_months_for_office(office_code: str) -> list[int]:
-    return _require_dependency(DELIVERY_MONTHS_FOR_OFFICE, "delivery_months_for_office")(office_code)
+    return repo_delivery_months_for_office(office_code)
 
 
 def fetch_item_detail(*args, **kwargs) -> pd.DataFrame:

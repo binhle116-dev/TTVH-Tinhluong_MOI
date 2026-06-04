@@ -17,6 +17,12 @@ from ..repositories.collection_repository import (
     empty_collection_summary_df as repo_empty_collection_summary_df,
     is_collection_known_office as repo_is_collection_known_office,
 )
+from ..repositories.delivery_repository import (
+    build_delivery_monthly_comparison as repo_build_delivery_monthly_comparison,
+    cached_delivery as repo_cached_delivery,
+    delivery_data as repo_delivery_data,
+    delivery_months_for_office as repo_delivery_months_for_office,
+)
 from ..repositories.transport_repository import (
     build_transport_monthly_comparison as repo_build_transport_monthly_comparison,
     cached_transport as repo_cached_transport,
@@ -35,10 +41,6 @@ _CLEAN_PHONE_TEXT: Callable[[object], str] | None = None
 _MONTH_LABEL: Callable[[int], str] | None = None
 _WAREHOUSE_READY: Callable[[], bool] | None = None
 _BUILD_DELIVERY_SQL: Callable[[str, int | None], dict] | None = None
-_CACHED_DELIVERY: Callable[[], dict] | None = None
-_DELIVERY_DATA: Callable[..., pd.DataFrame] | None = None
-_DELIVERY_MONTHS_FOR_OFFICE: Callable[[str], list[int]] | None = None
-_BUILD_DELIVERY_MONTHLY_COMPARISON: Callable[[str], list[dict]] | None = None
 
 
 def register_operations_service_dependencies(
@@ -49,16 +51,12 @@ def register_operations_service_dependencies(
     month_label: Callable[[int], str],
     warehouse_ready: Callable[[], bool],
     build_delivery_sql: Callable[[str, int | None], dict],
-    cached_delivery: Callable[[], dict],
-    delivery_data: Callable[..., pd.DataFrame],
-    delivery_months_for_office: Callable[[str], list[int]],
-    build_delivery_monthly_comparison: Callable[[str], list[dict]],
     transport_rate_per_km: float,
     transport_rate_per_kg: float,
 ) -> None:
     global TRANSPORT_RATE_PER_KM, TRANSPORT_RATE_PER_KG
     global _NORMALIZE_MONTH, _CACHED_LABOR_DIRECTORY, _CLEAN_PHONE_TEXT, _MONTH_LABEL
-    global _WAREHOUSE_READY, _BUILD_DELIVERY_SQL, _CACHED_DELIVERY, _DELIVERY_DATA, _DELIVERY_MONTHS_FOR_OFFICE, _BUILD_DELIVERY_MONTHLY_COMPARISON
+    global _WAREHOUSE_READY, _BUILD_DELIVERY_SQL
 
     _NORMALIZE_MONTH = normalize_month
     _CACHED_LABOR_DIRECTORY = cached_labor_directory
@@ -66,10 +64,6 @@ def register_operations_service_dependencies(
     _MONTH_LABEL = month_label
     _WAREHOUSE_READY = warehouse_ready
     _BUILD_DELIVERY_SQL = build_delivery_sql
-    _CACHED_DELIVERY = cached_delivery
-    _DELIVERY_DATA = delivery_data
-    _DELIVERY_MONTHS_FOR_OFFICE = delivery_months_for_office
-    _BUILD_DELIVERY_MONTHLY_COMPARISON = build_delivery_monthly_comparison
     TRANSPORT_RATE_PER_KM = transport_rate_per_km
     TRANSPORT_RATE_PER_KG = transport_rate_per_kg
 
@@ -125,19 +119,19 @@ def build_delivery_sql(office_code: str, month: int | None) -> dict:
 
 
 def cached_delivery() -> dict:
-    return _require_dependency(_CACHED_DELIVERY, "cached_delivery")()
+    return repo_cached_delivery()
 
 
 def delivery_data(*args, **kwargs) -> pd.DataFrame:
-    return _require_dependency(_DELIVERY_DATA, "delivery_data")(*args, **kwargs)
+    return repo_delivery_data(*args, **kwargs)
 
 
 def delivery_months_for_office(office_code: str) -> list[int]:
-    return _require_dependency(_DELIVERY_MONTHS_FOR_OFFICE, "delivery_months_for_office")(office_code)
+    return repo_delivery_months_for_office(office_code)
 
 
 def build_delivery_monthly_comparison(office_code: str) -> list[dict]:
-    return _require_dependency(_BUILD_DELIVERY_MONTHLY_COMPARISON, "build_delivery_monthly_comparison")(office_code)
+    return repo_build_delivery_monthly_comparison(office_code)
 
 
 def cached_collection() -> dict:

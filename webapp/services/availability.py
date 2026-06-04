@@ -7,26 +7,23 @@ from fastapi import HTTPException
 from ..config import LABOR_FILE
 from ..offices import BUSINESS_OFFICES, OFFICES, normalize_business_office
 from ..repositories.collection_repository import collection_months_for_office
+from ..repositories.delivery_repository import delivery_months_for_office
 from ..repositories.transport_repository import transport_months_for_office
 
 
 _months_for_office: Callable[[object], list[int]] | None = None
-_delivery_months_for_office: Callable[[str], list[int]] | None = None
 _build_days_by_month: Callable[[object], dict[str, list[int]]] | None = None
 
 
 def register_availability_dependencies(
     *,
     months_for_office: Callable[[object], list[int]],
-    delivery_months_for_office: Callable[[str], list[int]],
     build_days_by_month: Callable[[object], dict[str, list[int]]],
 ) -> None:
     global _months_for_office
-    global _delivery_months_for_office
     global _build_days_by_month
 
     _months_for_office = months_for_office
-    _delivery_months_for_office = delivery_months_for_office
     _build_days_by_month = build_days_by_month
 
 
@@ -37,8 +34,6 @@ def _require_dependency(value, name: str):
 
 
 def process_flags_for_office(office_code: str) -> dict[str, bool]:
-    delivery_months_for_office = _require_dependency(_delivery_months_for_office, "delivery_months_for_office")
-
     meta = BUSINESS_OFFICES.get(str(office_code), {})
     has_sql = bool(meta.get("sql_code"))
     collection_available = collection_months_for_office(str(office_code)) != []
@@ -79,7 +74,6 @@ def public_offices_for_user(user: dict) -> list[dict]:
 
 def available_months_for_module(office_code: str, module: str | None) -> list[int]:
     months_for_office = _require_dependency(_months_for_office, "months_for_office")
-    delivery_months_for_office = _require_dependency(_delivery_months_for_office, "delivery_months_for_office")
 
     business = normalize_business_office(office_code)
     sql_code = business.get("sql_code")
