@@ -4,6 +4,35 @@ Lịch sử thay đổi chính của dự án VNPost Điều hành sản lượn
 
 Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user SQL thật, IP nội bộ, Google Sheet ID thật hoặc dữ liệu nghiệp vụ thật.
 
+## v0.4.8-labor-service
+
+* Moc: P4.8 - Tach labor service
+* Ngay: 2026-06-04
+* Commit: `4b66bcf` Extract labor service
+* File chinh:
+  * `webapp/services/labor_service.py`
+  * `webapp/main.py`
+  * `webapp/repositories/transport_repository.py`
+  * `webapp/repositories/collection_repository.py`
+  * `webapp/repositories/delivery_repository.py`
+  * `webapp/services/operations_service.py`
+  * `webapp/services/wages_service.py`
+  * `scripts/rebuild_warehouse.py`
+  * `tests/test_labor_service.py`
+* Thay doi:
+  * Tach `cached_labor_directory`, `normalize_hrm_code`, `normalize_postman_code`, `labor_employee_key`, `guess_labor_process`, `resolve_business_office_by_name`, `apply_labor_identity_crosswalk`, `apply_labor_identity_crosswalk_to_transport` sang labor service rieng.
+  * Giam dependency registration labor tu `main.py` cho transport, delivery, collection, operations service va wages service.
+  * `scripts/rebuild_warehouse.py` dung import labor helper truc tiep tu service moi.
+  * Khong doc du lieu that, khong doi cong thuc, khong doi don gia, khong doi response JSON.
+* Kiem tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -m py_compile webapp/services/labor_service.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: 57 passed, 1 warning
+  * Smoke local: `/` 200, `/api/health` 200, `/api/session` 401, `/api/labor-directory` 401, `/api/transport` 401, `/api/delivery` 401, `/api/wages` 401.
+* Rui ro con lai:
+  * `read_ktc1_shift_schedule` va `allocate_office_wage_by_shift_schedule` van o `main.py` vi con gan chat voi wage allocation theo ca.
+  * Labor service van dung `warehouse_ready/run_local_sql` de doc `meta.labor_directory`; chua tach sang repository rieng.
 ## v0.4.7-pricing-service
 
 * Moc: P4.7 - Tach pricing service
@@ -738,3 +767,5 @@ Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user S
 * Rủi ro còn lại:
   * Trạng thái dữ liệu phụ thuộc warehouse/runtime thật.
   * Cần kiểm tra thủ công trước khi mở LAN.
+
+
