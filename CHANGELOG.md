@@ -8,7 +8,9 @@ Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user S
 
 * Mốc: P3.5 - Tách wages/payroll service
 * Ngày: 2026-06-04
-* Commit: `1cff319`
+* Commit:
+  * `1cff319` Extract wages payroll service from main
+  * `af11fbd` Update changelog for wages service split
 * File chính:
   * `webapp/services/wages_service.py`
   * `webapp/routers/wages.py`
@@ -25,7 +27,7 @@ Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user S
   * `python -m py_compile webapp/services/wages_service.py`: OK
   * `python -m py_compile webapp/routers/wages.py`: OK
   * `python -c "import webapp.main; print('import ok')"`: OK
-  * `python -m pytest tests`: 22 passed
+  * `python -m pytest tests`: 22 passed, 1 warning
   * Smoke local: `/`, `/api/health` trả 200; `/api/session`, `/api/wages` trả 401 khi chưa đăng nhập, không 404.
 * Rủi ro còn lại:
   * Wages service vẫn nhận nhiều helper từ `main.py`; chưa tách sâu repository/data access cho pricing, SQL, collection, transport, delivery.
