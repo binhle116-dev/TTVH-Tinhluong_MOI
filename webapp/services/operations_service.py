@@ -6,6 +6,17 @@ import pandas as pd
 from fastapi import HTTPException
 
 from ..offices import normalize_business_office
+from ..repositories.collection_repository import (
+    add_collection_wages as repo_add_collection_wages,
+    build_collection_monthly_comparison as repo_build_collection_monthly_comparison,
+    cached_collection as repo_cached_collection,
+    collection_data as repo_collection_data,
+    collection_months_for_office as repo_collection_months_for_office,
+    collection_vehicle_order as repo_collection_vehicle_order,
+    empty_collection_detail_df as repo_empty_collection_detail_df,
+    empty_collection_summary_df as repo_empty_collection_summary_df,
+    is_collection_known_office as repo_is_collection_known_office,
+)
 from ..repositories.transport_repository import (
     build_transport_monthly_comparison as repo_build_transport_monthly_comparison,
     cached_transport as repo_cached_transport,
@@ -28,15 +39,6 @@ _CACHED_DELIVERY: Callable[[], dict] | None = None
 _DELIVERY_DATA: Callable[..., pd.DataFrame] | None = None
 _DELIVERY_MONTHS_FOR_OFFICE: Callable[[str], list[int]] | None = None
 _BUILD_DELIVERY_MONTHLY_COMPARISON: Callable[[str], list[dict]] | None = None
-_CACHED_COLLECTION: Callable[[], dict] | None = None
-_COLLECTION_DATA: Callable[[str, int | None], tuple[pd.DataFrame, pd.DataFrame]] | None = None
-_COLLECTION_MONTHS_FOR_OFFICE: Callable[[str], list[int]] | None = None
-_ADD_COLLECTION_WAGES: Callable[[pd.DataFrame], pd.DataFrame] | None = None
-_EMPTY_COLLECTION_SUMMARY_DF: Callable[[], pd.DataFrame] | None = None
-_EMPTY_COLLECTION_DETAIL_DF: Callable[[], pd.DataFrame] | None = None
-_COLLECTION_VEHICLE_ORDER: Callable[[object], int] | None = None
-_IS_COLLECTION_KNOWN_OFFICE: Callable[[object], bool] | None = None
-_BUILD_COLLECTION_MONTHLY_COMPARISON: Callable[[str], list[dict]] | None = None
 
 
 def register_operations_service_dependencies(
@@ -51,23 +53,12 @@ def register_operations_service_dependencies(
     delivery_data: Callable[..., pd.DataFrame],
     delivery_months_for_office: Callable[[str], list[int]],
     build_delivery_monthly_comparison: Callable[[str], list[dict]],
-    cached_collection: Callable[[], dict],
-    collection_data: Callable[[str, int | None], tuple[pd.DataFrame, pd.DataFrame]],
-    collection_months_for_office: Callable[[str], list[int]],
-    add_collection_wages: Callable[[pd.DataFrame], pd.DataFrame],
-    empty_collection_summary_df: Callable[[], pd.DataFrame],
-    empty_collection_detail_df: Callable[[], pd.DataFrame],
-    collection_vehicle_order: Callable[[object], int],
-    is_collection_known_office: Callable[[object], bool],
-    build_collection_monthly_comparison: Callable[[str], list[dict]],
     transport_rate_per_km: float,
     transport_rate_per_kg: float,
 ) -> None:
     global TRANSPORT_RATE_PER_KM, TRANSPORT_RATE_PER_KG
     global _NORMALIZE_MONTH, _CACHED_LABOR_DIRECTORY, _CLEAN_PHONE_TEXT, _MONTH_LABEL
     global _WAREHOUSE_READY, _BUILD_DELIVERY_SQL, _CACHED_DELIVERY, _DELIVERY_DATA, _DELIVERY_MONTHS_FOR_OFFICE, _BUILD_DELIVERY_MONTHLY_COMPARISON
-    global _CACHED_COLLECTION, _COLLECTION_DATA, _COLLECTION_MONTHS_FOR_OFFICE, _ADD_COLLECTION_WAGES
-    global _EMPTY_COLLECTION_SUMMARY_DF, _EMPTY_COLLECTION_DETAIL_DF, _COLLECTION_VEHICLE_ORDER, _IS_COLLECTION_KNOWN_OFFICE, _BUILD_COLLECTION_MONTHLY_COMPARISON
 
     _NORMALIZE_MONTH = normalize_month
     _CACHED_LABOR_DIRECTORY = cached_labor_directory
@@ -79,15 +70,6 @@ def register_operations_service_dependencies(
     _DELIVERY_DATA = delivery_data
     _DELIVERY_MONTHS_FOR_OFFICE = delivery_months_for_office
     _BUILD_DELIVERY_MONTHLY_COMPARISON = build_delivery_monthly_comparison
-    _CACHED_COLLECTION = cached_collection
-    _COLLECTION_DATA = collection_data
-    _COLLECTION_MONTHS_FOR_OFFICE = collection_months_for_office
-    _ADD_COLLECTION_WAGES = add_collection_wages
-    _EMPTY_COLLECTION_SUMMARY_DF = empty_collection_summary_df
-    _EMPTY_COLLECTION_DETAIL_DF = empty_collection_detail_df
-    _COLLECTION_VEHICLE_ORDER = collection_vehicle_order
-    _IS_COLLECTION_KNOWN_OFFICE = is_collection_known_office
-    _BUILD_COLLECTION_MONTHLY_COMPARISON = build_collection_monthly_comparison
     TRANSPORT_RATE_PER_KM = transport_rate_per_km
     TRANSPORT_RATE_PER_KG = transport_rate_per_kg
 
@@ -159,39 +141,39 @@ def build_delivery_monthly_comparison(office_code: str) -> list[dict]:
 
 
 def cached_collection() -> dict:
-    return _require_dependency(_CACHED_COLLECTION, "cached_collection")()
+    return repo_cached_collection()
 
 
 def collection_data(office_code: str, month: int | None):
-    return _require_dependency(_COLLECTION_DATA, "collection_data")(office_code, month)
+    return repo_collection_data(office_code, month)
 
 
 def collection_months_for_office(office_code: str) -> list[int]:
-    return _require_dependency(_COLLECTION_MONTHS_FOR_OFFICE, "collection_months_for_office")(office_code)
+    return repo_collection_months_for_office(office_code)
 
 
 def add_collection_wages(data: pd.DataFrame) -> pd.DataFrame:
-    return _require_dependency(_ADD_COLLECTION_WAGES, "add_collection_wages")(data)
+    return repo_add_collection_wages(data)
 
 
 def empty_collection_summary_df() -> pd.DataFrame:
-    return _require_dependency(_EMPTY_COLLECTION_SUMMARY_DF, "empty_collection_summary_df")()
+    return repo_empty_collection_summary_df()
 
 
 def empty_collection_detail_df() -> pd.DataFrame:
-    return _require_dependency(_EMPTY_COLLECTION_DETAIL_DF, "empty_collection_detail_df")()
+    return repo_empty_collection_detail_df()
 
 
 def collection_vehicle_order(value) -> int:
-    return _require_dependency(_COLLECTION_VEHICLE_ORDER, "collection_vehicle_order")(value)
+    return repo_collection_vehicle_order(value)
 
 
 def is_collection_known_office(value) -> bool:
-    return _require_dependency(_IS_COLLECTION_KNOWN_OFFICE, "is_collection_known_office")(value)
+    return repo_is_collection_known_office(value)
 
 
 def build_collection_monthly_comparison(office_code: str) -> list[dict]:
-    return _require_dependency(_BUILD_COLLECTION_MONTHLY_COMPARISON, "build_collection_monthly_comparison")(office_code)
+    return repo_build_collection_monthly_comparison(office_code)
 
 
 def build_labor_directory(office_code: str) -> dict:
