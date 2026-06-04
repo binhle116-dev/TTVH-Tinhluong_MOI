@@ -4,6 +4,30 @@ Lịch sử thay đổi chính của dự án VNPost Điều hành sản lượn
 
 Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user SQL thật, IP nội bộ, Google Sheet ID thật hoặc dữ liệu nghiệp vụ thật.
 
+## v0.4.4-production-repository-wrapper
+
+* Moc: P4.4 - Tach production/transit repository wrapper
+* Ngay: 2026-06-04
+* Commit: `287f374` Extract production transit repository wrapper
+* File chinh:
+  * `webapp/repositories/production_repository.py`
+  * `webapp/main.py`
+  * `tests/test_production_repository.py`
+* Thay doi:
+  * Tao repository wrapper cho san luong va qua giang gom `fetch_item_detail`, `fetch_transit_service`, `fetch_transit_route`, `analysis_data`, `months_for_office`.
+  * Giu nguyen cache key, warehouse fallback, source SQL fallback va ten cot DataFrame.
+  * `main.py` import lai cac wrapper tu repository moi de giu tuong thich voi service/router hien co.
+  * Khong chay SQL that, khong doi response JSON, khong sua cong thuc tinh luong, khong sua don gia.
+* Kiem tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -m py_compile webapp/repositories/production_repository.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: 39 passed, 1 warning
+  * Smoke local: `/`, `/api/health` tra 200; `/api/session`, `/api/filters`, `/api/overview`, `/api/wages` tra 401 khi chua dang nhap, khong 404.
+* Rui ro con lai:
+  * `build_days_by_month`, `fetch_meta` va cac raw loader transport/collection/delivery van o `main.py`.
+  * `fetch_transit_service` source fallback van giu SQL tai repository wrapper vi source repository hien tai chua bao toan dung dieu kien loai tru POS cua wrapper cu.
+
 ## v0.4.3-cache-dataframe-utils
 
 * Moc: P4.3 - Tach cache/dataframe utils
