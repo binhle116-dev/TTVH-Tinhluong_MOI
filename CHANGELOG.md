@@ -4,6 +4,34 @@ Lịch sử thay đổi chính của dự án VNPost Điều hành sản lượn
 
 Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user SQL thật, IP nội bộ, Google Sheet ID thật hoặc dữ liệu nghiệp vụ thật.
 
+## v0.4.6.3-delivery-raw-repository
+
+* Moc: P4.6.3 - Tach delivery raw repository
+* Ngay: 2026-06-04
+* Commit: `cda91d6` Extract delivery raw repository
+* File chinh:
+  * `webapp/repositories/delivery_repository.py`
+  * `webapp/main.py`
+  * `webapp/services/availability.py`
+  * `webapp/services/operations_service.py`
+  * `webapp/services/report_service.py`
+  * `tests/test_delivery_repository.py`
+  * `tests/test_operations_service.py`
+* Thay doi:
+  * Tach cum delivery raw gom loader XLSB, cache, enrich detail, month filter va monthly comparison sang repository rieng.
+  * Chuyen ca helper SQL phu tro `delivery_months_for_office_sql` va `build_delivery_monthly_comparison_sql` vao repository de `main.py` chi giu `build_delivery_sql`.
+  * `operations_service`, `report_service`, `availability` import truc tiep helper delivery tu repository, giam dependency registration tu `main.py`.
+  * Khong doc du lieu that, khong doi response JSON, khong sua cong thuc tinh luong, khong sua don gia.
+* Kiem tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -m py_compile webapp/repositories/delivery_repository.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: 51 passed, 1 warning
+  * Smoke local: `/` 200, `/api/health` 200, `/api/session` 401, `/api/delivery` 401, `/api/wages` 401, `/api/downloads` 401.
+* Rui ro con lai:
+  * Delivery repository van nhan dependency tu `main.py` cho `month_label`, `normalize_hrm_code`, `normalize_postman_code`, `apply_labor_identity_crosswalk` de giu nguyen logic hien co.
+  * Pricing/labor loader va mot so helper domain-specific khac van con o `main.py`.
+
 ## v0.4.6.2-collection-raw-repository
 
 * Moc: P4.6.2 - Tach collection raw repository
