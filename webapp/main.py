@@ -5,7 +5,6 @@ import calendar
 import json
 import re
 import time
-import unicodedata
 from datetime import date, datetime, time as dtime, timedelta
 from pathlib import Path
 
@@ -51,6 +50,27 @@ from .repositories.source_sql_repository import (
     fetch_transit_route_source,
     fetch_transit_service_source_window,
 )
+from .utils.cache import (
+    CACHE_TTL_SECONDS,
+    COLLECTION_CACHE,
+    DELIVERY_CACHE,
+    LABOR_CACHE,
+    META_CACHE,
+    PRICING_CACHE,
+    QUERY_CACHE,
+    TRANSPORT_CACHE,
+    cached_dataframe,
+    cached_mapping as cached_meta,
+)
+from .utils.dataframe import (
+    clean_cell_text,
+    clean_code_text,
+    clean_phone_text,
+    normalize_text,
+    safe_float,
+    to_float_series,
+    to_int_series,
+)
 from .routers.auth_routes import router as auth_router
 from .routers.dashboard import router as dashboard_router
 from .routers.khl import router as khl_router
@@ -89,7 +109,6 @@ TRANSPORT_RATE_PER_KM = 1693.0
 TRANSPORT_RATE_PER_KG = 15.0
 CURRENT_DATE = date.today()
 CURRENT_YEAR = CURRENT_DATE.year
-CACHE_TTL_SECONDS = 120
 
 SHIFT_ORDER = {"CA1": 1, "CA2": 2, "CA3": 3}
 SHIFT_LABELS = {
@@ -97,15 +116,6 @@ SHIFT_LABELS = {
     "CA2": "Ca 2 / 13:00-21:00",
     "CA3": "Ca 3 / 21:00-05:00",
 }
-
-QUERY_CACHE: dict[tuple, tuple[float, pd.DataFrame]] = {}
-META_CACHE: dict[tuple, tuple[float, dict]] = {}
-PRICING_CACHE: dict[str, tuple[float, dict]] = {}
-TRANSPORT_CACHE: dict[str, tuple[float, dict]] = {}
-COLLECTION_CACHE: dict[str, tuple[float, dict]] = {}
-DELIVERY_CACHE: dict[str, tuple[float, dict]] = {}
-LABOR_CACHE: dict[str, tuple[float, dict]] = {}
-
 
 def is_usable_excel_file(path: Path) -> bool:
     name = path.name.strip()
@@ -155,44 +165,16 @@ def analysis_window() -> tuple[date, date]:
     return date(CURRENT_YEAR, 1, 1), month_window(CURRENT_DATE.month)[1]
 
 
-def _copy_df(frame: pd.DataFrame) -> pd.DataFrame:
-    return frame.copy(deep=True)
 
 
-def cached_dataframe(cache_key: tuple, loader) -> pd.DataFrame:
-    now = time.time()
-    cached = QUERY_CACHE.get(cache_key)
-    if cached and now - cached[0] < CACHE_TTL_SECONDS:
-        return _copy_df(cached[1])
-    frame = loader()
-    QUERY_CACHE[cache_key] = (now, frame)
-    return _copy_df(frame)
 
 
-def cached_meta(cache_key: tuple, loader) -> dict:
-    now = time.time()
-    cached = META_CACHE.get(cache_key)
-    if cached and now - cached[0] < 30:
-        return dict(cached[1])
-    data = loader()
-    META_CACHE[cache_key] = (now, data)
-    return dict(data)
 
 
-def to_int_series(series: pd.Series) -> pd.Series:
-    return pd.to_numeric(series, errors="coerce").fillna(0).astype(int)
 
 
-def to_float_series(series: pd.Series) -> pd.Series:
-    return pd.to_numeric(series, errors="coerce").fillna(0.0).astype(float)
 
 
-def normalize_text(value: str) -> str:
-    # ASCII-fold for matching office names in the pricing sheet.
-    text = str(value or "").strip().lower()
-    text = text.replace("đ", "d").replace("Đ", "d")
-    text = unicodedata.normalize("NFKD", text)
-    return "".join(ch for ch in text if not unicodedata.combining(ch))
 
 
 
@@ -1193,33 +1175,10 @@ def collection_month_from_filename(path: Path) -> int | None:
     return month_value if 1 <= month_value <= 12 else None
 
 
-def clean_cell_text(value) -> str:
-    if pd.isna(value):
-        return ""
-    text = str(value).strip()
-    return "" if text in {"nan", "None"} else text
 
 
-def clean_phone_text(value) -> str:
-    text = clean_cell_text(value)
-    if not text:
-        return ""
-    text = text.removesuffix(".0")
-    digits = re.sub(r"\D", "", text)
-    if digits.startswith("84") and len(digits) == 11:
-        digits = f"0{digits[2:]}"
-    if len(digits) == 9:
-        digits = f"0{digits}"
-    if len(digits) > 10:
-        digits = digits[-10:]
-    return digits or text
 
 
-def safe_float(value) -> float:
-    parsed = pd.to_numeric(value, errors="coerce")
-    if pd.isna(parsed):
-        return 0.0
-    return float(parsed)
 
 
 def delivery_source_files() -> list[Path]:
@@ -1252,8 +1211,6 @@ def detect_sheet_header_row(raw: pd.DataFrame, required_tokens: set[str], max_ro
     return None
 
 
-def clean_code_text(value) -> str:
-    return clean_cell_text(value).removesuffix(".0")
 
 
 def empty_delivery_detail_df() -> pd.DataFrame:

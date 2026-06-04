@@ -29,8 +29,6 @@ from webapp.main import (  # noqa: E402
     cached_labor_directory,
     cached_pricing,
     cached_transport,
-    clean_cell_text,
-    clean_code_text,
     normalize_hrm_code,
     normalize_postman_code,
     fetch_item_detail_source_window,
@@ -46,6 +44,7 @@ from webapp.main import (  # noqa: E402
     read_delivery_route_sheet,
     transport_months_for_office,
 )
+from webapp.utils.dataframe import clean_cell_text, clean_code_text  # noqa: E402
 from webapp.config import (  # noqa: E402
     BCP_PATH,
     DEFAULT_SQL_PASSWORD,

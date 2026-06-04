@@ -6,6 +6,7 @@ import pandas as pd
 
 from ..db import run_sql
 from ..offices import OfficeConfig
+from ..utils.dataframe import to_float_series, to_int_series
 
 
 SHIFT_ORDER = {"CA1": 1, "CA2": 2, "CA3": 3}
@@ -18,16 +19,6 @@ def sql_date(value: date) -> str:
 
 def sql_datetime(value: datetime) -> str:
     return value.strftime("%Y-%m-%d %H:%M:%S")
-
-
-def to_int_series(series: pd.Series) -> pd.Series:
-    return pd.to_numeric(series, errors="coerce").fillna(0).astype(int)
-
-
-def to_float_series(series: pd.Series) -> pd.Series:
-    return pd.to_numeric(series, errors="coerce").fillna(0.0).astype(float)
-
-
 def office_machine_filter_sql(alias: str, office: OfficeConfig) -> str:
     if not office.exclude_machine:
         return ""
