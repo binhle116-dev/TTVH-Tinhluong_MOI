@@ -4,6 +4,38 @@ Lịch sử thay đổi chính của dự án VNPost Điều hành sản lượn
 
 Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user SQL thật, IP nội bộ, Google Sheet ID thật hoặc dữ liệu nghiệp vụ thật.
 
+## v0.4.11-reduce-dependency-registration
+
+* Moc: P4.11 - Giam dependency registration
+* Ngay: 2026-06-05
+* Commit: `901fd1e` Reduce dependency registration
+* File chinh:
+  * `webapp/main.py`
+  * `webapp/services/availability.py`
+  * `webapp/services/dashboard_service.py`
+  * `webapp/services/operations_service.py`
+  * `webapp/services/report_service.py`
+  * `webapp/services/wages_service.py`
+  * `webapp/repositories/transport_repository.py`
+  * `webapp/repositories/collection_repository.py`
+  * `webapp/repositories/delivery_repository.py`
+  * `webapp/routers/system.py`
+  * `docs/MAIN_REMAINING_DEPENDENCIES.md`
+* Thay doi:
+  * Bo hoan toan registration cua `availability` va repository `transport/collection/delivery`.
+  * Giam registration cua `system`, `dashboard_service`, `operations_service`, `report_service`, `wages_service`.
+  * Chuyen them dependency sang import truc tiep tu module da tach: pricing, production, metadata, labor, transport rates, utility helpers.
+  * Giu alias/wiring can thiet trong `main.py` de tranh vo import cu va giu tuong thich voi script/runtime hien tai.
+  * Khong doi response JSON, khong sua cong thuc tinh luong, khong sua don gia.
+* Kiem tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: 61 passed, 1 warning
+  * Smoke local: `/` 200, `/api/health` 200, `/api/session` 401, `/api/transport` 401, `/api/collection` 401, `/api/delivery` 401, `/api/labor-directory` 401, `/api/wages` 401, `/api/downloads` 401.
+* Rui ro con lai:
+  * `report_service`, `dashboard_service`, `operations_service`, `wages_service` van con mot so registration business-level de tranh vong import va khong dong vao cong thuc.
+  * `main.py` van giu mot phan helper chung ve filter/date/shift labels va payroll builders.
+
 ## v0.4.10-labor-repository
 
 * Moc: P4.10 - Tach labor repository
