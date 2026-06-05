@@ -7,6 +7,7 @@ from fastapi import HTTPException
 
 from ..offices import BUSINESS_OFFICES, OFFICES, OfficeConfig, normalize_business_office, resolve_user_business_office
 from ..services.labor_service import cached_labor_directory, labor_employee_key, normalize_hrm_code
+from ..services.shift_allocation_service import allocate_office_wage_by_shift_schedule, read_ktc1_shift_schedule
 from ..services.availability import available_months_for_module
 
 
@@ -17,8 +18,6 @@ _PRICING_FOR_OFFICE: Callable[[OfficeConfig, dict], dict[str, float]] | None = N
 _ANALYSIS_DATA: Callable[[OfficeConfig], tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]] | None = None
 _APPLY_FILTERS: Callable[[pd.DataFrame, int | None, int | None, str | None], pd.DataFrame] | None = None
 _TO_FLOAT_SERIES: Callable[[pd.Series], pd.Series] | None = None
-_READ_KTC1_SHIFT_SCHEDULE: Callable[[int, int], pd.DataFrame] | None = None
-_ALLOCATE_OFFICE_WAGE_BY_SHIFT_SCHEDULE: Callable[..., tuple[list[dict], list[dict]]] | None = None
 _BUILD_COLLECTION: Callable[[str, int | None], dict] | None = None
 _BUILD_TRANSPORT: Callable[[str, int | None], dict] | None = None
 _BUILD_DELIVERY: Callable[[str, int | None], dict] | None = None
@@ -37,8 +36,6 @@ def register_wages_service_dependencies(
     analysis_data: Callable[[OfficeConfig], tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]],
     apply_filters: Callable[[pd.DataFrame, int | None, int | None, str | None], pd.DataFrame],
     to_float_series: Callable[[pd.Series], pd.Series],
-    read_ktc1_shift_schedule: Callable[[int, int], pd.DataFrame],
-    allocate_office_wage_by_shift_schedule: Callable[..., tuple[list[dict], list[dict]]],
     build_collection: Callable[[str, int | None], dict],
     build_transport: Callable[[str, int | None], dict],
     build_delivery: Callable[[str, int | None], dict],
@@ -49,7 +46,6 @@ def register_wages_service_dependencies(
 ) -> None:
     global _CLEAN_CELL_TEXT, _NORMALIZE_TEXT
     global _CACHED_PRICING, _PRICING_FOR_OFFICE, _ANALYSIS_DATA, _APPLY_FILTERS, _TO_FLOAT_SERIES
-    global _READ_KTC1_SHIFT_SCHEDULE, _ALLOCATE_OFFICE_WAGE_BY_SHIFT_SCHEDULE
     global _BUILD_COLLECTION, _BUILD_TRANSPORT, _BUILD_DELIVERY
     global _NORMALIZE_MONTH, _NORMALIZE_SHIFT, _MONTH_LABEL, _SHIFT_LABELS_PROVIDER
 
@@ -60,8 +56,6 @@ def register_wages_service_dependencies(
     _ANALYSIS_DATA = analysis_data
     _APPLY_FILTERS = apply_filters
     _TO_FLOAT_SERIES = to_float_series
-    _READ_KTC1_SHIFT_SCHEDULE = read_ktc1_shift_schedule
-    _ALLOCATE_OFFICE_WAGE_BY_SHIFT_SCHEDULE = allocate_office_wage_by_shift_schedule
     _BUILD_COLLECTION = build_collection
     _BUILD_TRANSPORT = build_transport
     _BUILD_DELIVERY = build_delivery
@@ -101,14 +95,6 @@ def apply_filters(df: pd.DataFrame, month: int | None = None, day: int | None = 
 
 def to_float_series(series: pd.Series) -> pd.Series:
     return _require_dependency(_TO_FLOAT_SERIES, "to_float_series")(series)
-
-
-def read_ktc1_shift_schedule(month: int, year: int) -> pd.DataFrame:
-    return _require_dependency(_READ_KTC1_SHIFT_SCHEDULE, "read_ktc1_shift_schedule")(month, year)
-
-
-def allocate_office_wage_by_shift_schedule(*args, **kwargs) -> tuple[list[dict], list[dict]]:
-    return _require_dependency(_ALLOCATE_OFFICE_WAGE_BY_SHIFT_SCHEDULE, "allocate_office_wage_by_shift_schedule")(*args, **kwargs)
 
 
 def build_collection(office_code: str, month: int | None) -> dict:
