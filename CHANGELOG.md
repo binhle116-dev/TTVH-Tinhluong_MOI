@@ -4,6 +4,35 @@ Lich su thay doi chinh cua du an VNPost Dieu hanh san luong / TTVH-Tinhluong_MOI
 
 Ghi chu an toan: changelog nay khong ghi mat khau, server that, user SQL that, IP noi bo, Google Sheet ID that hoac du lieu nghiep vu that.
 
+## v0.5a.2a-operations-empty-diagnostics
+
+* Moc: P5A.2a - Cai thien chan doan du lieu rong operations/KHL
+* Ngay: 2026-06-05
+* Commit: `1240ba8` Improve empty-data diagnostics for operations and KHL
+* File chinh:
+  * `webapp/services/operations_service.py`
+  * `webapp/services/khl_service.py`
+  * `webapp/repositories/transport_repository.py`
+  * `webapp/repositories/collection_repository.py`
+  * `webapp/repositories/delivery_repository.py`
+  * `webapp/static/js/app.js`
+  * `webapp/static/khl.js`
+  * `tests/test_operations_service.py`
+  * `tests/test_khl_service.py`
+* Thay doi:
+  * Bo sung `diagnostics` an toan cho payload rong cua Vận chuyển, Thu gom va Phat de phan biet file nguon rong, warehouse rong, thang khong co du lieu hoac du lieu bi loc het theo office alias.
+  * Chuan hoa them truong `source` cho raw repository cua transport, collection va delivery.
+  * Frontend hien canh bao ro hon khi module Vận chuyển, Thu gom, Phat va KHL khong co du lieu, thay vi de man hinh trong.
+  * Khong doi response JSON chinh; chi bo sung truong/ warning theo huong tuong thich nguoc.
+  * Khong sua cong thuc tinh luong, khong sua don gia.
+* Kiem tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: 79 passed, 1 warning
+* Rui ro con lai:
+  * Mot so warning van phu thuoc vao alias office cau hinh dung; neu alias chua day du thi chan doan se bao `office_alias_filtered_out`.
+  * Chua bo sung smoke UI tu dong, nen phan hien thi canh bao tren frontend dang duoc bao ve bang test backend va review code.
+
 ## v0.4.17-architecture-checkpoint
 
 * Moc: P4.17 - Checkpoint kien truc sau khi bo dependency registration
