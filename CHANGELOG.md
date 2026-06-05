@@ -4,6 +4,34 @@ Lịch sử thay đổi chính của dự án VNPost Điều hành sản lượn
 
 Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user SQL thật, IP nội bộ, Google Sheet ID thật hoặc dữ liệu nghiệp vụ thật.
 
+## v0.4.13-dashboard-window-repository
+
+* Moc: P4.13 - Tach dashboard window repository
+* Ngay: 2026-06-05
+* Commit: `a17f144` Extract dashboard window repository
+* File chinh:
+  * `webapp/repositories/dashboard_window_repository.py`
+  * `webapp/main.py`
+  * `webapp/services/dashboard_service.py`
+  * `tests/test_dashboard_window_repository.py`
+  * `tests/test_dashboard_service.py`
+  * `docs/MAIN_REMAINING_DEPENDENCIES.md`
+* Thay doi:
+  * Tach `fetch_item_detail_window` va `fetch_transit_service_window` sang repository rieng de phuc vu dashboard/today window-query.
+  * `dashboard_service` import truc tiep helper window tu repository moi va bo han `register_dashboard_service_dependencies(...)`.
+  * `main.py` giu alias tuong thich cho `fetch_item_detail_window` va `fetch_transit_service_window`.
+  * Khong doi response JSON, khong sua cong thuc tinh luong, khong sua don gia.
+* Kiem tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -m py_compile webapp/services/dashboard_service.py`: OK
+  * `python -m py_compile webapp/repositories/dashboard_window_repository.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: 69 passed, 1 warning
+  * Smoke local: `/` 200, `/api/health` 200, `/api/session` 401, `/api/filters` 401, `/api/overview` 401, `/api/wages` 401, `/api/downloads` 401.
+* Rui ro con lai:
+  * `report_service` van con registration cho `build_payroll_board` va `build_payroll_v2`.
+  * `operations_service` van con registration cho `build_delivery_sql`.
+
 ## v0.4.12-filter-date-shift-service
 
 * Moc: P4.12 - Tach filter/date/shift service
