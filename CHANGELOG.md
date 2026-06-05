@@ -4,6 +4,30 @@ Lich su thay doi chinh cua du an VNPost Dieu hanh san luong / TTVH-Tinhluong_MOI
 
 Ghi chu an toan: changelog nay khong ghi mat khau, server that, user SQL that, IP noi bo, Google Sheet ID that hoac du lieu nghiep vu that.
 
+## v0.4.16-report-service-no-registration
+
+* Moc: P4.16 - Bo report_service dependency registration
+* Ngay: 2026-06-05
+* Commit: `6139db1` Remove report service dependency registration
+* File chinh:
+  * `webapp/services/report_service.py`
+  * `webapp/main.py`
+  * `tests/test_report_service.py`
+  * `docs/MAIN_REMAINING_DEPENDENCIES.md`
+* Thay doi:
+  * `report_service` import truc tiep `build_payroll_board` va `build_payroll_v2` tu `webapp.services.wages_service`.
+  * Bo hoan toan `register_report_service_dependencies(...)` va wiring tu `main.py`.
+  * Giu nguyen `VALID_REPORT_KINDS`, filename va media type cua report.
+  * Khong doi response JSON, khong sua cong thuc tinh luong, khong sua don gia.
+* Kiem tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -m py_compile webapp/services/report_service.py`: OK
+  * `python -m py_compile webapp/services/wages_service.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: 77 passed, 1 warning
+* Rui ro con lai:
+  * Wiring chinh da gon, nhung payroll/report core van la cum nghiep vu nhay cam chua tach sau hon.
+
 ## v0.4.15-system-status-service
 
 * Moc: P4.15 - Tach system business service
