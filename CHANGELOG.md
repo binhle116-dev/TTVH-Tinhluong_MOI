@@ -4,6 +4,27 @@ Lich su thay doi chinh cua du an VNPost Dieu hanh san luong / TTVH-Tinhluong_MOI
 
 Ghi chu an toan: changelog nay khong ghi mat khau, server that, user SQL that, IP noi bo, Google Sheet ID that hoac du lieu nghiep vu that.
 
+## v0.4.17-architecture-checkpoint
+
+* Moc: P4.17 - Checkpoint kien truc sau khi bo dependency registration
+* Ngay: 2026-06-05
+* Commit: `chua commit`
+* File chinh:
+  * `CHANGELOG.md`
+  * `docs/MAIN_REMAINING_DEPENDENCIES.md`
+  * `docs/ARCHITECTURE_CURRENT.md`
+* Thay doi:
+  * Ghi nhan rang `system.py`, `dashboard_service.py`, `operations_service.py`, `wages_service.py` va `report_service.py` khong con registration lon.
+  * Cap nhat lai dependency con lai trong `main.py` theo huong alias tuong thich va business core chua tach sau.
+  * Bo sung tai lieu `ARCHITECTURE_CURRENT.md` mo ta routers, services, repositories, utils va luong du lieu hien tai.
+  * Khong doi response JSON, khong sua cong thuc tinh luong, khong sua don gia.
+* Kiem tra:
+  * `python -m pytest tests`: 77 passed, 1 warning
+  * `python -c "import webapp.main; print('import ok')"`: OK
+* Rui ro con lai:
+  * Payroll/report core van tap trung o service va chua co bo test nghiep vu that de refactor sau hon.
+  * Alias tuong thich trong `main.py` van can giu de tranh vo script/runtime cu.
+
 ## v0.4.16-report-service-no-registration
 
 * Moc: P4.16 - Bo report_service dependency registration

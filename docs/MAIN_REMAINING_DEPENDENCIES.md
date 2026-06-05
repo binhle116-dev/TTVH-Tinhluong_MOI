@@ -1,6 +1,6 @@
 # MAIN_REMAINING_DEPENDENCIES
 
-Checkpoint P4.15 sau khi da tach them system business service khoi `webapp/main.py` va giam tiep dependency registration.
+Checkpoint P4.17 sau khi da bo cac dependency registration lon khoi `system`, `dashboard`, `operations`, `wages` va `report`.
 
 Pham vi tai lieu:
 - Chi mo ta dependency con lai trong wiring.
@@ -22,9 +22,20 @@ Da giam duoc cac registration sau:
 - `register_wages_service_dependencies(...)` (da bo hoan toan)
 
 `webapp/main.py` hien con vai tro:
-- giu route/business logic chua tach het
-- giu mot so helper business-level chua co module rieng
-- wiring dependency cho nhung service van can callback tu `main.py`
+- giu alias tuong thich cho mot so helper/service da tach
+- include router FastAPI
+- giu mot phan business core nhay cam chua tach het, chu yeu la payroll/report
+
+## Ket luan ve dependency registration
+
+- Khong con dependency registration lon o:
+  - `webapp.routers.system`
+  - `webapp.services.dashboard_service`
+  - `webapp.services.operations_service`
+  - `webapp.services.wages_service`
+  - `webapp.services.report_service`
+- Cac service/router tren da import truc tiep repository/service can thiet.
+- Phan con lai khong phai bai toan wiring nua ma la bai toan chia nho business core.
 
 ## Da bo duoc trong P4.11
 
@@ -136,6 +147,9 @@ Da giam duoc cac registration sau:
 
 ## Dependency registration con giu
 
+- Khong con dependency registration lon can xu ly tiep trong cum router/service chinh.
+- Neu co registration/phu thuoc con lai trong tuong lai, uu tien xu ly sau khi co test nghiep vu that cho payroll/report.
+
 ## 1. System router
 
 - Ham registration:
@@ -222,12 +236,58 @@ Da giam duoc cac registration sau:
 
 Nhung alias nay khong con la noi chua implementation chinh.
 
+Alias dang co gia tri nhieu nhat:
+- `build_system_info`
+- `build_data_status`
+- `build_delivery_sql`
+- `fetch_item_detail_window`
+- `fetch_transit_service_window`
+
+Khuyen nghi:
+- Khong xoa alias nay neu chua quet het script/runtime ben ngoai.
+
+## Payroll/report core logic con tap trung trong service
+
+- `webapp.services.wages_service`
+  - van giu payroll builders va business logic tinh luong nhay cam
+- `webapp.services.report_service`
+  - van giu wrapper xuat file Excel/PDF-like workflows cho payroll/report
+
+Danh gia:
+- Day khong con la technical debt ve wiring.
+- Day la technical debt ve kich thuoc service va do tap trung business rule.
+
+Khuyen nghi:
+- Chi tach tiep khi da co test nghiep vu that, snapshot output hoac bo du lieu doi chieu.
+
+## Technical debt con lai
+
+- Payroll core va report core van lon.
+- Mot so alias tuong thich trong `main.py` van can de tranh vo import cu.
+- `scripts/rebuild_warehouse.py` van phu thuoc vao mot so helper cap service de giu backward compatibility.
+
+Muc do:
+- Medium ve maintainability
+- Low ve wiring
+
+## Nhung phan khong nen refactor tiep neu chua co test nghiep vu that
+
+- `build_payroll_board`
+- `build_payroll_v2`
+- `build_wages_for_office`
+- cac ham tao report payroll/payslip
+- logic phan bo KTC1 theo ca
+- logic don gia va giai thich bien dong payroll
+
 ## De xuat thu tu buoc tiep theo
 
-1. Tach payroll core service/repository theo pham vi hep:
+1. Bo sung test nghiep vu cho payroll/report:
+   - snapshot output
+   - sample fixture gia lap theo office/thang
+2. Sau do moi tach payroll core service/repository theo pham vi hep:
    - `build_payroll_board`
    - `build_payroll_v2`
-2. Neu can, tach tiep payroll core thanh service/repository nho hon de giam kich thuoc `wages_service` va `report_service`.
+3. Neu can, tach tiep report core thanh builder/repository rieng sau khi co test bao ve.
 
 ## Nguyen tac cho P5
 
