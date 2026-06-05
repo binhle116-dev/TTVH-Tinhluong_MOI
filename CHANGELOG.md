@@ -4,6 +4,32 @@ Lịch sử thay đổi chính của dự án VNPost Điều hành sản lượn
 
 Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user SQL thật, IP nội bộ, Google Sheet ID thật hoặc dữ liệu nghiệp vụ thật.
 
+## v0.4.9-shift-allocation-service
+
+* Moc: P4.9 - Tach KTC1 shift allocation service
+* Ngay: 2026-06-05
+* Commit: `9793f02` Extract KTC1 shift allocation service
+* File chinh:
+  * `webapp/services/shift_allocation_service.py`
+  * `webapp/main.py`
+  * `webapp/services/wages_service.py`
+  * `tests/test_shift_allocation_service.py`
+  * `tests/test_wages_baseline.py`
+* Thay doi:
+  * Tach `read_ktc1_shift_schedule` va `allocate_office_wage_by_shift_schedule` sang service rieng.
+  * `wages_service.py` import truc tiep 2 helper KTC1 va bo dependency registration tu `main.py`.
+  * `main.py` import alias de giu tuong thich cho cac module con tham chieu `webapp.main`.
+  * Khong doc du lieu that, khong doi cong thuc, khong doi don gia, khong doi response JSON.
+* Kiem tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -m py_compile webapp/services/shift_allocation_service.py`: OK
+  * `python -m py_compile webapp/services/wages_service.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: 59 passed, 1 warning
+  * Smoke local: `/` 200, `/api/health` 200, `/api/session` 401, `/api/wages` 401, `/api/labor-directory` 401.
+* Rui ro con lai:
+  * `shift_allocation_service` van dung `labor_service` va `BUSINESS_OFFICES` truc tiep; neu muon giam tiep coupling thi buoc sau nen tach repository roster/office metadata sau.
+  * Logic KTC1 van co rang buoc thang 03/2026 theo nghiep vu hien tai, chua tong quat hoa.
 ## v0.4.8-labor-service
 
 * Moc: P4.8 - Tach labor service
@@ -767,5 +793,7 @@ Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user S
 * Rủi ro còn lại:
   * Trạng thái dữ liệu phụ thuộc warehouse/runtime thật.
   * Cần kiểm tra thủ công trước khi mở LAN.
+
+
 
 
