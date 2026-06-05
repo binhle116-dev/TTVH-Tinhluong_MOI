@@ -569,6 +569,7 @@ def cached_collection() -> dict:
             "summaries": summary_df,
             "details": detail_df,
             "pricing_rows": pricing_rows,
+            "source": "google_sheet",
         }
         if not file_rows:
             payload["error"] = f"Khong tim thay sheet SLTG trong Google Sheets: {COLLECTION_GOOGLE_WORKBOOK_URL}"
@@ -583,6 +584,7 @@ def cached_collection() -> dict:
             "details": empty_collection_detail_df(),
             "pricing_rows": [],
             "error": f"Khong doc duoc Google Sheets Thu gom: {exc}",
+            "source": "google_sheet",
         }
     COLLECTION_CACHE[key] = (now, payload)
     return payload

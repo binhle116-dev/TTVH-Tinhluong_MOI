@@ -102,7 +102,7 @@ function renderPairs(containerId, pairs) {
     </div>
   `,
     )
-    .join("");
+    .join("") || `<div class="rounded-2xl border border-slate-200/70 bg-slate-50 px-4 py-3 text-sm text-slate-500">${state.summary?.warning || "Chưa có dữ liệu."}</div>`;
 }
 
 function renderTableRows(rows, labelKey) {
@@ -123,7 +123,7 @@ function renderTableRows(rows, labelKey) {
       </tr>
     `;
     })
-    .join("");
+    .join("") || `<tr><td colspan="7" class="px-3 py-6 text-center text-slate-500">${state.summary?.warning || "Chưa có dữ liệu KHL cho bộ lọc hiện tại."}</td></tr>`;
 }
 
 function setModule(module) {
@@ -158,7 +158,9 @@ async function reloadAll() {
   state.byBcvh = byBcvh.rows || [];
 
   qs("fileLabel").textContent = summary.file || "KHL.xlsx";
-  qs("subTitle").textContent = `Tong ${fmtNumber(summary.total)} buu gui, phat TC ${fmtNumber(summary.delivered)} (${fmtPct(summary.delivered_rate)})`;
+  qs("subTitle").textContent = summary.warning
+    ? summary.warning
+    : `Tong ${fmtNumber(summary.total)} buu gui, phat TC ${fmtNumber(summary.delivered)} (${fmtPct(summary.delivered_rate)})`;
   qs("statusHint").textContent = `Top ${Math.min(8, Object.keys(summary.status_counts || {}).length)}`;
 
   renderKpis(summary);
@@ -198,4 +200,3 @@ async function start() {
 }
 
 start();
-

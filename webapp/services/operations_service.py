@@ -148,14 +148,122 @@ def build_labor_directory(office_code: str) -> dict:
     }
 
 
+
+def _diagnostic_file_count(payload: dict) -> int:
+    return len(payload.get("files", []) or [])
+
+
+def _safe_office_aliases(business: dict, alias_key: str) -> list[str]:
+    return [str(alias).strip() for alias in business.get(alias_key, []) if str(alias).strip()]
+
+
+def _transport_diagnostics(business: dict, payload: dict, raw_data: pd.DataFrame, filtered_data: pd.DataFrame, month: int | None, available_months: list[int]) -> dict:
+    source = payload.get("source") or ("warehouse" if warehouse_ready() else "file")
+    scoped_raw = raw_data.copy() if isinstance(raw_data, pd.DataFrame) else pd.DataFrame()
+    if month is not None and not scoped_raw.empty and "Thang" in scoped_raw.columns:
+        scoped_raw = scoped_raw[scoped_raw["Thang"] == month].copy()
+    total_rows_before_office = int(len(scoped_raw))
+    filtered_row_count = int(len(filtered_data)) if isinstance(filtered_data, pd.DataFrame) else 0
+    diagnostics = {
+        "source": source,
+        "source_file_count": _diagnostic_file_count(payload),
+        "total_rows_before_office": total_rows_before_office,
+        "filtered_row_count": filtered_row_count,
+        "office_aliases": _safe_office_aliases(business, "transport_aliases"),
+        "status": "ok",
+        "message": "",
+    }
+    if month is not None and month not in set(available_months):
+        diagnostics["status"] = "month_not_available"
+        diagnostics["message"] = f"Khong co du lieu van chuyen cho {month_label(month)}."
+    elif payload.get("error") and diagnostics["source_file_count"] == 0 and source == "file":
+        diagnostics["status"] = "no_source_files"
+        diagnostics["message"] = "Khong tim thay file nguon VCC2."
+    elif source == "warehouse" and total_rows_before_office == 0:
+        diagnostics["status"] = "warehouse_empty"
+        diagnostics["message"] = "Bang warehouse ops.transport_detail dang rong cho bo loc hien tai."
+    elif total_rows_before_office > 0 and filtered_row_count == 0:
+        diagnostics["status"] = "office_alias_filtered_out"
+        diagnostics["message"] = "Co du lieu van chuyen truoc khi loc, nhung khong khop alias cua buu cuc."
+    elif filtered_row_count == 0:
+        diagnostics["status"] = "no_data"
+        diagnostics["message"] = f"Chua co du lieu van chuyen cho {business['name']}."
+    return diagnostics
+
+
+def _collection_diagnostics(office: dict, payload: dict, global_summary_df: pd.DataFrame, summary_df: pd.DataFrame, month: int | None, available_months: list[int]) -> dict:
+    source = payload.get("source") or ("warehouse" if warehouse_ready() else "google_sheet")
+    total_rows_before_office = int(len(global_summary_df)) if isinstance(global_summary_df, pd.DataFrame) else 0
+    filtered_row_count = int(len(summary_df)) if isinstance(summary_df, pd.DataFrame) else 0
+    diagnostics = {
+        "source": source,
+        "source_file_count": _diagnostic_file_count(payload),
+        "total_rows_before_office": total_rows_before_office,
+        "filtered_row_count": filtered_row_count,
+        "office_aliases": _safe_office_aliases(office, "collection_aliases"),
+        "status": "ok",
+        "message": "",
+    }
+    if month is not None and month not in set(available_months):
+        diagnostics["status"] = "month_not_available"
+        diagnostics["message"] = f"Khong co du lieu Thu gom cho {month_label(month)}."
+    elif payload.get("error") and diagnostics["source_file_count"] == 0 and source != "warehouse":
+        diagnostics["status"] = "no_source_files"
+        diagnostics["message"] = "Khong doc duoc nguon Thu gom hoac khong co sheet nguon."
+    elif source == "warehouse" and total_rows_before_office == 0:
+        diagnostics["status"] = "warehouse_empty"
+        diagnostics["message"] = "Bang warehouse ops.collection_detail dang rong cho bo loc hien tai."
+    elif total_rows_before_office > 0 and filtered_row_count == 0:
+        diagnostics["status"] = "office_alias_filtered_out"
+        diagnostics["message"] = "Co du lieu Thu gom truoc khi loc, nhung khong khop alias cua buu cuc."
+    elif filtered_row_count == 0:
+        diagnostics["status"] = "no_data"
+        diagnostics["message"] = f"Chua co du lieu Thu gom cho {office['name']}."
+    return diagnostics
+
+
+def _delivery_diagnostics(business: dict, payload: dict, raw_data: pd.DataFrame, filtered_data: pd.DataFrame, month: int | None, available_months: list[int], warehouse_mode: bool) -> dict:
+    source = payload.get("source") or ("warehouse" if warehouse_mode else "file")
+    scoped_raw = raw_data.copy() if isinstance(raw_data, pd.DataFrame) else pd.DataFrame()
+    if month is not None and not scoped_raw.empty and "Thang" in scoped_raw.columns:
+        scoped_raw = scoped_raw[scoped_raw["Thang"] == month].copy()
+    total_rows_before_office = int(len(scoped_raw))
+    filtered_row_count = int(len(filtered_data)) if isinstance(filtered_data, pd.DataFrame) else 0
+    diagnostics = {
+        "source": source,
+        "source_file_count": _diagnostic_file_count(payload),
+        "total_rows_before_office": total_rows_before_office,
+        "filtered_row_count": filtered_row_count,
+        "office_aliases": [business["code"]],
+        "status": "ok",
+        "message": "",
+    }
+    if month is not None and month not in set(available_months):
+        diagnostics["status"] = "month_not_available"
+        diagnostics["message"] = f"Khong co du lieu Phat cho {month_label(month)}."
+    elif payload.get("error") and diagnostics["source_file_count"] == 0 and source == "file":
+        diagnostics["status"] = "no_source_files"
+        diagnostics["message"] = "Khong tim thay file nguon cong doan Phat."
+    elif source == "warehouse" and total_rows_before_office == 0:
+        diagnostics["status"] = "warehouse_empty"
+        diagnostics["message"] = "Bang warehouse ops.delivery_detail dang rong cho bo loc hien tai."
+    elif filtered_row_count == 0:
+        diagnostics["status"] = "no_data"
+        diagnostics["message"] = f"Chua co du lieu cong doan Phat cho {business['name']}."
+    return diagnostics
+
 def build_transport(office_code: str, month: int | None) -> dict:
     business = normalize_business_office(office_code)
     payload = cached_transport()
+    raw_data = payload.get("data")
+    if not isinstance(raw_data, pd.DataFrame):
+        raw_data = pd.DataFrame()
     all_data = transport_data(office_code=business["code"])
     filtered = transport_data(month, office_code=business["code"])
     summary, by_unit, by_route, by_driver = transport_breakdowns(filtered)
-    period_label = month_label(month) if month else "Tất cả tháng"
-    note = "Nguồn VCC2 là file Excel tổng hợp lái xe vận chuyển dùng chung toàn mạng; bộ lọc ngày/ca không áp dụng cho module này."
+    period_label = month_label(month) if month else "Tat ca thang"
+    note = "Nguon VCC2 la file Excel tong hop lai xe van chuyen dung chung toan mang; bo loc ngay/ca khong ap dung cho module nay."
+    available_months = transport_months_for_office(business["code"])
     response = {
         "selected_office": business["code"],
         "selected_office_name": business["name"],
@@ -163,35 +271,54 @@ def build_transport(office_code: str, month: int | None) -> dict:
         "source_note": note,
         "rate_per_km": TRANSPORT_RATE_PER_KM,
         "rate_per_kg": TRANSPORT_RATE_PER_KG,
-        "available_months": transport_months_for_office(business["code"]),
+        "available_months": available_months,
         "files": payload.get("files", []),
         "summary": summary,
         "monthly_comparison": build_transport_monthly_comparison(business["code"]),
         "by_unit": by_unit,
         "by_route": by_route,
         "by_driver": by_driver,
+        "diagnostics": _transport_diagnostics(business, payload, raw_data, filtered, month, available_months),
     }
     if payload.get("error"):
         response["error"] = payload["error"]
     if month is not None and month not in set(response["available_months"]):
-        response["warning"] = f"Chưa có file VCC2 cho {month_label(month)}"
+        response["warning"] = f"Chua co file VCC2 cho {month_label(month)}"
     if all_data.empty:
-        response.setdefault("warning", f"Chưa có dữ liệu vận chuyển VCC2 cho {business['name']}")
+        response.setdefault("warning", response["diagnostics"]["message"] or f"Chua co du lieu van chuyen VCC2 cho {business['name']}")
     return response
-
 
 def build_delivery(office_code: str, month: int | None) -> dict:
     business = normalize_business_office(office_code)
     if warehouse_ready():
-        return build_delivery_sql(business["code"], month)
+        response = build_delivery_sql(business["code"], month)
+        response.setdefault(
+            "diagnostics",
+            _delivery_diagnostics(
+                business,
+                {"source": "warehouse", "files": []},
+                pd.DataFrame(),
+                pd.DataFrame(),
+                month,
+                response.get("available_months", []),
+                warehouse_mode=True,
+            ),
+        )
+        if response.get("summary", {}).get("row_count", 0) == 0 and response.get("warning"):
+            response["diagnostics"]["message"] = response["warning"]
+        return response
     payload = cached_delivery()
+    raw_data = payload.get("detail")
+    if not isinstance(raw_data, pd.DataFrame):
+        raw_data = pd.DataFrame()
     data = delivery_data(month=month, office_code=business["code"])
     period_label = month_label(month) if month else "Tat ca thang"
+    available_months = delivery_months_for_office(business["code"])
     response = {
         "selected_office": business["code"],
         "selected_office_name": business["name"],
         "scope_label": period_label,
-        "available_months": delivery_months_for_office(business["code"]),
+        "available_months": available_months,
         "source_note": "Nguon cong doan Phat doc tu file XLSB co che phat; san luong tinh theo tong QUANTITY, tien luong tinh theo cac cot cong thuc AJ/AK/AL da co san trong file.",
         "summary": {
             "row_count": 0,
@@ -210,19 +337,22 @@ def build_delivery(office_code: str, month: int | None) -> dict:
         "by_route": [],
         "by_employee": [],
         "details": [],
+        "diagnostics": _delivery_diagnostics(business, payload, raw_data, data, month, available_months, warehouse_mode=False),
     }
     if "error" in payload:
         response["error"] = payload["error"]
     if month is not None and month not in set(response["available_months"]):
         response["warning"] = f"Chua co file cong doan Phat cho {month_label(month)}"
     if data.empty:
-        response.setdefault("warning", f"Chua co du lieu cong doan Phat cho {business['name']}")
+        response.setdefault("warning", response["diagnostics"]["message"] or f"Chua co du lieu cong doan Phat cho {business['name']}")
         return response
 
     positive = data[(data["quantity"] > 0) & (data["status_code"].fillna("").astype(str).str.strip().str.upper().eq("PTC"))].copy()
     negative = data[data["quantity"] < 0].copy()
     if positive.empty:
         response.setdefault("warning", f"Chua co dong QUANTITY = 1 cho {business['name']}")
+        response["diagnostics"]["status"] = "no_positive_rows"
+        response["diagnostics"]["message"] = response["warning"]
         response["summary"]["adjustment_count"] = int(len(negative))
         return response
 
@@ -275,13 +405,8 @@ def build_delivery(office_code: str, month: int | None) -> dict:
     response["by_service"] = by_service.to_dict(orient="records")
     response["by_route"] = by_route.to_dict(orient="records")
     response["by_employee"] = by_employee.to_dict(orient="records")
-    response["details"] = (
-        positive.sort_values(["delivery_wage", "weight_kg"], ascending=False)
-        .head(300)
-        .to_dict(orient="records")
-    )
+    response["details"] = positive.sort_values(["delivery_wage", "weight_kg"], ascending=False).head(300).to_dict(orient="records")
     return response
-
 
 def build_collection(office_code: str, month: int | None) -> dict:
     office = normalize_business_office(office_code)
@@ -409,6 +534,7 @@ def build_collection(office_code: str, month: int | None) -> dict:
         "employee_wages": by_employee,
         "other_offices": other_offices,
     }
+    response["diagnostics"] = _collection_diagnostics(office, payload, global_summary_df, summary_df, month, available_months)
     if payload.get("error"):
         response["error"] = payload["error"]
     if payload.get("pricing_error"):
@@ -416,5 +542,5 @@ def build_collection(office_code: str, month: int | None) -> dict:
     if month is not None and month not in set(available_months):
         response["warning"] = f"Chua co file Thu gom cho {month_label(month)}"
     if summary_df.empty:
-        response.setdefault("warning", f"Chua co du lieu Thu gom cho {office['name']}")
+        response.setdefault("warning", response["diagnostics"]["message"] or f"Chua co du lieu Thu gom cho {office['name']}")
     return response

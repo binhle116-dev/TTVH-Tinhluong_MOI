@@ -458,6 +458,7 @@ def cached_delivery() -> dict:
             "detail": empty_delivery_detail_df(),
             "payroll_ref": empty_delivery_payroll_ref_df(),
             "route_ref": empty_delivery_route_ref_df(),
+            "source": "file",
         }
         DELIVERY_CACHE[key] = (now, payload)
         return payload
@@ -502,6 +503,7 @@ def cached_delivery() -> dict:
         "detail": detail_payload,
         "payroll_ref": pd.concat(payroll_frames, ignore_index=True) if payroll_frames else empty_delivery_payroll_ref_df(),
         "route_ref": pd.concat(route_frames, ignore_index=True) if route_frames else empty_delivery_route_ref_df(),
+        "source": "file",
     }
     DELIVERY_CACHE[key] = (now, payload)
     return payload

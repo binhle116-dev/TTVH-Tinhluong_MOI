@@ -356,6 +356,23 @@ function progressBar(value, kind = "") {
   return `<div class="mini-progress"><div class="mini-progress-fill ${kind}" style="width:${width}%"></div></div>`;
 }
 
+function formatDiagnostics(payload) {
+  const diagnostics = payload?.diagnostics || {};
+  const parts = [];
+  if (diagnostics.source) parts.push(`Nguồn: ${diagnostics.source}`);
+  if (typeof diagnostics.source_file_count === "number") parts.push(`File nguồn: ${fmtNumber(diagnostics.source_file_count)}`);
+  if (typeof diagnostics.total_rows_before_office === "number") parts.push(`Dòng trước lọc office: ${fmtNumber(diagnostics.total_rows_before_office)}`);
+  if (Array.isArray(diagnostics.office_aliases) && diagnostics.office_aliases.length) parts.push(`Alias office: ${diagnostics.office_aliases.join(", ")}`);
+  return parts.join(" • ");
+}
+
+function buildEmptyWarningCard(payload, emptyLabel = "Không có dữ liệu") {
+  if (!(payload?.warning) && !(payload?.diagnostics?.message)) return "";
+  const detail = payload?.diagnostics?.message || payload?.warning || "";
+  const meta = formatDiagnostics(payload);
+  return statusCard("Cảnh báo dữ liệu", emptyLabel, meta ? `${detail} • ${meta}` : detail, true);
+}
+
 function renderPageHeader() {
   const meta = MODULE_META[state.activeModule] || MODULE_META.overview;
   const officeName = currentOfficeName();
@@ -682,15 +699,17 @@ function renderTransport() {
   const scopeNote = payload.error
     ? payload.error
     : `${payload.source_note || "-"}${payload.warning ? ` / ${payload.warning}` : ""}`;
+  const warningCard = (Number(summary.row_count || 0) === 0) ? buildEmptyWarningCard(payload, "Không có dữ liệu vận chuyển") : "";
 
   qs("transportStatus").innerHTML = [
+    warningCard,
     statusCard("Phạm vi dữ liệu", payload.scope_label || "Chưa có dữ liệu", scopeNote, true),
     statusCard("Tổng km", fmtNumber(summary.total_km || 0), `Đơn giá ${fmtMoney(payload.rate_per_km || 0)} / km • ${fmtNumber(summary.trip_count || 0)} chuyến`),
     statusCard("Tổng khối lượng", `${fmtNumber(summary.total_weight_kg || 0)} kg`, `Đơn giá ${fmtMoney(payload.rate_per_kg || 0)} / kg • ${fmtNumber(summary.driver_count || 0)} lái xe`),
     statusCard("Tiền km", fmtMoney(summary.km_wage || 0), `Top đơn vị: ${summary.top_unit || "-"}`),
     statusCard("Tiền kg", fmtMoney(summary.weight_wage || 0), `Đơn vị ${fmtNumber(summary.unit_count || 0)} • Đường thư ${fmtNumber(summary.route_count || 0)}`),
     statusCard("Tổng tiền", fmtMoney(summary.grand_total || 0), `Lái xe nổi bật: ${summary.top_driver || "-"}`),
-  ].join("");
+  ].filter(Boolean).join("");
 
   qs("transportCompare").innerHTML = (payload.monthly_comparison || []).map((row) => `
     <article class="kpi ${String(row.Thang) === String(state.month) ? "scope" : ""}">
@@ -819,12 +838,13 @@ function renderCollectionEnhanced() {
   const otherOfficesEl = qs("collectionOtherOfficesTable");
 
   statusEl.innerHTML = [
+    Number(summary.row_count || 0) === 0 ? buildEmptyWarningCard(payload, "Không có dữ liệu Thu gom") : "",
     statusCard("Phạm vi dữ liệu", payload.scope_label || "Chưa chọn tháng", `${payload.source_note || "-"}${payload.warning ? ` / ${payload.warning}` : ""}`, true),
     statusCard("Tổng sản lượng", fmtNumber(summary.total_items || 0), `Dòng tổng hợp: ${fmtNumber(summary.row_count || 0)}`),
     statusCard("<=2kg", fmtNumber(summary.total_under_2kg || 0), "Nhóm khối lượng đến 2kg."),
     statusCard(">2kg", fmtNumber(summary.total_over_2kg || 0), "Gồm 2-5kg, 5-10kg và >10kg."),
     statusCard("Tiền công", fmtMoney(summary.total_wage || 0), `Dòng tính công: ${fmtNumber(summary.priced_row_count || 0)} / Lao động: ${fmtNumber(summary.employee_count || 0)}`),
-  ].join("");
+  ].filter(Boolean).join("");
 
   if (compareEl) {
     compareEl.innerHTML = (payload.monthly_comparison || []).map((row) => `
@@ -893,11 +913,12 @@ function renderDelivery() {
   }
 
   qs("deliveryStatus").innerHTML = [
+    Number(summary.row_count || 0) === 0 ? buildEmptyWarningCard(payload, "Không có dữ liệu Phát") : "",
     statusCard("Bưu cục vận hành", currentOfficeName(), payload.scope_label || "-", true),
     statusCard("Sản lượng phát", fmtNumber(summary.item_total || 0), payload.warning || `Số dòng chi tiết: ${fmtNumber(summary.row_count || 0)}`),
     statusCard("Tiền lương phát", fmtMoney(summary.total_wage || 0), `Lao động: ${fmtNumber(summary.employee_count || 0)} • Tuyến: ${fmtNumber(summary.route_count || 0)}`),
     statusCard("Điều chỉnh", fmtNumber(summary.adjustment_count || 0), `Top bưu tá: ${summary.top_employee || "-"} • Top tuyến: ${summary.top_route || "-"}`),
-  ].join("");
+  ].filter(Boolean).join("");
 
   qs("deliveryMonthlyTable").innerHTML = (payload.monthly_comparison || []).map((row) => `
     <tr>

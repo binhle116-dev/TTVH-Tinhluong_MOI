@@ -112,7 +112,7 @@ def build_khl_summary(file_path: str | None = None) -> dict:
     avg_days = float(df["Ngày (J+3)"].mean()) if "Ngày (J+3)" in df.columns else None
     avg_hours = float(df["Toàn trình (h)\nJ+3"].mean()) if "Toàn trình (h)\nJ+3" in df.columns else None
 
-    return {
+    payload = {
         "file": str(khl_file_path(file_path)),
         "total": total,
         "delivered": delivered,
@@ -125,12 +125,15 @@ def build_khl_summary(file_path: str | None = None) -> dict:
         "avg_days_j3": avg_days,
         "avg_hours_j3": avg_hours,
     }
+    if total == 0:
+        payload["warning"] = "File KHL khong co dong du lieu hop le cho dashboard."
+    return payload
 
 
 def build_khl_by_province(file_path: str | None = None) -> dict:
     df = load_normalized_khl(file_path)
     if "Tỉnh" not in df.columns:
-        return {"rows": []}
+        return {"rows": [], "warning": "Khong co du lieu KHL cho bo loc hien tai."}
 
     rows = []
     for key, grp in df.groupby("Tỉnh", dropna=False):
@@ -152,14 +155,17 @@ def build_khl_by_province(file_path: str | None = None) -> dict:
         )
 
     rows.sort(key=lambda r: (-(r["total"] or 0), r["province"]))
-    return {"rows": rows}
+    payload = {"rows": rows}
+    if not rows:
+        payload["warning"] = "Khong co du lieu KHL theo tinh."
+    return payload
 
 
 def build_khl_by_bcvh(file_path: str | None = None) -> dict:
     df = load_normalized_khl(file_path)
     label_col = "BCVH" if "BCVH" in df.columns else ("Mã BCVH" if "Mã BCVH" in df.columns else None)
     if not label_col:
-        return {"rows": []}
+        return {"rows": [], "warning": "Khong co du lieu KHL cho bo loc hien tai."}
 
     rows = []
     for key, grp in df.groupby(label_col, dropna=False):
@@ -183,4 +189,7 @@ def build_khl_by_bcvh(file_path: str | None = None) -> dict:
         )
 
     rows.sort(key=lambda r: (-(r["total"] or 0), r["bcvh"]))
-    return {"rows": rows}
+    payload = {"rows": rows}
+    if not rows:
+        payload["warning"] = "Khong co du lieu KHL theo BCVH."
+    return payload

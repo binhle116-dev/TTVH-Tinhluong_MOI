@@ -283,6 +283,7 @@ def cached_transport() -> dict:
             "files": [],
             "months": [],
             "data": empty_transport_df(),
+            "source": "file",
         }
         TRANSPORT_CACHE[key] = (now, payload)
         return payload
@@ -318,6 +319,7 @@ def cached_transport() -> dict:
         "files": sorted(file_rows, key=lambda item: item.get("month") or 0),
         "months": sorted(months),
         "data": pd.concat(frames, ignore_index=True) if frames else empty_transport_df(),
+        "source": "file",
     }
     TRANSPORT_CACHE[key] = (now, payload)
     return payload

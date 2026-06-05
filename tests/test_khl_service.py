@@ -76,3 +76,12 @@ def test_build_khl_by_bcvh_from_normalized_dataframe(monkeypatch):
             "avg_days_j3": 3.5,
         }
     ]
+
+
+def test_build_khl_summary_sets_warning_when_dataframe_empty(monkeypatch):
+    monkeypatch.setattr(khl_service, "load_normalized_khl", lambda file_path=None: pd.DataFrame(columns=["_final_result", "_is_delivered", "_j3_ok"]))
+
+    payload = khl_service.build_khl_summary()
+
+    assert payload["total"] == 0
+    assert payload["warning"] == "File KHL khong co dong du lieu hop le cho dashboard."
