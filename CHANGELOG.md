@@ -4,6 +4,40 @@ Lịch sử thay đổi chính của dự án VNPost Điều hành sản lượn
 
 Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user SQL thật, IP nội bộ, Google Sheet ID thật hoặc dữ liệu nghiệp vụ thật.
 
+## v0.4.12-filter-date-shift-service
+
+* Moc: P4.12 - Tach filter/date/shift service
+* Ngay: 2026-06-05
+* Commit: `cb85472` Extract filter date shift service
+* File chinh:
+  * `webapp/services/filter_date_service.py`
+  * `webapp/main.py`
+  * `webapp/services/dashboard_service.py`
+  * `webapp/services/wages_service.py`
+  * `webapp/services/report_service.py`
+  * `webapp/services/operations_service.py`
+  * `webapp/repositories/production_repository.py`
+  * `webapp/repositories/metadata_repository.py`
+  * `scripts/rebuild_warehouse.py`
+  * `tests/test_filter_date_service.py`
+  * `docs/MAIN_REMAINING_DEPENDENCIES.md`
+* Thay doi:
+  * Tach `CURRENT_DATE`, `CURRENT_YEAR`, `SHIFT_LABELS`, `SHIFT_ORDER`, `normalize_month`, `normalize_shift`, `month_label`, `month_window`, `analysis_window`, `apply_filters` sang `webapp/services/filter_date_service.py`.
+  * `wages_service` bo hoan toan dependency registration va import truc tiep helper filter/date/shift.
+  * `dashboard_service`, `report_service`, `operations_service` giam them registration va import truc tiep helper chung tu service moi.
+  * `production_repository`, `metadata_repository` va `scripts/rebuild_warehouse.py` dung lai helper/constant tu service moi de giam lap lai logic.
+  * Khong doi response JSON, khong sua cong thuc tinh luong, khong sua don gia.
+* Kiem tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -m py_compile webapp/services/filter_date_service.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: 66 passed, 1 warning
+  * Smoke local: `/` 200, `/api/health` 200, `/api/session` 401, `/api/filters` 401, `/api/overview` 401, `/api/wages` 401, `/api/downloads` 401.
+* Rui ro con lai:
+  * `dashboard_service` van con registration cho `fetch_item_detail_window` va `fetch_transit_service_window`.
+  * `report_service` van con registration cho `build_payroll_board` va `build_payroll_v2`.
+  * `operations_service` van con registration cho `build_delivery_sql`.
+
 ## v0.4.11-reduce-dependency-registration
 
 * Moc: P4.11 - Giam dependency registration
