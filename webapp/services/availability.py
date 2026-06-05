@@ -1,36 +1,12 @@
 from __future__ import annotations
 
-from collections.abc import Callable
-
-from fastapi import HTTPException
-
 from ..config import LABOR_FILE
 from ..offices import BUSINESS_OFFICES, OFFICES, normalize_business_office
 from ..repositories.collection_repository import collection_months_for_office
 from ..repositories.delivery_repository import delivery_months_for_office
+from ..repositories.metadata_repository import build_days_by_month
+from ..repositories.production_repository import months_for_office
 from ..repositories.transport_repository import transport_months_for_office
-
-
-_months_for_office: Callable[[object], list[int]] | None = None
-_build_days_by_month: Callable[[object], dict[str, list[int]]] | None = None
-
-
-def register_availability_dependencies(
-    *,
-    months_for_office: Callable[[object], list[int]],
-    build_days_by_month: Callable[[object], dict[str, list[int]]],
-) -> None:
-    global _months_for_office
-    global _build_days_by_month
-
-    _months_for_office = months_for_office
-    _build_days_by_month = build_days_by_month
-
-
-def _require_dependency(value, name: str):
-    if value is None:
-        raise HTTPException(status_code=500, detail=f"Availability dependency is not configured: {name}")
-    return value
 
 
 def process_flags_for_office(office_code: str) -> dict[str, bool]:
@@ -73,8 +49,6 @@ def public_offices_for_user(user: dict) -> list[dict]:
 
 
 def available_months_for_module(office_code: str, module: str | None) -> list[int]:
-    months_for_office = _require_dependency(_months_for_office, "months_for_office")
-
     business = normalize_business_office(office_code)
     sql_code = business.get("sql_code")
     months: set[int] = set()
@@ -96,8 +70,6 @@ def available_months_for_module(office_code: str, module: str | None) -> list[in
 
 
 def days_by_month_for_module(office_code: str, module: str | None) -> dict[str, list[int]]:
-    build_days_by_month = _require_dependency(_build_days_by_month, "build_days_by_month")
-
     business = normalize_business_office(office_code)
     sql_code = business.get("sql_code")
     if module not in {None, "overview", "production", "transit", "today", "wages", "downloads", "data"} or not sql_code or sql_code not in OFFICES:

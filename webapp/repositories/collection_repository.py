@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import re
 import time
-from collections.abc import Callable
 from datetime import date, datetime
 from pathlib import Path
 
@@ -20,25 +19,8 @@ CURRENT_DATE = date.today()
 CURRENT_YEAR = CURRENT_DATE.year
 
 
-_MONTH_LABEL_PROVIDER: Callable[[int], str] | None = None
-_CACHED_PRICING: Callable[[], dict] | None = None
-
-
-def register_collection_repository_dependencies(
-    *,
-    month_label: Callable[[int], str],
-    cached_pricing: Callable[[], dict],
-) -> None:
-    global _MONTH_LABEL_PROVIDER, _CACHED_PRICING
-
-    _MONTH_LABEL_PROVIDER = month_label
-    _CACHED_PRICING = cached_pricing
-
-
 def _month_label(month: int) -> str:
-    if _MONTH_LABEL_PROVIDER is not None:
-        return _MONTH_LABEL_PROVIDER(month)
-    return f"Thang {month:02d}/{CURRENT_YEAR}"
+    return f"Tháng {month:02d}/{CURRENT_YEAR}"
 
 
 def _normalize_hrm_code(value) -> str:
@@ -46,9 +28,9 @@ def _normalize_hrm_code(value) -> str:
 
 
 def _cached_pricing() -> dict:
-    if _CACHED_PRICING is None:
-        return {}
-    return _CACHED_PRICING()
+    from ..services.pricing_service import cached_pricing
+
+    return cached_pricing()
 
 
 def collection_month_from_text(value: str) -> int | None:

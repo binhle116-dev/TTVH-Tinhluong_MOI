@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 import tempfile
+from datetime import date
 
 import pandas as pd
 from fastapi import HTTPException
@@ -14,78 +15,52 @@ from ..repositories.collection_repository import (
     collection_months_for_office as repo_collection_months_for_office,
 )
 from ..repositories.delivery_repository import delivery_months_for_office as repo_delivery_months_for_office
+from ..repositories.production_repository import (
+    fetch_item_detail as repo_fetch_item_detail,
+    fetch_transit_route as repo_fetch_transit_route,
+    fetch_transit_service as repo_fetch_transit_service,
+    months_for_office as repo_months_for_office,
+)
 from ..repositories.transport_repository import (
+    TRANSPORT_RATE_PER_KG,
+    TRANSPORT_RATE_PER_KM,
     transport_breakdowns as repo_transport_breakdowns,
     transport_data as repo_transport_data,
     transport_months_for_office as repo_transport_months_for_office,
 )
+from ..services.operations_service import build_delivery as ops_build_delivery, build_labor_directory as ops_build_labor_directory
+from ..utils.dataframe import clean_phone_text as normalize_phone_text
 
 
 VALID_REPORT_KINDS = {"item", "transit", "transport", "collection", "delivery", "payroll", "payroll_v2", "bundle"}
 
-CURRENT_DATE_PROVIDER: Callable[[], object] | None = None
-CURRENT_YEAR_PROVIDER: Callable[[], int] | None = None
 NORMALIZE_MONTH_PROVIDER: Callable[[int | None], int | None] | None = None
 MONTH_LABEL_PROVIDER: Callable[[int], str] | None = None
 MONTH_WINDOW_PROVIDER: Callable[[int], tuple[object, object]] | None = None
-MONTHS_FOR_OFFICE: Callable[[OfficeConfig], list[int]] | None = None
-FETCH_ITEM_DETAIL: Callable[..., pd.DataFrame] | None = None
-FETCH_TRANSIT_SERVICE: Callable[..., pd.DataFrame] | None = None
-FETCH_TRANSIT_ROUTE: Callable[..., pd.DataFrame] | None = None
-BUILD_DELIVERY: Callable[[str, int], dict] | None = None
 BUILD_PAYROLL_BOARD: Callable[..., dict] | None = None
 BUILD_PAYROLL_V2: Callable[..., dict] | None = None
-BUILD_LABOR_DIRECTORY: Callable[[str], dict] | None = None
-CLEAN_PHONE_TEXT: Callable[[object], str] | None = None
 SHIFT_ORDER_PROVIDER: Callable[[], dict[str, int]] | None = None
-TRANSPORT_RATE_PER_KM_PROVIDER: Callable[[], float] | None = None
-TRANSPORT_RATE_PER_KG_PROVIDER: Callable[[], float] | None = None
 
 
 def register_report_service_dependencies(
     *,
-    current_date_provider: Callable[[], object],
-    current_year_provider: Callable[[], int],
     normalize_month: Callable[[int | None], int | None],
     month_label_provider: Callable[[int], str],
     month_window_provider: Callable[[int], tuple[object, object]],
-    months_for_office: Callable[[OfficeConfig], list[int]],
-    fetch_item_detail: Callable[..., pd.DataFrame],
-    fetch_transit_service: Callable[..., pd.DataFrame],
-    fetch_transit_route: Callable[..., pd.DataFrame],
-    build_delivery: Callable[[str, int], dict],
     build_payroll_board: Callable[..., dict],
     build_payroll_v2: Callable[..., dict],
-    build_labor_directory: Callable[[str], dict],
-    clean_phone_text: Callable[[object], str],
     shift_order_provider: Callable[[], dict[str, int]],
-    transport_rate_per_km_provider: Callable[[], float],
-    transport_rate_per_kg_provider: Callable[[], float],
 ) -> None:
-    global CURRENT_DATE_PROVIDER, CURRENT_YEAR_PROVIDER, NORMALIZE_MONTH_PROVIDER, MONTH_LABEL_PROVIDER, MONTH_WINDOW_PROVIDER
-    global MONTHS_FOR_OFFICE
-    global FETCH_ITEM_DETAIL, FETCH_TRANSIT_SERVICE, FETCH_TRANSIT_ROUTE
-    global BUILD_DELIVERY
-    global BUILD_PAYROLL_BOARD, BUILD_PAYROLL_V2, BUILD_LABOR_DIRECTORY, CLEAN_PHONE_TEXT
-    global SHIFT_ORDER_PROVIDER, TRANSPORT_RATE_PER_KM_PROVIDER, TRANSPORT_RATE_PER_KG_PROVIDER
+    global NORMALIZE_MONTH_PROVIDER, MONTH_LABEL_PROVIDER, MONTH_WINDOW_PROVIDER
+    global BUILD_PAYROLL_BOARD, BUILD_PAYROLL_V2
+    global SHIFT_ORDER_PROVIDER
 
-    CURRENT_DATE_PROVIDER = current_date_provider
-    CURRENT_YEAR_PROVIDER = current_year_provider
     NORMALIZE_MONTH_PROVIDER = normalize_month
     MONTH_LABEL_PROVIDER = month_label_provider
     MONTH_WINDOW_PROVIDER = month_window_provider
-    MONTHS_FOR_OFFICE = months_for_office
-    FETCH_ITEM_DETAIL = fetch_item_detail
-    FETCH_TRANSIT_SERVICE = fetch_transit_service
-    FETCH_TRANSIT_ROUTE = fetch_transit_route
-    BUILD_DELIVERY = build_delivery
     BUILD_PAYROLL_BOARD = build_payroll_board
     BUILD_PAYROLL_V2 = build_payroll_v2
-    BUILD_LABOR_DIRECTORY = build_labor_directory
-    CLEAN_PHONE_TEXT = clean_phone_text
     SHIFT_ORDER_PROVIDER = shift_order_provider
-    TRANSPORT_RATE_PER_KM_PROVIDER = transport_rate_per_km_provider
-    TRANSPORT_RATE_PER_KG_PROVIDER = transport_rate_per_kg_provider
 
 
 def _require_dependency(value, name: str):
@@ -95,11 +70,11 @@ def _require_dependency(value, name: str):
 
 
 def current_date():
-    return _require_dependency(CURRENT_DATE_PROVIDER, "current_date_provider")()
+    return date.today()
 
 
 def current_year() -> int:
-    return _require_dependency(CURRENT_YEAR_PROVIDER, "current_year_provider")()
+    return date.today().year
 
 
 def normalize_report_month(month: int | None) -> int | None:
@@ -115,7 +90,7 @@ def month_window(month: int):
 
 
 def months_for_office(office: OfficeConfig) -> list[int]:
-    return _require_dependency(MONTHS_FOR_OFFICE, "months_for_office")(office)
+    return repo_months_for_office(office)
 
 
 def transport_months_for_office(office_code: str) -> list[int]:
@@ -130,28 +105,12 @@ def delivery_months_for_office(office_code: str) -> list[int]:
     return repo_delivery_months_for_office(office_code)
 
 
-def fetch_item_detail(*args, **kwargs) -> pd.DataFrame:
-    return _require_dependency(FETCH_ITEM_DETAIL, "fetch_item_detail")(*args, **kwargs)
-
-
-def fetch_transit_service(*args, **kwargs) -> pd.DataFrame:
-    return _require_dependency(FETCH_TRANSIT_SERVICE, "fetch_transit_service")(*args, **kwargs)
-
-
-def fetch_transit_route(*args, **kwargs) -> pd.DataFrame:
-    return _require_dependency(FETCH_TRANSIT_ROUTE, "fetch_transit_route")(*args, **kwargs)
-
-
 def transport_data(*args, **kwargs) -> pd.DataFrame:
     return repo_transport_data(*args, **kwargs)
 
 
 def transport_breakdowns(data: pd.DataFrame):
     return repo_transport_breakdowns(data)
-
-
-def build_delivery(office_code: str, month: int) -> dict:
-    return _require_dependency(BUILD_DELIVERY, "build_delivery")(office_code, month)
 
 
 def collection_data(office_code: str, month: int):
@@ -171,11 +130,11 @@ def build_payroll_v2(*args, **kwargs) -> dict:
 
 
 def build_labor_directory(office_code: str) -> dict:
-    return _require_dependency(BUILD_LABOR_DIRECTORY, "build_labor_directory")(office_code)
+    return ops_build_labor_directory(office_code)
 
 
 def clean_phone_text(value) -> str:
-    return _require_dependency(CLEAN_PHONE_TEXT, "clean_phone_text")(value)
+    return normalize_phone_text(value)
 
 
 def shift_order() -> dict[str, int]:
@@ -183,11 +142,11 @@ def shift_order() -> dict[str, int]:
 
 
 def transport_rate_per_km() -> float:
-    return _require_dependency(TRANSPORT_RATE_PER_KM_PROVIDER, "transport_rate_per_km_provider")()
+    return TRANSPORT_RATE_PER_KM
 
 
 def transport_rate_per_kg() -> float:
-    return _require_dependency(TRANSPORT_RATE_PER_KG_PROVIDER, "transport_rate_per_kg_provider")()
+    return TRANSPORT_RATE_PER_KG
 
 
 def safe_payslip_name(employee_key: str) -> str:
@@ -720,3 +679,18 @@ def create_bundle_report(month: int, office_code: str) -> Path:
         pd.DataFrame(info_rows, columns=["Chỉ tiêu", "Giá trị"]).to_excel(writer, sheet_name="Tổng hợp", index=False)
 
     return temp_path
+def fetch_item_detail(*args, **kwargs) -> pd.DataFrame:
+    return repo_fetch_item_detail(*args, **kwargs)
+
+
+def fetch_transit_service(*args, **kwargs) -> pd.DataFrame:
+    return repo_fetch_transit_service(*args, **kwargs)
+
+
+def fetch_transit_route(*args, **kwargs) -> pd.DataFrame:
+    return repo_fetch_transit_route(*args, **kwargs)
+
+
+def build_delivery(office_code: str, month: int) -> dict:
+    return ops_build_delivery(office_code, month)
+

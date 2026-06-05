@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import re
 import time
-from collections.abc import Callable
 from datetime import date, datetime
 from pathlib import Path
 
@@ -23,22 +22,8 @@ TRANSPORT_RATE_PER_KG = 15.0
 CURRENT_YEAR = date.today().year
 
 
-_MONTH_LABEL_PROVIDER: Callable[[int], str] | None = None
-
-
-def register_transport_repository_dependencies(
-    *,
-    month_label: Callable[[int], str],
-) -> None:
-    global _MONTH_LABEL_PROVIDER
-
-    _MONTH_LABEL_PROVIDER = month_label
-
-
 def _month_label(month: int) -> str:
-    if _MONTH_LABEL_PROVIDER is not None:
-        return _MONTH_LABEL_PROVIDER(month)
-    return f"Thang {month:02d}/{CURRENT_YEAR}"
+    return f"Tháng {month:02d}/{CURRENT_YEAR}"
 
 
 def _normalize_hrm_code(value) -> str:

@@ -31,22 +31,18 @@ from ..offices import OFFICES, business_office_codes, resolve_user_business_offi
 
 router = APIRouter()
 
-_current_date_provider: Callable[[], date] | None = None
 _build_system_info: Callable[[str], dict] | None = None
 _build_data_status: Callable[[dict], dict] | None = None
 
 
 def register_system_dependencies(
     *,
-    current_date_provider: Callable[[], date],
     build_system_info: Callable[[str], dict],
     build_data_status: Callable[[dict], dict],
 ) -> None:
-    global _current_date_provider
     global _build_system_info
     global _build_data_status
 
-    _current_date_provider = current_date_provider
     _build_system_info = build_system_info
     _build_data_status = build_data_status
 
@@ -97,7 +93,7 @@ def safe_exists(path: Path) -> bool:
 
 @router.get("/api/health")
 def api_health() -> dict:
-    current_date = _require_dependency(_current_date_provider, "current_date_provider")()
+    current_date = date.today()
     return {
         "status": "OK",
         "message": "Application is running",
@@ -109,7 +105,7 @@ def api_health() -> dict:
 
 @router.get("/health")
 def health() -> dict:
-    current_date = _require_dependency(_current_date_provider, "current_date_provider")()
+    current_date = date.today()
     return {"status": "ok", "date": current_date.isoformat(), "offices": business_office_codes()}
 
 

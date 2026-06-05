@@ -5,6 +5,7 @@ from collections.abc import Callable
 import pandas as pd
 from fastapi import HTTPException
 
+from ..db import warehouse_ready as db_warehouse_ready
 from ..offices import normalize_business_office
 from ..services.labor_service import cached_labor_directory
 from ..repositories.collection_repository import (
@@ -25,45 +26,37 @@ from ..repositories.delivery_repository import (
     delivery_months_for_office as repo_delivery_months_for_office,
 )
 from ..repositories.transport_repository import (
+    TRANSPORT_RATE_PER_KG as REPO_TRANSPORT_RATE_PER_KG,
+    TRANSPORT_RATE_PER_KM as REPO_TRANSPORT_RATE_PER_KM,
     build_transport_monthly_comparison as repo_build_transport_monthly_comparison,
     cached_transport as repo_cached_transport,
     transport_breakdowns as repo_transport_breakdowns,
     transport_data as repo_transport_data,
     transport_months_for_office as repo_transport_months_for_office,
 )
+from ..utils.dataframe import clean_phone_text as normalize_phone_text
 
 
-TRANSPORT_RATE_PER_KM = 0.0
-TRANSPORT_RATE_PER_KG = 0.0
+TRANSPORT_RATE_PER_KM = REPO_TRANSPORT_RATE_PER_KM
+TRANSPORT_RATE_PER_KG = REPO_TRANSPORT_RATE_PER_KG
 
 _NORMALIZE_MONTH: Callable[[int | None], int | None] | None = None
-_CLEAN_PHONE_TEXT: Callable[[object], str] | None = None
 _MONTH_LABEL: Callable[[int], str] | None = None
-_WAREHOUSE_READY: Callable[[], bool] | None = None
 _BUILD_DELIVERY_SQL: Callable[[str, int | None], dict] | None = None
 
 
 def register_operations_service_dependencies(
     *,
     normalize_month: Callable[[int | None], int | None],
-    clean_phone_text: Callable[[object], str],
     month_label: Callable[[int], str],
-    warehouse_ready: Callable[[], bool],
     build_delivery_sql: Callable[[str, int | None], dict],
-    transport_rate_per_km: float,
-    transport_rate_per_kg: float,
 ) -> None:
-    global TRANSPORT_RATE_PER_KM, TRANSPORT_RATE_PER_KG
-    global _NORMALIZE_MONTH, _CLEAN_PHONE_TEXT, _MONTH_LABEL
-    global _WAREHOUSE_READY, _BUILD_DELIVERY_SQL
+    global _NORMALIZE_MONTH, _MONTH_LABEL
+    global _BUILD_DELIVERY_SQL
 
     _NORMALIZE_MONTH = normalize_month
-    _CLEAN_PHONE_TEXT = clean_phone_text
     _MONTH_LABEL = month_label
-    _WAREHOUSE_READY = warehouse_ready
     _BUILD_DELIVERY_SQL = build_delivery_sql
-    TRANSPORT_RATE_PER_KM = transport_rate_per_km
-    TRANSPORT_RATE_PER_KG = transport_rate_per_kg
 
 
 def _require_dependency(value, name: str):
@@ -75,7 +68,7 @@ def _require_dependency(value, name: str):
 def normalize_operations_month(month: int | None) -> int | None:
     return _require_dependency(_NORMALIZE_MONTH, "normalize_month")(month)
 def clean_phone_text(value) -> str:
-    return _require_dependency(_CLEAN_PHONE_TEXT, "clean_phone_text")(value)
+    return normalize_phone_text(value)
 
 
 def cached_transport() -> dict:
@@ -103,7 +96,7 @@ def month_label(month: int) -> str:
 
 
 def warehouse_ready() -> bool:
-    return _require_dependency(_WAREHOUSE_READY, "warehouse_ready")()
+    return db_warehouse_ready()
 
 
 def build_delivery_sql(office_code: str, month: int | None) -> dict:

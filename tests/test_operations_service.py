@@ -30,12 +30,8 @@ def test_operations_service_normalizes_month_and_labor_directory():
 
     register_operations_service_dependencies(
         normalize_month=lambda month: 12 if month is None else month,
-        clean_phone_text=lambda value: str(value).strip(),
         month_label=lambda month: f"Thang {month}",
-        warehouse_ready=lambda: False,
         build_delivery_sql=lambda office_code, month: {},
-        transport_rate_per_km=1693.0,
-        transport_rate_per_kg=15.0,
     )
 
     assert normalize_operations_month(None) == 12

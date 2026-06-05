@@ -3,6 +3,7 @@ from datetime import date
 import pandas as pd
 
 from webapp.offices import OfficeConfig
+from webapp.services import dashboard_service
 from webapp.services.dashboard_service import build_daily, build_summary, normalize_dashboard_month, register_dashboard_service_dependencies
 
 
@@ -48,17 +49,18 @@ def _fake_apply_filters(df: pd.DataFrame, month=None, day=None, shift=None) -> p
 
 
 def test_dashboard_service_wiring_and_summary_shape():
+    dashboard_service.analysis_data = _fake_analysis_data
+    dashboard_service.fetch_meta = lambda _office: {
+        "latest_item_relevant": "",
+        "latest_item_any": "",
+        "latest_transit_relevant": "",
+        "latest_transit_any": "",
+    }
+
     register_dashboard_service_dependencies(
         current_date_provider=lambda: date(2026, 6, 3),
         shift_labels_provider=lambda: {"CA1": "Ca 1", "CA2": "Ca 2", "CA3": "Ca 3"},
-        analysis_data=_fake_analysis_data,
         apply_filters=_fake_apply_filters,
-        fetch_meta=lambda _office: {
-            "latest_item_relevant": "",
-            "latest_item_any": "",
-            "latest_transit_relevant": "",
-            "latest_transit_any": "",
-        },
         month_label=lambda month: f"Month {month}",
         fetch_item_detail_window=lambda *args, **kwargs: pd.DataFrame(),
         fetch_transit_service_window=lambda *args, **kwargs: pd.DataFrame(),

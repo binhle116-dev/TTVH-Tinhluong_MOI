@@ -75,16 +75,7 @@ def test_wages_response_shape_with_fake_dependencies(monkeypatch):
 
     main.app.dependency_overrides[require_auth] = lambda: fake_user
     wages_service.register_wages_service_dependencies(
-        clean_cell_text=main.clean_cell_text,
-        normalize_text=main.normalize_text,
-        cached_pricing=main.cached_pricing,
-        pricing_for_office=main.pricing_for_office,
-        analysis_data=main.analysis_data,
         apply_filters=main.apply_filters,
-        to_float_series=main.to_float_series,
-        build_collection=main.build_collection,
-        build_transport=main.build_transport,
-        build_delivery=main.build_delivery,
         normalize_month=lambda month: month,
         normalize_shift=lambda shift: shift.upper() if shift else None,
         month_label=lambda month: f"Month {month}",
@@ -113,16 +104,7 @@ def test_wages_response_shape_with_fake_dependencies(monkeypatch):
     finally:
         main.app.dependency_overrides.pop(require_auth, None)
         wages_service.register_wages_service_dependencies(
-            clean_cell_text=main.clean_cell_text,
-            normalize_text=main.normalize_text,
-            cached_pricing=main.cached_pricing,
-            pricing_for_office=main.pricing_for_office,
-            analysis_data=main.analysis_data,
             apply_filters=main.apply_filters,
-            to_float_series=main.to_float_series,
-            build_collection=main.build_collection,
-            build_transport=main.build_transport,
-            build_delivery=main.build_delivery,
             normalize_month=main.normalize_month,
             normalize_shift=main.normalize_shift,
             month_label=main.month_label,

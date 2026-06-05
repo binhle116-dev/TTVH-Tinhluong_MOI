@@ -69,7 +69,6 @@ from .repositories.collection_repository import (
     parse_collection_pricing_sheet,
     read_collection_file,
     read_collection_google_workbook,
-    register_collection_repository_dependencies,
 )
 from .repositories.delivery_repository import (
     build_delivery_monthly_comparison,
@@ -85,7 +84,6 @@ from .repositories.delivery_repository import (
     read_delivery_ct_sheet,
     read_delivery_payroll_sheet,
     read_delivery_route_sheet,
-    register_delivery_repository_dependencies,
 )
 from .repositories.warehouse_repository import data_status_row, warehouse_status_rows
 from .repositories.transport_repository import (
@@ -93,7 +91,6 @@ from .repositories.transport_repository import (
     TRANSPORT_RATE_PER_KM,
     build_transport_monthly_comparison,
     cached_transport,
-    register_transport_repository_dependencies,
     transport_breakdowns,
     transport_data,
     transport_months_for_office,
@@ -125,10 +122,7 @@ from .routers.operations import router as operations_router
 from .routers.reports import router as reports_router
 from .routers.system import register_system_dependencies, router as system_router
 from .routers.wages import router as wages_router
-from .services.availability import (
-    available_months_for_module,
-    register_availability_dependencies,
-)
+from .services.availability import available_months_for_module
 from .services.dashboard_service import register_dashboard_service_dependencies
 from .services.operations_service import (
     build_collection,
@@ -739,50 +733,22 @@ def build_data_status(user: dict) -> dict:
 app = FastAPI(title="Web app san luong theo ca", default_response_class=JSONResponse)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.state.sessions = AUTH_SESSIONS
-register_availability_dependencies(
-    months_for_office=months_for_office,
-    build_days_by_month=build_days_by_month,
-)
-register_transport_repository_dependencies(
-    month_label=month_label,
-)
-register_collection_repository_dependencies(
-    month_label=month_label,
-    cached_pricing=cached_pricing,
-)
-register_delivery_repository_dependencies(
-    month_label=month_label,
-)
 register_system_dependencies(
-    current_date_provider=lambda: CURRENT_DATE,
     build_system_info=build_system_info,
     build_data_status=build_data_status,
 )
 register_report_service_dependencies(
-    current_date_provider=lambda: CURRENT_DATE,
-    current_year_provider=lambda: CURRENT_YEAR,
     normalize_month=normalize_month,
     month_label_provider=month_label,
     month_window_provider=month_window,
-    months_for_office=months_for_office,
-    fetch_item_detail=fetch_item_detail,
-    fetch_transit_service=fetch_transit_service,
-    fetch_transit_route=fetch_transit_route,
-    build_delivery=build_delivery,
     build_payroll_board=build_payroll_board,
     build_payroll_v2=build_payroll_v2,
-    build_labor_directory=build_labor_directory,
-    clean_phone_text=clean_phone_text,
     shift_order_provider=lambda: SHIFT_ORDER,
-    transport_rate_per_km_provider=lambda: TRANSPORT_RATE_PER_KM,
-    transport_rate_per_kg_provider=lambda: TRANSPORT_RATE_PER_KG,
 )
 register_dashboard_service_dependencies(
     current_date_provider=lambda: CURRENT_DATE,
     shift_labels_provider=lambda: SHIFT_LABELS,
-    analysis_data=analysis_data,
     apply_filters=apply_filters,
-    fetch_meta=fetch_meta,
     month_label=month_label,
     fetch_item_detail_window=fetch_item_detail_window,
     fetch_transit_service_window=fetch_transit_service_window,
@@ -791,24 +757,11 @@ register_dashboard_service_dependencies(
 )
 register_operations_service_dependencies(
     normalize_month=normalize_month,
-    clean_phone_text=clean_phone_text,
     month_label=month_label,
-    warehouse_ready=warehouse_ready,
     build_delivery_sql=build_delivery_sql,
-    transport_rate_per_km=TRANSPORT_RATE_PER_KM,
-    transport_rate_per_kg=TRANSPORT_RATE_PER_KG,
 )
 register_wages_service_dependencies(
-    clean_cell_text=clean_cell_text,
-    normalize_text=normalize_text,
-    cached_pricing=cached_pricing,
-    pricing_for_office=pricing_for_office,
-    analysis_data=analysis_data,
     apply_filters=apply_filters,
-    to_float_series=to_float_series,
-    build_collection=build_collection,
-    build_transport=build_transport,
-    build_delivery=build_delivery,
     normalize_month=normalize_month,
     normalize_shift=normalize_shift,
     month_label=month_label,
