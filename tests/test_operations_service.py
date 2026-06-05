@@ -2,7 +2,7 @@ import pandas as pd
 
 from webapp.services import operations_service
 
-from webapp.services.operations_service import build_labor_directory, normalize_operations_month, register_operations_service_dependencies
+from webapp.services.operations_service import build_labor_directory, normalize_operations_month
 
 
 def test_operations_service_normalizes_month_and_labor_directory():
@@ -27,10 +27,6 @@ def test_operations_service_normalizes_month_and_labor_directory():
         ],
         "error": None,
     }
-
-    register_operations_service_dependencies(
-        build_delivery_sql=lambda office_code, month: {},
-    )
 
     assert normalize_operations_month(None) is None
 

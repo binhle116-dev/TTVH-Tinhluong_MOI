@@ -17,7 +17,7 @@ Da bo duoc cac registration sau:
 Da giam duoc cac registration sau:
 - `register_system_dependencies(...)`
 - `register_dashboard_service_dependencies(...)` (da bo hoan toan)
-- `register_operations_service_dependencies(...)`
+- `register_operations_service_dependencies(...)` (da bo hoan toan)
 - `register_report_service_dependencies(...)`
 - `register_wages_service_dependencies(...)` (da bo hoan toan)
 
@@ -162,17 +162,16 @@ Da giam duoc cac registration sau:
 ## 3. Operations dependencies
 
 - Ham registration:
-  - `register_operations_service_dependencies(...)`
+  - khong con
 - Dependency con giu:
-  - `build_delivery_sql`
+  - khong con dependency registration
 - Service phu thuoc:
   - `webapp.services.operations_service`
 - Ly do con giu:
-  - `build_delivery_sql` van la business wrapper chua tach
-- Co nen tach o P4/P5 khong: Co.
-- Muc rui ro: Medium.
+- `operations_service` da import truc tiep `build_delivery_sql` tu `webapp.services.delivery_service`
+- Co nen tach o P4/P5 khong: Khong can cho wiring; chi can tach them neu muon chia nho service delivery/business sau nay.
+- Muc rui ro: Low.
 - Goi y module dich:
-  - `webapp/services/date_label_service.py`
   - `webapp/services/delivery_service.py`
 
 ## 4. Report dependencies
@@ -222,8 +221,7 @@ Nhung alias nay khong con la noi chua implementation chinh.
 1. Tach payroll core service/repository theo pham vi hep:
    - `build_payroll_board`
    - `build_payroll_v2`
-2. Tach `build_delivery_sql` sang service/repository rieng.
-3. Sau cung moi xem xet bo them registration con lai.
+2. Sau cung moi xem xet bo them registration con lai.
 
 ## Nguyen tac cho P5
 

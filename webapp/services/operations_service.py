@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-from collections.abc import Callable
-
 import pandas as pd
-from fastapi import HTTPException
 
 from ..db import warehouse_ready as db_warehouse_ready
 from ..offices import normalize_business_office
+from ..services.delivery_service import build_delivery_sql
 from ..services.labor_service import cached_labor_directory
 from ..services.filter_date_service import month_label, normalize_month
 from ..repositories.collection_repository import (
@@ -41,24 +39,6 @@ from ..utils.dataframe import clean_phone_text as normalize_phone_text
 TRANSPORT_RATE_PER_KM = REPO_TRANSPORT_RATE_PER_KM
 TRANSPORT_RATE_PER_KG = REPO_TRANSPORT_RATE_PER_KG
 
-_BUILD_DELIVERY_SQL: Callable[[str, int | None], dict] | None = None
-
-
-def register_operations_service_dependencies(
-    *,
-    build_delivery_sql: Callable[[str, int | None], dict],
-) -> None:
-    global _BUILD_DELIVERY_SQL
-
-    _BUILD_DELIVERY_SQL = build_delivery_sql
-
-
-def _require_dependency(value, name: str):
-    if value is None:
-        raise HTTPException(status_code=500, detail=f"Operations service dependency is not configured: {name}")
-    return value
-
-
 def normalize_operations_month(month: int | None) -> int | None:
     return normalize_month(month)
 def clean_phone_text(value) -> str:
@@ -87,10 +67,6 @@ def build_transport_monthly_comparison(office_code: str | None = None) -> list[d
 
 def warehouse_ready() -> bool:
     return db_warehouse_ready()
-
-
-def build_delivery_sql(office_code: str, month: int | None) -> dict:
-    return _require_dependency(_BUILD_DELIVERY_SQL, "build_delivery_sql")(office_code, month)
 
 
 def cached_delivery() -> dict:
