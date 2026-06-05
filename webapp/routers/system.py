@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
@@ -27,30 +26,10 @@ from ..config import (
 )
 from ..db import resolve_sqlcmd_command, warehouse_ready
 from ..offices import OFFICES, business_office_codes, resolve_user_business_office
+from ..services.system_status_service import build_data_status, build_system_info
 
 
 router = APIRouter()
-
-_build_system_info: Callable[[str], dict] | None = None
-_build_data_status: Callable[[dict], dict] | None = None
-
-
-def register_system_dependencies(
-    *,
-    build_system_info: Callable[[str], dict],
-    build_data_status: Callable[[dict], dict],
-) -> None:
-    global _build_system_info
-    global _build_data_status
-
-    _build_system_info = build_system_info
-    _build_data_status = build_data_status
-
-
-def _require_dependency(value, name: str):
-    if value is None:
-        raise HTTPException(status_code=500, detail=f"System router dependency is not configured: {name}")
-    return value
 
 
 def health_status(items: list[dict]) -> str:
@@ -174,9 +153,9 @@ def api_health_warehouse() -> dict:
 @router.get("/api/system-info")
 def api_system_info(office: str | None = Query(default=None), user: dict = Depends(require_auth)) -> dict:
     business = resolve_user_business_office(user, office)
-    return _require_dependency(_build_system_info, "build_system_info")(business["code"])
+    return build_system_info(business["code"])
 
 
 @router.get("/api/data-status")
 def api_data_status(user: dict = Depends(require_auth)) -> dict:
-    return _require_dependency(_build_data_status, "build_data_status")(user)
+    return build_data_status(user)

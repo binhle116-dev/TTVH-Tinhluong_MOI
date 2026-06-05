@@ -1,6 +1,6 @@
 # MAIN_REMAINING_DEPENDENCIES
 
-Checkpoint P4.12 sau khi da tach them filter/date/shift service khoi `webapp/main.py` va giam tiep dependency registration.
+Checkpoint P4.15 sau khi da tach them system business service khoi `webapp/main.py` va giam tiep dependency registration.
 
 Pham vi tai lieu:
 - Chi mo ta dependency con lai trong wiring.
@@ -15,7 +15,7 @@ Da bo duoc cac registration sau:
 - `register_delivery_repository_dependencies(...)`
 
 Da giam duoc cac registration sau:
-- `register_system_dependencies(...)`
+- `register_system_dependencies(...)` (da bo hoan toan)
 - `register_dashboard_service_dependencies(...)` (da bo hoan toan)
 - `register_operations_service_dependencies(...)` (da bo hoan toan)
 - `register_report_service_dependencies(...)`
@@ -27,6 +27,12 @@ Da giam duoc cac registration sau:
 - wiring dependency cho nhung service van can callback tu `main.py`
 
 ## Da bo duoc trong P4.11
+
+### System router
+
+- Da bo hoan toan `register_system_dependencies(...)`.
+- `build_system_info` va `build_data_status` da duoc tach sang `webapp.services.system_status_service`.
+- `webapp.routers.system` da import truc tiep service moi, khong con callback registration tu `main.py`.
 
 ### Availability
 
@@ -133,16 +139,17 @@ Da giam duoc cac registration sau:
 ## 1. System router
 
 - Ham registration:
-  - `register_system_dependencies(...)`
+  - khong con
 - Dependency con giu:
-  - `build_system_info`
-  - `build_data_status`
+  - khong con dependency registration
 - Service/router phu thuoc:
   - `webapp.routers.system`
-- Co nen tach tiep o P4/P5 khong: Co, nhung do day la callback business-level nen khong uu tien cao.
+- Ly do con giu:
+  - `build_system_info` va `build_data_status` da tach sang `webapp.services.system_status_service`
+- Co nen tach tiep o P4/P5 khong: Khong can cho wiring; chi can tach them neu muon chia nho service status theo health/data-status.
 - Muc rui ro: Low.
 - Goi y module dich:
-  - `webapp/services/system_service.py`
+  - `webapp/services/system_status_service.py`
 
 ## 2. Dashboard dependencies
 

@@ -124,9 +124,13 @@ from .routers.dashboard import router as dashboard_router
 from .routers.khl import router as khl_router
 from .routers.operations import router as operations_router
 from .routers.reports import router as reports_router
-from .routers.system import register_system_dependencies, router as system_router
+from .routers.system import router as system_router
 from .routers.wages import router as wages_router
 from .services.availability import available_months_for_module
+from .services.system_status_service import (
+    build_data_status as service_build_data_status,
+    build_system_info as service_build_system_info,
+)
 from .services.operations_service import (
     build_collection,
     build_delivery,
@@ -212,104 +216,17 @@ def fetch_item_detail_window(office: OfficeConfig, start_dt: datetime, end_dt: d
 
 
 def build_system_info(office_code: str) -> dict:
-    business = normalize_business_office(office_code)
-    sql_code = business.get("sql_code")
-    office = OFFICES[sql_code] if sql_code and sql_code in OFFICES else None
-    meta = fetch_meta(office) if office else {"latest_item_relevant": "", "latest_item_any": "", "latest_transit_relevant": "", "latest_transit_any": ""}
-    transport = cached_transport()
-    collection = cached_collection()
-    delivery = cached_delivery()
-    return {
-        "server": office.server if office else DEFAULT_SQL_SERVER,
-        "office_code": business["code"],
-        "office_name": business["name"],
-        "database": office.database if office else "Chưa có Database",
-        "pos_code": office.pos_code if office else business["code"],
-        "months": months_for_office(office) if office else [],
-        "latest_item_relevant": meta["latest_item_relevant"],
-        "latest_item_any": meta["latest_item_any"],
-        "latest_transit_relevant": meta["latest_transit_relevant"],
-        "latest_transit_any": meta["latest_transit_any"],
-        "transport_months": transport_months_for_office(business["code"]),
-        "transport_file_count": len(transport.get("files", [])),
-        "collection_months": collection_months_for_office(business["code"]),
-        "collection_file_count": len(collection.get("files", [])),
-        "delivery_months": delivery_months_for_office(business["code"]),
-        "delivery_file_count": len(delivery.get("files", [])),
-        "transport_note": "VCC2 đọc từ file Excel lái xe vận chuyển, tính tiền theo km/kg.",
-        "collection_note": "Thu gom đọc trực tiếp từ Google Sheets và chỉ lấy dòng có mã tuyến/tên tuyến.",
-        "delivery_note": "Phát đọc từ file XLSB cơ chế phát; sản lượng theo QUANTITY, lương theo các cột công thức cuối sheet CT.",
-        "source_note": "Dữ liệu SQL áp dụng cho công đoạn đã có Database; các công đoạn còn lại dùng Excel hoặc chờ bổ sung.",
-    }
-
-
-
-
-
-
-
-
-def fallback_data_status_rows(user: dict) -> list[dict]:
-    rows = []
-    allowed = [code for code in user.get("allowed_offices", []) if code in BUSINESS_OFFICES]
-    labor_payload = None
-    warehouse_is_ready = warehouse_ready()
-    for code in allowed:
-        business = BUSINESS_OFFICES[code]
-        office_name = business["name"]
-        sql_code = business.get("sql_code")
-        if sql_code and sql_code in OFFICES:
-            try:
-                months = months_for_office(OFFICES[sql_code])
-                rows.append(data_status_row(code, office_name, "Khai thac / Qua giang", "sql", months))
-            except Exception as exc:
-                rows.append(data_status_row(code, office_name, "Khai thac / Qua giang", "sql", [], None, None, "ERROR", f"Loi kiem tra SQL: {str(exc)[:160]}"))
-        else:
-            rows.append(data_status_row(code, office_name, "Khai thac / Qua giang", "sql", [], None, None, "WARN", "Buu cuc chua cau hinh SQL"))
-
-        checks = [
-            ("Van chuyen", "excel", transport_months_for_office),
-            ("Thu gom", "google_sheet", collection_months_for_office),
-            ("Phat", "warehouse" if warehouse_is_ready else "excel", delivery_months_for_office),
-        ]
-        for process_name, source_type, loader in checks:
-            try:
-                months = loader(code)
-                rows.append(data_status_row(code, office_name, process_name, source_type, months))
-            except Exception as exc:
-                rows.append(data_status_row(code, office_name, process_name, source_type, [], None, None, "ERROR", f"Loi kiem tra nguon: {str(exc)[:160]}"))
-
-        try:
-            if labor_payload is None:
-                labor_payload = cached_labor_directory()
-            labor_rows = [row for row in labor_payload.get("rows", []) if str(row.get("office_code")) == code]
-            rows.append(data_status_row(code, office_name, "Lao dong", "warehouse" if warehouse_is_ready else "excel", [], len(labor_rows), None, "OK" if labor_rows else "WARN", "Co danh muc lao dong" if labor_rows else "Chua thay danh muc lao dong"))
-        except Exception as exc:
-            rows.append(data_status_row(code, office_name, "Lao dong", "config", [], None, None, "ERROR", f"Loi kiem tra lao dong: {str(exc)[:160]}"))
-    return rows
+    return service_build_system_info(office_code)
 
 
 def build_data_status(user: dict) -> dict:
-    allowed = [code for code in user.get("allowed_offices", []) if code in BUSINESS_OFFICES]
-    try:
-        warehouse_rows = warehouse_status_rows(allowed)
-    except Exception:
-        warehouse_rows = []
-    fallback_rows = fallback_data_status_rows(user)
-    seen = {(row["office_code"], row["process_name"]) for row in warehouse_rows if row["status"] == "OK"}
-    merged = warehouse_rows + [row for row in fallback_rows if (row["office_code"], row["process_name"]) not in seen]
-    order = {code: index for index, code in enumerate(allowed)}
-    merged.sort(key=lambda row: (order.get(row["office_code"], 999), row["process_name"]))
-    return {"rows": merged}
+    return service_build_data_status(user)
+
 
 
 app = FastAPI(title="Web app san luong theo ca", default_response_class=JSONResponse)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.state.sessions = AUTH_SESSIONS
-register_system_dependencies(
-    build_system_info=build_system_info,
-    build_data_status=build_data_status,
-)
 register_report_service_dependencies(
     build_payroll_board=build_payroll_board,
     build_payroll_v2=build_payroll_v2,
