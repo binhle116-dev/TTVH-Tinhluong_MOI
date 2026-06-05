@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from ..db import warehouse_ready as db_warehouse_ready
 from ..offices import normalize_business_office
 from ..services.labor_service import cached_labor_directory
+from ..services.filter_date_service import month_label, normalize_month
 from ..repositories.collection_repository import (
     add_collection_wages as repo_add_collection_wages,
     build_collection_monthly_comparison as repo_build_collection_monthly_comparison,
@@ -40,22 +41,15 @@ from ..utils.dataframe import clean_phone_text as normalize_phone_text
 TRANSPORT_RATE_PER_KM = REPO_TRANSPORT_RATE_PER_KM
 TRANSPORT_RATE_PER_KG = REPO_TRANSPORT_RATE_PER_KG
 
-_NORMALIZE_MONTH: Callable[[int | None], int | None] | None = None
-_MONTH_LABEL: Callable[[int], str] | None = None
 _BUILD_DELIVERY_SQL: Callable[[str, int | None], dict] | None = None
 
 
 def register_operations_service_dependencies(
     *,
-    normalize_month: Callable[[int | None], int | None],
-    month_label: Callable[[int], str],
     build_delivery_sql: Callable[[str, int | None], dict],
 ) -> None:
-    global _NORMALIZE_MONTH, _MONTH_LABEL
     global _BUILD_DELIVERY_SQL
 
-    _NORMALIZE_MONTH = normalize_month
-    _MONTH_LABEL = month_label
     _BUILD_DELIVERY_SQL = build_delivery_sql
 
 
@@ -66,7 +60,7 @@ def _require_dependency(value, name: str):
 
 
 def normalize_operations_month(month: int | None) -> int | None:
-    return _require_dependency(_NORMALIZE_MONTH, "normalize_month")(month)
+    return normalize_month(month)
 def clean_phone_text(value) -> str:
     return normalize_phone_text(value)
 
@@ -89,10 +83,6 @@ def transport_months_for_office(office_code: str) -> list[int]:
 
 def build_transport_monthly_comparison(office_code: str | None = None) -> list[dict]:
     return repo_build_transport_monthly_comparison(office_code)
-
-
-def month_label(month: int) -> str:
-    return _require_dependency(_MONTH_LABEL, "month_label")(month)
 
 
 def warehouse_ready() -> bool:

@@ -7,6 +7,7 @@ import pandas as pd
 from ..config import WAREHOUSE_DB_NAME
 from ..db import run_local_sql, run_sql, warehouse_ready
 from ..offices import OfficeConfig
+from ..services.filter_date_service import CURRENT_DATE, CURRENT_YEAR, SHIFT_ORDER, analysis_window, month_window
 from ..utils.cache import cached_dataframe
 from ..utils.dataframe import to_float_series, to_int_series
 from .source_sql_repository import (
@@ -14,21 +15,6 @@ from .source_sql_repository import (
     fetch_transit_route_source,
     sql_date,
 )
-
-
-SHIFT_ORDER = {"CA1": 1, "CA2": 2, "CA3": 3}
-CURRENT_DATE = date.today()
-CURRENT_YEAR = CURRENT_DATE.year
-
-
-def month_window(month: int) -> tuple[date, date]:
-    start = date(CURRENT_YEAR, month, 1)
-    end = date(CURRENT_YEAR + (1 if month == 12 else 0), 1 if month == 12 else month + 1, 1)
-    return start, end
-
-
-def analysis_window() -> tuple[date, date]:
-    return date(CURRENT_YEAR, 1, 1), month_window(CURRENT_DATE.month)[1]
 
 
 def fetch_item_detail(office: OfficeConfig, start: date, end: date) -> pd.DataFrame:

@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 from webapp import main
 from webapp.auth import require_auth
 from webapp.routers import wages
+from webapp.services.filter_date_service import SHIFT_LABELS
 from webapp.services import wages_service
 
 
@@ -29,7 +30,7 @@ def test_wages_router_import_and_registration():
 
 
 def test_wages_constants_and_normalizers_are_available():
-    assert {"CA1", "CA2", "CA3"}.issubset(main.SHIFT_LABELS)
+    assert {"CA1", "CA2", "CA3"}.issubset(SHIFT_LABELS)
     assert main.normalize_month(None) is None
     assert main.normalize_month(6) == 6
     assert main.normalize_shift(None) is None
@@ -74,13 +75,6 @@ def test_wages_response_shape_with_fake_dependencies(monkeypatch):
     monkeypatch.setattr(wages_service, "build_payroll_v2", fake_build_payroll_v2)
 
     main.app.dependency_overrides[require_auth] = lambda: fake_user
-    wages_service.register_wages_service_dependencies(
-        apply_filters=main.apply_filters,
-        normalize_month=lambda month: month,
-        normalize_shift=lambda shift: shift.upper() if shift else None,
-        month_label=lambda month: f"Month {month}",
-        shift_labels_provider=lambda: {"CA1": "Ca 1", "CA2": "Ca 2", "CA3": "Ca 3"},
-    )
 
     try:
         response = client.get("/api/wages?office=535470&month=6&shift=ca1&employee_key=E001")
@@ -103,10 +97,3 @@ def test_wages_response_shape_with_fake_dependencies(monkeypatch):
         assert payload["payroll_v2"]["employee_key"] == "E001"
     finally:
         main.app.dependency_overrides.pop(require_auth, None)
-        wages_service.register_wages_service_dependencies(
-            apply_filters=main.apply_filters,
-            normalize_month=main.normalize_month,
-            normalize_shift=main.normalize_shift,
-            month_label=main.month_label,
-            shift_labels_provider=lambda: main.SHIFT_LABELS,
-        )

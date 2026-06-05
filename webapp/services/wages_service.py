@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-from collections.abc import Callable
-
 import pandas as pd
-from fastapi import HTTPException
 
 from ..offices import BUSINESS_OFFICES, OFFICES, OfficeConfig, normalize_business_office, resolve_user_business_office
+from ..services.filter_date_service import SHIFT_LABELS, apply_filters, month_label, normalize_month, normalize_shift
 from ..services.labor_service import cached_labor_directory, labor_employee_key, normalize_hrm_code
 from ..services.operations_service import build_collection, build_delivery, build_transport
 from ..services.pricing_service import cached_pricing, pricing_for_office
@@ -15,55 +13,16 @@ from ..repositories.production_repository import analysis_data
 from ..utils.dataframe import clean_cell_text, normalize_text, to_float_series
 
 
-_APPLY_FILTERS: Callable[[pd.DataFrame, int | None, int | None, str | None], pd.DataFrame] | None = None
-_NORMALIZE_MONTH: Callable[[int | None], int | None] | None = None
-_NORMALIZE_SHIFT: Callable[[str | None], str | None] | None = None
-_MONTH_LABEL: Callable[[int], str] | None = None
-_SHIFT_LABELS_PROVIDER: Callable[[], dict[str, str]] | None = None
-
-
-def register_wages_service_dependencies(
-    *,
-    apply_filters: Callable[[pd.DataFrame, int | None, int | None, str | None], pd.DataFrame],
-    normalize_month: Callable[[int | None], int | None],
-    normalize_shift: Callable[[str | None], str | None],
-    month_label: Callable[[int], str],
-    shift_labels_provider: Callable[[], dict[str, str]],
-) -> None:
-    global _APPLY_FILTERS
-    global _NORMALIZE_MONTH, _NORMALIZE_SHIFT, _MONTH_LABEL, _SHIFT_LABELS_PROVIDER
-
-    _APPLY_FILTERS = apply_filters
-    _NORMALIZE_MONTH = normalize_month
-    _NORMALIZE_SHIFT = normalize_shift
-    _MONTH_LABEL = month_label
-    _SHIFT_LABELS_PROVIDER = shift_labels_provider
-
-
-def _require_dependency(value, name: str):
-    if value is None:
-        raise HTTPException(status_code=500, detail=f"Wages service dependency is not configured: {name}")
-    return value
-
-
-def apply_filters(df: pd.DataFrame, month: int | None = None, day: int | None = None, shift: str | None = None) -> pd.DataFrame:
-    return _require_dependency(_APPLY_FILTERS, "apply_filters")(df, month, day, shift)
-
-
 def normalize_wages_month(month: int | None) -> int | None:
-    return _require_dependency(_NORMALIZE_MONTH, "normalize_month")(month)
+    return normalize_month(month)
 
 
 def normalize_wages_shift(shift: str | None) -> str | None:
-    return _require_dependency(_NORMALIZE_SHIFT, "normalize_shift")(shift)
-
-
-def month_label(month: int) -> str:
-    return _require_dependency(_MONTH_LABEL, "month_label")(month)
+    return normalize_shift(shift)
 
 
 def shift_labels() -> dict[str, str]:
-    return _require_dependency(_SHIFT_LABELS_PROVIDER, "shift_labels_provider")()
+    return SHIFT_LABELS
 
 PAYROLL_V2_PROCESS_ORDER = {
     "Khai thác": 1,

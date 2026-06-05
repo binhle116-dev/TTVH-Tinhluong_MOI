@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from collections.abc import Callable
 from pathlib import Path
 import tempfile
 from datetime import date
@@ -28,39 +27,28 @@ from ..repositories.transport_repository import (
     transport_data as repo_transport_data,
     transport_months_for_office as repo_transport_months_for_office,
 )
+from ..services.filter_date_service import SHIFT_ORDER, month_label, month_window, normalize_month
 from ..services.operations_service import build_delivery as ops_build_delivery, build_labor_directory as ops_build_labor_directory
 from ..utils.dataframe import clean_phone_text as normalize_phone_text
 
 
 VALID_REPORT_KINDS = {"item", "transit", "transport", "collection", "delivery", "payroll", "payroll_v2", "bundle"}
 
-NORMALIZE_MONTH_PROVIDER: Callable[[int | None], int | None] | None = None
-MONTH_LABEL_PROVIDER: Callable[[int], str] | None = None
-MONTH_WINDOW_PROVIDER: Callable[[int], tuple[object, object]] | None = None
+from collections.abc import Callable
+
 BUILD_PAYROLL_BOARD: Callable[..., dict] | None = None
 BUILD_PAYROLL_V2: Callable[..., dict] | None = None
-SHIFT_ORDER_PROVIDER: Callable[[], dict[str, int]] | None = None
 
 
 def register_report_service_dependencies(
     *,
-    normalize_month: Callable[[int | None], int | None],
-    month_label_provider: Callable[[int], str],
-    month_window_provider: Callable[[int], tuple[object, object]],
     build_payroll_board: Callable[..., dict],
     build_payroll_v2: Callable[..., dict],
-    shift_order_provider: Callable[[], dict[str, int]],
 ) -> None:
-    global NORMALIZE_MONTH_PROVIDER, MONTH_LABEL_PROVIDER, MONTH_WINDOW_PROVIDER
     global BUILD_PAYROLL_BOARD, BUILD_PAYROLL_V2
-    global SHIFT_ORDER_PROVIDER
 
-    NORMALIZE_MONTH_PROVIDER = normalize_month
-    MONTH_LABEL_PROVIDER = month_label_provider
-    MONTH_WINDOW_PROVIDER = month_window_provider
     BUILD_PAYROLL_BOARD = build_payroll_board
     BUILD_PAYROLL_V2 = build_payroll_v2
-    SHIFT_ORDER_PROVIDER = shift_order_provider
 
 
 def _require_dependency(value, name: str):
@@ -78,15 +66,7 @@ def current_year() -> int:
 
 
 def normalize_report_month(month: int | None) -> int | None:
-    return _require_dependency(NORMALIZE_MONTH_PROVIDER, "normalize_month")(month)
-
-
-def month_label(month: int) -> str:
-    return _require_dependency(MONTH_LABEL_PROVIDER, "month_label_provider")(month)
-
-
-def month_window(month: int):
-    return _require_dependency(MONTH_WINDOW_PROVIDER, "month_window_provider")(month)
+    return normalize_month(month)
 
 
 def months_for_office(office: OfficeConfig) -> list[int]:
@@ -138,7 +118,7 @@ def clean_phone_text(value) -> str:
 
 
 def shift_order() -> dict[str, int]:
-    return _require_dependency(SHIFT_ORDER_PROVIDER, "shift_order_provider")()
+    return SHIFT_ORDER
 
 
 def transport_rate_per_km() -> float:
@@ -693,4 +673,3 @@ def fetch_transit_route(*args, **kwargs) -> pd.DataFrame:
 
 def build_delivery(office_code: str, month: int) -> dict:
     return ops_build_delivery(office_code, month)
-

@@ -8,7 +8,7 @@ from datetime import date, datetime, time as dtime, timedelta
 from pathlib import Path
 
 import pandas as pd
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, Query
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -142,6 +142,18 @@ from .services.labor_service import (
     normalize_postman_code,
     resolve_business_office_by_name,
 )
+from .services.filter_date_service import (
+    CURRENT_DATE,
+    CURRENT_YEAR,
+    SHIFT_LABELS,
+    SHIFT_ORDER,
+    analysis_window,
+    apply_filters,
+    month_label,
+    month_window,
+    normalize_month,
+    normalize_shift,
+)
 from .services.pricing_service import cached_pricing, pricing_for_office
 from .services.shift_allocation_service import allocate_office_wage_by_shift_schedule, read_ktc1_shift_schedule
 from .services.report_service import register_report_service_dependencies
@@ -149,7 +161,6 @@ from .services.wages_service import (
     build_payroll_board,
     build_payroll_v2,
     build_wages_for_office,
-    register_wages_service_dependencies,
     round_money,
 )
 
@@ -157,15 +168,6 @@ csv.field_size_limit(10_000_000)
 
 
 COLLECTION_FILE_GLOB = "*.xlsx"
-CURRENT_DATE = date.today()
-CURRENT_YEAR = CURRENT_DATE.year
-
-SHIFT_ORDER = {"CA1": 1, "CA2": 2, "CA3": 3}
-SHIFT_LABELS = {
-    "CA1": "Ca 1 / 05:00-13:00",
-    "CA2": "Ca 2 / 13:00-21:00",
-    "CA3": "Ca 3 / 21:00-05:00",
-}
 
 def is_usable_excel_file(path: Path) -> bool:
     name = path.name.strip()
@@ -176,56 +178,12 @@ def is_usable_excel_file(path: Path) -> bool:
     return path.is_file()
 
 
-def month_label(month: int) -> str:
-    return f"Tháng {month:02d}/{CURRENT_YEAR}"
-
-
-def normalize_month(month: int | None) -> int | None:
-    if month is None:
-        return None
-    if month < 1 or month > 12:
-        raise HTTPException(status_code=400, detail="month không hợp lệ")
-    return month
-
-
-def normalize_shift(shift: str | None) -> str | None:
-    if not shift:
-        return None
-    shift = shift.strip().upper()
-    if shift not in SHIFT_ORDER:
-        raise HTTPException(status_code=400, detail="shift không hợp lệ")
-    return shift
-
-
 def sql_date(value: date) -> str:
     return value.strftime("%Y-%m-%d")
 
 
 def sql_datetime(value: datetime) -> str:
     return value.strftime("%Y-%m-%d %H:%M:%S")
-
-
-def month_window(month: int) -> tuple[date, date]:
-    start = date(CURRENT_YEAR, month, 1)
-    end = date(CURRENT_YEAR + (1 if month == 12 else 0), 1 if month == 12 else month + 1, 1)
-    return start, end
-
-
-def analysis_window() -> tuple[date, date]:
-    return date(CURRENT_YEAR, 1, 1), month_window(CURRENT_DATE.month)[1]
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 def build_delivery_sql(office_code: str, month: int | None) -> dict:
@@ -626,18 +584,6 @@ ORDER BY YEAR(NgayCa), MONTH(NgayCa), DAY(NgayCa),
     return cached_dataframe(cache_key, loader)
 
 
-def apply_filters(df: pd.DataFrame, month: int | None = None, day: int | None = None, shift: str | None = None) -> pd.DataFrame:
-    filtered = df
-    if month is not None and "Thang" in filtered.columns:
-        filtered = filtered[filtered["Thang"] == month]
-    if day is not None and "Ngay" in filtered.columns:
-        filtered = filtered[filtered["Ngay"] == day]
-    if shift and "Ca" in filtered.columns:
-        filtered = filtered[filtered["Ca"] == shift]
-    return filtered.copy()
-
-
-
 def build_system_info(office_code: str) -> dict:
     business = normalize_business_office(office_code)
     sql_code = business.get("sql_code")
@@ -738,34 +684,15 @@ register_system_dependencies(
     build_data_status=build_data_status,
 )
 register_report_service_dependencies(
-    normalize_month=normalize_month,
-    month_label_provider=month_label,
-    month_window_provider=month_window,
     build_payroll_board=build_payroll_board,
     build_payroll_v2=build_payroll_v2,
-    shift_order_provider=lambda: SHIFT_ORDER,
 )
 register_dashboard_service_dependencies(
-    current_date_provider=lambda: CURRENT_DATE,
-    shift_labels_provider=lambda: SHIFT_LABELS,
-    apply_filters=apply_filters,
-    month_label=month_label,
     fetch_item_detail_window=fetch_item_detail_window,
     fetch_transit_service_window=fetch_transit_service_window,
-    normalize_month=normalize_month,
-    normalize_shift=normalize_shift,
 )
 register_operations_service_dependencies(
-    normalize_month=normalize_month,
-    month_label=month_label,
     build_delivery_sql=build_delivery_sql,
-)
-register_wages_service_dependencies(
-    apply_filters=apply_filters,
-    normalize_month=normalize_month,
-    normalize_shift=normalize_shift,
-    month_label=month_label,
-    shift_labels_provider=lambda: SHIFT_LABELS,
 )
 app.include_router(auth_router)
 app.include_router(dashboard_router)

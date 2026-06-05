@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable
 from datetime import datetime, time as dtime, timedelta
-from datetime import date
 
 import pandas as pd
 from fastapi import HTTPException
@@ -10,41 +8,25 @@ from fastapi import HTTPException
 from ..offices import OFFICES, OfficeConfig, resolve_user_business_office
 from ..repositories.metadata_repository import fetch_meta as repo_fetch_meta
 from ..repositories.production_repository import analysis_data as repo_analysis_data
+from ..services.filter_date_service import CURRENT_DATE, SHIFT_LABELS, apply_filters, month_label, normalize_month, normalize_shift
 from ..services.availability import available_months_for_module, days_by_month_for_module, public_offices_for_user
 
 
-_CURRENT_DATE_PROVIDER: Callable[[], object] | None = None
-_SHIFT_LABELS_PROVIDER: Callable[[], dict[str, str]] | None = None
-_APPLY_FILTERS: Callable[[pd.DataFrame, int | None, int | None, str | None], pd.DataFrame] | None = None
-_MONTH_LABEL: Callable[[int], str] | None = None
+from collections.abc import Callable
+
 _FETCH_ITEM_DETAIL_WINDOW: Callable[..., pd.DataFrame] | None = None
 _FETCH_TRANSIT_SERVICE_WINDOW: Callable[..., pd.DataFrame] | None = None
-_NORMALIZE_MONTH: Callable[[int | None], int | None] | None = None
-_NORMALIZE_SHIFT: Callable[[str | None], str | None] | None = None
 
 
 def register_dashboard_service_dependencies(
     *,
-    current_date_provider: Callable[[], object],
-    shift_labels_provider: Callable[[], dict[str, str]],
-    apply_filters: Callable[[pd.DataFrame, int | None, int | None, str | None], pd.DataFrame],
-    month_label: Callable[[int], str],
     fetch_item_detail_window: Callable[..., pd.DataFrame],
     fetch_transit_service_window: Callable[..., pd.DataFrame],
-    normalize_month: Callable[[int | None], int | None],
-    normalize_shift: Callable[[str | None], str | None],
 ) -> None:
-    global _CURRENT_DATE_PROVIDER, _SHIFT_LABELS_PROVIDER, _APPLY_FILTERS, _MONTH_LABEL
-    global _FETCH_ITEM_DETAIL_WINDOW, _FETCH_TRANSIT_SERVICE_WINDOW, _NORMALIZE_MONTH, _NORMALIZE_SHIFT
+    global _FETCH_ITEM_DETAIL_WINDOW, _FETCH_TRANSIT_SERVICE_WINDOW
 
-    _CURRENT_DATE_PROVIDER = current_date_provider
-    _SHIFT_LABELS_PROVIDER = shift_labels_provider
-    _APPLY_FILTERS = apply_filters
-    _MONTH_LABEL = month_label
     _FETCH_ITEM_DETAIL_WINDOW = fetch_item_detail_window
     _FETCH_TRANSIT_SERVICE_WINDOW = fetch_transit_service_window
-    _NORMALIZE_MONTH = normalize_month
-    _NORMALIZE_SHIFT = normalize_shift
 
 
 def _require_dependency(value, name: str):
@@ -54,27 +36,19 @@ def _require_dependency(value, name: str):
 
 
 def current_date():
-    return _require_dependency(_CURRENT_DATE_PROVIDER, "current_date_provider")()
+    return CURRENT_DATE
 
 
 def shift_labels() -> dict[str, str]:
-    return _require_dependency(_SHIFT_LABELS_PROVIDER, "shift_labels_provider")()
+    return SHIFT_LABELS
 
 
 def analysis_data(office: OfficeConfig):
     return repo_analysis_data(office)
 
 
-def apply_filters(df: pd.DataFrame, month: int | None = None, day: int | None = None, shift: str | None = None) -> pd.DataFrame:
-    return _require_dependency(_APPLY_FILTERS, "apply_filters")(df, month, day, shift)
-
-
 def fetch_meta(office: OfficeConfig) -> dict:
     return repo_fetch_meta(office)
-
-
-def month_label(month: int) -> str:
-    return _require_dependency(_MONTH_LABEL, "month_label")(month)
 
 
 def fetch_item_detail_window(*args, **kwargs) -> pd.DataFrame:
@@ -86,11 +60,11 @@ def fetch_transit_service_window(*args, **kwargs) -> pd.DataFrame:
 
 
 def normalize_dashboard_month(month: int | None) -> int | None:
-    return _require_dependency(_NORMALIZE_MONTH, "normalize_month")(month)
+    return normalize_month(month)
 
 
 def normalize_dashboard_shift(shift: str | None) -> str | None:
-    return _require_dependency(_NORMALIZE_SHIFT, "normalize_shift")(shift)
+    return normalize_shift(shift)
 
 
 def build_filters(user: dict, office: str | None = None, module: str | None = None) -> dict:

@@ -1,6 +1,6 @@
 # MAIN_REMAINING_DEPENDENCIES
 
-Checkpoint P4.11 sau khi da tach phan lon repository/service ra khoi `webapp/main.py` va giam them dependency registration.
+Checkpoint P4.12 sau khi da tach them filter/date/shift service khoi `webapp/main.py` va giam tiep dependency registration.
 
 Pham vi tai lieu:
 - Chi mo ta dependency con lai trong wiring.
@@ -19,11 +19,11 @@ Da giam duoc cac registration sau:
 - `register_dashboard_service_dependencies(...)`
 - `register_operations_service_dependencies(...)`
 - `register_report_service_dependencies(...)`
-- `register_wages_service_dependencies(...)`
+- `register_wages_service_dependencies(...)` (da bo hoan toan)
 
 `webapp/main.py` hien con vai tro:
 - giu route/business logic chua tach het
-- giu mot so helper chung chua co module rieng
+- giu mot so helper business-level chua co module rieng
 - wiring dependency cho nhung service van can callback tu `main.py`
 
 ## Da bo duoc trong P4.11
@@ -104,6 +104,23 @@ Da giam duoc cac registration sau:
   - operations builders tu `webapp.services.operations_service`
   - production data tu `webapp.repositories.production_repository`
   - KTC1 shift helpers tu `webapp.services.shift_allocation_service`
+  - filter/date/shift helpers tu `webapp.services.filter_date_service`
+
+### Filter/date/shift service
+
+- Da tach khoi `main.py` sang `webapp.services.filter_date_service`.
+- Gom:
+  - `CURRENT_DATE`
+  - `CURRENT_YEAR`
+  - `SHIFT_LABELS`
+  - `SHIFT_ORDER`
+  - `normalize_month`
+  - `normalize_shift`
+  - `month_label`
+  - `month_window`
+  - `analysis_window`
+  - `apply_filters`
+- Dashboard, wages, report, operations va mot phan production/metadata da import truc tiep tu service nay.
 
 ## Dependency registration con giu
 
@@ -126,39 +143,28 @@ Da giam duoc cac registration sau:
 - Ham registration:
   - `register_dashboard_service_dependencies(...)`
 - Dependency con giu:
-  - `current_date_provider`
-  - `shift_labels_provider`
-  - `apply_filters`
-  - `month_label`
   - `fetch_item_detail_window`
   - `fetch_transit_service_window`
-  - `normalize_month`
-  - `normalize_shift`
 - Service phu thuoc:
   - `webapp.services.dashboard_service`
 - Ly do con giu:
-  - `SHIFT_LABELS` va mot so helper route-level van nam trong `main.py`
   - window-query helper chua co repository rieng
 - Co nen tach o P4/P5 khong: Co.
 - Muc rui ro: Medium.
 - Goi y module dich:
   - `webapp/repositories/dashboard_window_repository.py`
-  - `webapp/services/filter_service.py`
-  - `webapp/constants.py`
+  - `webapp/services/today_window_service.py`
 
 ## 3. Operations dependencies
 
 - Ham registration:
   - `register_operations_service_dependencies(...)`
 - Dependency con giu:
-  - `normalize_month`
-  - `month_label`
   - `build_delivery_sql`
 - Service phu thuoc:
   - `webapp.services.operations_service`
 - Ly do con giu:
   - `build_delivery_sql` van la business wrapper chua tach
-  - `normalize_month` va `month_label` van la helper chung o `main.py`
 - Co nen tach o P4/P5 khong: Co.
 - Muc rui ro: Medium.
 - Goi y module dich:
@@ -170,17 +176,12 @@ Da giam duoc cac registration sau:
 - Ham registration:
   - `register_report_service_dependencies(...)`
 - Dependency con giu:
-  - `normalize_month`
-  - `month_label_provider`
-  - `month_window_provider`
   - `build_payroll_board`
   - `build_payroll_v2`
-  - `shift_order_provider`
 - Service phu thuoc:
   - `webapp.services.report_service`
 - Ly do con giu:
   - payroll builders van la nghiep vu nhay cam chua tach sau hon
-  - `month_window` va `SHIFT_ORDER` chua co module chung
 - Co nen tach o P4/P5 khong: Co.
 - Muc rui ro: High.
 - Goi y module dich:
@@ -191,23 +192,16 @@ Da giam duoc cac registration sau:
 ## 5. Wages dependencies
 
 - Ham registration:
-  - `register_wages_service_dependencies(...)`
+  - khong con
 - Dependency con giu:
-  - `apply_filters`
-  - `normalize_month`
-  - `normalize_shift`
-  - `month_label`
-  - `shift_labels_provider`
+  - khong con dependency registration
 - Service phu thuoc:
   - `webapp.services.wages_service`
 - Ly do con giu:
-  - van can callback cho filter/shift logic o tang app
-  - tranh dong vao cong thuc va response trong giai doan P4
-- Co nen tach o P4/P5 khong: Co, nhung can rat hep pham vi.
-- Muc rui ro: High.
+  - service da import truc tiep `filter_date_service`
+- Co nen tach o P4/P5 khong: Khong can cho wiring; chi can tach tiep payroll core neu muon giam kich thuoc service.
+- Muc rui ro: Medium.
 - Goi y module dich:
-  - `webapp/services/filter_service.py`
-  - `webapp/constants.py`
   - `webapp/services/payroll_service.py`
 
 ## Alias tuong thich con giu trong `main.py`
@@ -221,20 +215,14 @@ Nhung alias nay khong con la noi chua implementation chinh.
 
 ## De xuat thu tu buoc tiep theo
 
-1. Tach helper chung ve date/filter/labels/constants:
-   - `normalize_month`
-   - `normalize_shift`
-   - `month_label`
-   - `SHIFT_LABELS`
-   - `SHIFT_ORDER`
-2. Tach payroll core service/repository theo pham vi hep:
+1. Tach payroll core service/repository theo pham vi hep:
    - `build_payroll_board`
    - `build_payroll_v2`
-3. Tach dashboard window repository:
+2. Tach dashboard window repository:
    - `fetch_item_detail_window`
    - `fetch_transit_service_window`
-4. Tach `build_delivery_sql` sang service/repository rieng.
-5. Sau cung moi xem xet bo them registration con lai.
+3. Tach `build_delivery_sql` sang service/repository rieng.
+4. Sau cung moi xem xet bo them registration con lai.
 
 ## Nguyen tac cho P5
 

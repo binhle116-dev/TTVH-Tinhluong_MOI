@@ -18,7 +18,6 @@ sys.path.insert(0, str(ROOT_DIR))
 
 from webapp.main import (  # noqa: E402
     BUSINESS_OFFICES,
-    CURRENT_YEAR,
     OFFICES,
     add_collection_wages,
     analysis_data,
@@ -41,6 +40,7 @@ from webapp.main import (  # noqa: E402
     read_delivery_route_sheet,
     transport_months_for_office,
 )
+from webapp.services.filter_date_service import CURRENT_YEAR  # noqa: E402
 from webapp.services.labor_service import cached_labor_directory, normalize_hrm_code, normalize_postman_code  # noqa: E402
 from webapp.utils.dataframe import clean_cell_text, clean_code_text  # noqa: E402
 from webapp.config import (  # noqa: E402

@@ -7,7 +7,8 @@ import pandas as pd
 from ..db import run_sql
 from ..offices import OfficeConfig
 from ..utils.cache import cached_mapping
-from .production_repository import CURRENT_YEAR, fetch_item_detail, fetch_transit_service, month_window, months_for_office
+from ..services.filter_date_service import CURRENT_YEAR, month_window
+from .production_repository import fetch_item_detail, fetch_transit_service, months_for_office
 
 
 def fetch_meta(office: OfficeConfig) -> dict:

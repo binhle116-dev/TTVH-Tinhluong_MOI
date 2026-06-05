@@ -29,12 +29,10 @@ def test_operations_service_normalizes_month_and_labor_directory():
     }
 
     register_operations_service_dependencies(
-        normalize_month=lambda month: 12 if month is None else month,
-        month_label=lambda month: f"Thang {month}",
         build_delivery_sql=lambda office_code, month: {},
     )
 
-    assert normalize_operations_month(None) == 12
+    assert normalize_operations_month(None) is None
 
     payload = build_labor_directory("530100")
 
