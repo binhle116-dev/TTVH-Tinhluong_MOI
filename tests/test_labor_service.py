@@ -62,3 +62,13 @@ def test_apply_labor_identity_crosswalk_to_transport_updates_hrm(monkeypatch):
 
     assert result.iloc[0]["MaHRM"] == "00001234"
     assert result.iloc[0]["TenLaiXe"] == "Nguyen Van A"
+
+
+def test_resolve_business_office_by_name_maps_bcvh_unicode_aliases():
+    assert labor_service.resolve_business_office_by_name("BCVH A Lưới")["code"] == "535790"
+    assert labor_service.resolve_business_office_by_name("BCVH Hương Trà")["code"] == "535470"
+    assert labor_service.resolve_business_office_by_name("BCVH Hương Thủy")["code"] == "536250"
+    assert labor_service.resolve_business_office_by_name("BCVH Phú Lộc")["code"] == "537220"
+    assert labor_service.resolve_business_office_by_name("BCVH Thuận Hóa")["code"] == "533140"
+    assert labor_service.resolve_business_office_by_name("BCVH Thuận An")["code"] == "537015"
+    assert labor_service.resolve_business_office_by_name("KTC1 Huế 1")["code"] == "530100"

@@ -25,12 +25,19 @@ LABOR_PROCESS_BY_TITLE_CODE = {
 def labor_office_aliases() -> dict[str, list[str]]:
     aliases: dict[str, list[str]] = {}
     for code, meta in BUSINESS_OFFICES.items():
-        values = [meta["name"], *meta.get("collection_aliases", []), *meta.get("transport_aliases", [])]
+        values = [
+            meta["name"],
+            *meta.get("labor_aliases", []),
+            *meta.get("collection_aliases", []),
+            *meta.get("transport_aliases", []),
+        ]
         if code == "530100":
             values.extend(
                 [
                     "Buu cuc Khai thac",
                     "Buu cuc Khai thac cap 1 Hue",
+                    "BC KTC1 Hue",
+                    "BCKTC1",
                     "Trung tam khai thac Hue",
                     "KTC1 Hue 1",
                 ]

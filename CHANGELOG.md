@@ -4,6 +4,28 @@ Lich su thay doi chinh cua du an VNPost Dieu hanh san luong / TTVH-Tinhluong_MOI
 
 Ghi chu an toan: changelog nay khong ghi mat khau, server that, user SQL that, IP noi bo, Google Sheet ID that hoac du lieu nghiep vu that.
 
+## v0.5a.2f-labor-office-mapping
+
+* Moc: P5A.2f - Sua mapping danh muc lao dong theo BCVH
+* Ngay: 2026-06-05
+* Commit: `chua commit`
+* File chinh:
+  * `webapp/offices.py`
+  * `webapp/services/labor_service.py`
+  * `tests/test_labor_service.py`
+  * `CHANGELOG.md`
+* Thay doi:
+  * Bo sung `labor_aliases` rieng cho cac BCVH de map danh muc lao dong theo ten buu cuc van hanh.
+  * `labor_office_aliases()` lay them alias lao dong ben canh `name`, `collection_aliases`, `transport_aliases`.
+  * Bo sung test map Unicode cho Thuận Hóa, Hương Trà, A Lưới, Hương Thủy, Thuận An, Phú Lộc va KTC1.
+  * Khong sua cong thuc tinh luong, khong sua don gia, khong sua schema.
+* Kiem tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: OK
+* Rui ro con lai:
+  * Neu file lao dong phat sinh them bien the mojibake moi ngoai tap alias hien co thi can bo sung tiep alias hoac them lop sua chuoi hep hon.
+
 ## v0.5a.2d-rebuild-warehouse-import-fix
 
 * Moc: P5A.2d - Sua import rebuild_warehouse sau refactor P4
