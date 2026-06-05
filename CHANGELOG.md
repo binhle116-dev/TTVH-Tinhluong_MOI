@@ -4,6 +4,34 @@ Lịch sử thay đổi chính của dự án VNPost Điều hành sản lượn
 
 Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user SQL thật, IP nội bộ, Google Sheet ID thật hoặc dữ liệu nghiệp vụ thật.
 
+## v0.4.14-delivery-business-service
+
+* Moc: P4.14 - Tach delivery business service
+* Ngay: 2026-06-05
+* Commit: `bb2c023` Extract delivery business service
+* File chinh:
+  * `webapp/services/delivery_service.py`
+  * `webapp/services/operations_service.py`
+  * `webapp/main.py`
+  * `tests/test_delivery_service.py`
+  * `tests/test_operations_service.py`
+  * `docs/MAIN_REMAINING_DEPENDENCIES.md`
+* Thay doi:
+  * Tach `build_delivery_sql` khoi `webapp/main.py` sang `webapp/services/delivery_service.py`.
+  * `operations_service` import truc tiep `build_delivery_sql` tu service moi va bo han `register_operations_service_dependencies(...)`.
+  * `main.py` giu alias tuong thich cho `build_delivery_sql`.
+  * Khong doi response JSON, khong sua cong thuc tinh luong, khong sua don gia.
+* Kiem tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -m py_compile webapp/services/delivery_service.py`: OK
+  * `python -m py_compile webapp/services/operations_service.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: 72 passed, 1 warning
+  * Smoke local: `/` 200, `/api/health` 200, `/api/session` 401, `/api/delivery` 401, `/api/wages` 401, `/api/downloads` 401.
+* Rui ro con lai:
+  * `report_service` van con registration cho `build_payroll_board` va `build_payroll_v2`.
+  * `main.py` van con `build_system_info` va `build_data_status` la callback business-level cho system router.
+
 ## v0.4.13-dashboard-window-repository
 
 * Moc: P4.13 - Tach dashboard window repository
