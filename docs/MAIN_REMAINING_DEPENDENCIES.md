@@ -18,7 +18,7 @@ Da giam duoc cac registration sau:
 - `register_system_dependencies(...)` (da bo hoan toan)
 - `register_dashboard_service_dependencies(...)` (da bo hoan toan)
 - `register_operations_service_dependencies(...)` (da bo hoan toan)
-- `register_report_service_dependencies(...)`
+- `register_report_service_dependencies(...)` (da bo hoan toan)
 - `register_wages_service_dependencies(...)` (da bo hoan toan)
 
 `webapp/main.py` hien con vai tro:
@@ -184,16 +184,15 @@ Da giam duoc cac registration sau:
 ## 4. Report dependencies
 
 - Ham registration:
-  - `register_report_service_dependencies(...)`
+  - khong con
 - Dependency con giu:
-  - `build_payroll_board`
-  - `build_payroll_v2`
+  - khong con dependency registration
 - Service phu thuoc:
   - `webapp.services.report_service`
 - Ly do con giu:
-  - payroll builders van la nghiep vu nhay cam chua tach sau hon
-- Co nen tach o P4/P5 khong: Co.
-- Muc rui ro: High.
+  - `report_service` da import truc tiep `build_payroll_board` va `build_payroll_v2` tu `webapp.services.wages_service`
+- Co nen tach o P4/P5 khong: Co, nhung la de chia nho payroll core thay vi giai quyet wiring.
+- Muc rui ro: Medium.
 - Goi y module dich:
   - `webapp/services/payroll_service.py`
   - `webapp/services/date_label_service.py`
@@ -228,7 +227,7 @@ Nhung alias nay khong con la noi chua implementation chinh.
 1. Tach payroll core service/repository theo pham vi hep:
    - `build_payroll_board`
    - `build_payroll_v2`
-2. Sau cung moi xem xet bo them registration con lai.
+2. Neu can, tach tiep payroll core thanh service/repository nho hon de giam kich thuoc `wages_service` va `report_service`.
 
 ## Nguyen tac cho P5
 

@@ -29,32 +29,11 @@ from ..repositories.transport_repository import (
 )
 from ..services.filter_date_service import SHIFT_ORDER, month_label, month_window, normalize_month
 from ..services.operations_service import build_delivery as ops_build_delivery, build_labor_directory as ops_build_labor_directory
+from ..services.wages_service import build_payroll_board, build_payroll_v2
 from ..utils.dataframe import clean_phone_text as normalize_phone_text
 
 
 VALID_REPORT_KINDS = {"item", "transit", "transport", "collection", "delivery", "payroll", "payroll_v2", "bundle"}
-
-from collections.abc import Callable
-
-BUILD_PAYROLL_BOARD: Callable[..., dict] | None = None
-BUILD_PAYROLL_V2: Callable[..., dict] | None = None
-
-
-def register_report_service_dependencies(
-    *,
-    build_payroll_board: Callable[..., dict],
-    build_payroll_v2: Callable[..., dict],
-) -> None:
-    global BUILD_PAYROLL_BOARD, BUILD_PAYROLL_V2
-
-    BUILD_PAYROLL_BOARD = build_payroll_board
-    BUILD_PAYROLL_V2 = build_payroll_v2
-
-
-def _require_dependency(value, name: str):
-    if value is None:
-        raise HTTPException(status_code=500, detail=f"Report service dependency is not configured: {name}")
-    return value
 
 
 def current_date():
@@ -99,14 +78,6 @@ def collection_data(office_code: str, month: int):
 
 def add_collection_wages(data: pd.DataFrame) -> pd.DataFrame:
     return repo_add_collection_wages(data)
-
-
-def build_payroll_board(*args, **kwargs) -> dict:
-    return _require_dependency(BUILD_PAYROLL_BOARD, "build_payroll_board")(*args, **kwargs)
-
-
-def build_payroll_v2(*args, **kwargs) -> dict:
-    return _require_dependency(BUILD_PAYROLL_V2, "build_payroll_v2")(*args, **kwargs)
 
 
 def build_labor_directory(office_code: str) -> dict:

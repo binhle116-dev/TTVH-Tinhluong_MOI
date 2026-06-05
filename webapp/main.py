@@ -163,7 +163,6 @@ from .services.filter_date_service import (
 from .services.delivery_service import build_delivery_sql as service_build_delivery_sql
 from .services.pricing_service import cached_pricing, pricing_for_office
 from .services.shift_allocation_service import allocate_office_wage_by_shift_schedule, read_ktc1_shift_schedule
-from .services.report_service import register_report_service_dependencies
 from .services.wages_service import (
     build_payroll_board,
     build_payroll_v2,
@@ -227,10 +226,6 @@ def build_data_status(user: dict) -> dict:
 app = FastAPI(title="Web app san luong theo ca", default_response_class=JSONResponse)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.state.sessions = AUTH_SESSIONS
-register_report_service_dependencies(
-    build_payroll_board=build_payroll_board,
-    build_payroll_v2=build_payroll_v2,
-)
 app.include_router(auth_router)
 app.include_router(dashboard_router)
 app.include_router(khl_router)
