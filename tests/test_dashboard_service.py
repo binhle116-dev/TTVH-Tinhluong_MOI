@@ -5,7 +5,7 @@ import pandas as pd
 from webapp.offices import OfficeConfig
 from webapp.services.filter_date_service import CURRENT_DATE, SHIFT_LABELS
 from webapp.services import dashboard_service
-from webapp.services.dashboard_service import build_daily, build_summary, normalize_dashboard_month, register_dashboard_service_dependencies
+from webapp.services.dashboard_service import build_daily, build_summary, normalize_dashboard_month
 
 
 def _office() -> OfficeConfig:
@@ -60,10 +60,6 @@ def test_dashboard_service_wiring_and_summary_shape():
     dashboard_service.CURRENT_DATE = date(2026, 6, 3)
     dashboard_service.SHIFT_LABELS = {"CA1": "Ca 1", "CA2": "Ca 2", "CA3": "Ca 3"}
 
-    register_dashboard_service_dependencies(
-        fetch_item_detail_window=lambda *args, **kwargs: pd.DataFrame(),
-        fetch_transit_service_window=lambda *args, **kwargs: pd.DataFrame(),
-    )
     try:
         assert normalize_dashboard_month(None) is None
 

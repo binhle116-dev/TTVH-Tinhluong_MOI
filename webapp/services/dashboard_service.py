@@ -3,36 +3,13 @@ from __future__ import annotations
 from datetime import datetime, time as dtime, timedelta
 
 import pandas as pd
-from fastapi import HTTPException
 
 from ..offices import OFFICES, OfficeConfig, resolve_user_business_office
+from ..repositories.dashboard_window_repository import fetch_item_detail_window, fetch_transit_service_window
 from ..repositories.metadata_repository import fetch_meta as repo_fetch_meta
 from ..repositories.production_repository import analysis_data as repo_analysis_data
 from ..services.filter_date_service import CURRENT_DATE, SHIFT_LABELS, apply_filters, month_label, normalize_month, normalize_shift
 from ..services.availability import available_months_for_module, days_by_month_for_module, public_offices_for_user
-
-
-from collections.abc import Callable
-
-_FETCH_ITEM_DETAIL_WINDOW: Callable[..., pd.DataFrame] | None = None
-_FETCH_TRANSIT_SERVICE_WINDOW: Callable[..., pd.DataFrame] | None = None
-
-
-def register_dashboard_service_dependencies(
-    *,
-    fetch_item_detail_window: Callable[..., pd.DataFrame],
-    fetch_transit_service_window: Callable[..., pd.DataFrame],
-) -> None:
-    global _FETCH_ITEM_DETAIL_WINDOW, _FETCH_TRANSIT_SERVICE_WINDOW
-
-    _FETCH_ITEM_DETAIL_WINDOW = fetch_item_detail_window
-    _FETCH_TRANSIT_SERVICE_WINDOW = fetch_transit_service_window
-
-
-def _require_dependency(value, name: str):
-    if value is None:
-        raise HTTPException(status_code=500, detail=f"Dashboard service dependency is not configured: {name}")
-    return value
 
 
 def current_date():
@@ -49,14 +26,6 @@ def analysis_data(office: OfficeConfig):
 
 def fetch_meta(office: OfficeConfig) -> dict:
     return repo_fetch_meta(office)
-
-
-def fetch_item_detail_window(*args, **kwargs) -> pd.DataFrame:
-    return _require_dependency(_FETCH_ITEM_DETAIL_WINDOW, "fetch_item_detail_window")(*args, **kwargs)
-
-
-def fetch_transit_service_window(*args, **kwargs) -> pd.DataFrame:
-    return _require_dependency(_FETCH_TRANSIT_SERVICE_WINDOW, "fetch_transit_service_window")(*args, **kwargs)
 
 
 def normalize_dashboard_month(month: int | None) -> int | None:

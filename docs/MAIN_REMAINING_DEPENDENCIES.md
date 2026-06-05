@@ -16,7 +16,7 @@ Da bo duoc cac registration sau:
 
 Da giam duoc cac registration sau:
 - `register_system_dependencies(...)`
-- `register_dashboard_service_dependencies(...)`
+- `register_dashboard_service_dependencies(...)` (da bo hoan toan)
 - `register_operations_service_dependencies(...)`
 - `register_report_service_dependencies(...)`
 - `register_wages_service_dependencies(...)` (da bo hoan toan)
@@ -122,6 +122,12 @@ Da giam duoc cac registration sau:
   - `apply_filters`
 - Dashboard, wages, report, operations va mot phan production/metadata da import truc tiep tu service nay.
 
+### Dashboard window repository
+
+- Da tach `fetch_item_detail_window` va `fetch_transit_service_window` sang `webapp.repositories.dashboard_window_repository`.
+- `dashboard_service` da import truc tiep tu repository nay.
+- `register_dashboard_service_dependencies(...)` da bo hoan toan.
+
 ## Dependency registration con giu
 
 ## 1. System router
@@ -141,19 +147,17 @@ Da giam duoc cac registration sau:
 ## 2. Dashboard dependencies
 
 - Ham registration:
-  - `register_dashboard_service_dependencies(...)`
+  - khong con
 - Dependency con giu:
-  - `fetch_item_detail_window`
-  - `fetch_transit_service_window`
+  - khong con dependency registration
 - Service phu thuoc:
   - `webapp.services.dashboard_service`
 - Ly do con giu:
-  - window-query helper chua co repository rieng
-- Co nen tach o P4/P5 khong: Co.
-- Muc rui ro: Medium.
+  - service da import truc tiep metadata, production, filter/date/shift va dashboard window repository
+- Co nen tach o P4/P5 khong: Khong can cho wiring; chi can tach them neu muon chia nho service theo sub-domain.
+- Muc rui ro: Low.
 - Goi y module dich:
-  - `webapp/repositories/dashboard_window_repository.py`
-  - `webapp/services/today_window_service.py`
+  - `webapp/services/today_window_service.py` neu can chia nho them
 
 ## 3. Operations dependencies
 
@@ -218,11 +222,8 @@ Nhung alias nay khong con la noi chua implementation chinh.
 1. Tach payroll core service/repository theo pham vi hep:
    - `build_payroll_board`
    - `build_payroll_v2`
-2. Tach dashboard window repository:
-   - `fetch_item_detail_window`
-   - `fetch_transit_service_window`
-3. Tach `build_delivery_sql` sang service/repository rieng.
-4. Sau cung moi xem xet bo them registration con lai.
+2. Tach `build_delivery_sql` sang service/repository rieng.
+3. Sau cung moi xem xet bo them registration con lai.
 
 ## Nguyen tac cho P5
 

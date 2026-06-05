@@ -51,6 +51,10 @@ from .repositories.production_repository import (
     months_for_office,
 )
 from .repositories.metadata_repository import build_days_by_month, fetch_meta
+from .repositories.dashboard_window_repository import (
+    fetch_item_detail_window as repo_fetch_item_detail_window,
+    fetch_transit_service_window as repo_fetch_transit_service_window,
+)
 from .repositories.collection_repository import (
     add_collection_wages,
     build_collection_monthly_comparison,
@@ -123,7 +127,6 @@ from .routers.reports import router as reports_router
 from .routers.system import register_system_dependencies, router as system_router
 from .routers.wages import router as wages_router
 from .services.availability import available_months_for_module
-from .services.dashboard_service import register_dashboard_service_dependencies
 from .services.operations_service import (
     build_collection,
     build_delivery,
@@ -343,245 +346,12 @@ def office_machine_filter_sql(alias: str, office: OfficeConfig) -> str:
     return f"AND ISNULL({alias}.TransferMachine, '') <> '{office.exclude_machine}'"
 
 
-def fetch_item_detail_window(office: OfficeConfig, start_dt: datetime, end_dt: datetime) -> pd.DataFrame:
-    cache_key = ("item_detail_dt", office.code, start_dt.isoformat(timespec="seconds"), end_dt.isoformat(timespec="seconds"))
-
-    def loader() -> pd.DataFrame:
-        if warehouse_ready():
-            frame = run_local_sql(
-                WAREHOUSE_DB_NAME,
-                f"""
-                SELECT Loai, Ca, Ngay, Thang, Nam, Weight, SoLuong
-                FROM ops.production_item
-                WHERE office_code = '{office.code}'
-                  AND DATEFROMPARTS(Nam, Thang, Ngay) >= '{sql_date(start_dt.date())}'
-                  AND DATEFROMPARTS(Nam, Thang, Ngay) < '{sql_date(end_dt.date())}'
-                ORDER BY Nam, Thang, Ngay, CASE Ca WHEN 'CA1' THEN 1 WHEN 'CA2' THEN 2 WHEN 'CA3' THEN 3 ELSE 4 END, Loai, Weight;
-                """,
-                ["Loai", "Ca", "Ngay", "Thang", "Nam", "Weight", "SoLuong"],
-                timeout=120,
-            )
-            if frame.empty:
-                return pd.DataFrame(columns=["Loai", "Ca", "Ngay", "Thang", "Nam", "Weight", "SoLuong", "CaSort"])
-            frame["Ngay"] = to_int_series(frame["Ngay"])
-            frame["Thang"] = to_int_series(frame["Thang"])
-            frame["Nam"] = to_int_series(frame["Nam"])
-            frame["SoLuong"] = to_int_series(frame["SoLuong"])
-            frame = frame[frame["Nam"] == CURRENT_YEAR].copy()
-            frame["CaSort"] = frame["Ca"].map(SHIFT_ORDER).fillna(99).astype(int)
-            return frame
-
-        sql = f"""
-WITH TraceBase AS (
-    SELECT
-        t.ItemCode,
-        NgayCa = CASE
-            WHEN CAST(t.TraceDate AS time) < '05:00:00'
-                THEN DATEADD(DAY, -1, CAST(t.TraceDate AS date))
-            ELSE CAST(t.TraceDate AS date)
-        END,
-        Ca = CASE
-            WHEN CAST(t.TraceDate AS time) >= '05:00:00'
-             AND CAST(t.TraceDate AS time) <  '13:00:00' THEN 'CA1'
-            WHEN CAST(t.TraceDate AS time) >= '13:00:00'
-             AND CAST(t.TraceDate AS time) <  '21:00:00' THEN 'CA2'
-            ELSE 'CA3'
-        END,
-        rn = ROW_NUMBER() OVER (
-            PARTITION BY
-                t.ItemCode,
-                CASE WHEN CAST(t.TraceDate AS time) < '05:00:00' THEN DATEADD(DAY, -1, CAST(t.TraceDate AS date)) ELSE CAST(t.TraceDate AS date) END,
-                CASE
-                    WHEN CAST(t.TraceDate AS time) >= '05:00:00' AND CAST(t.TraceDate AS time) < '13:00:00' THEN 'CA1'
-                    WHEN CAST(t.TraceDate AS time) >= '13:00:00' AND CAST(t.TraceDate AS time) < '21:00:00' THEN 'CA2'
-                    ELSE 'CA3'
-                END
-            ORDER BY t.TraceDate, t.TraceIndex, t.TransferMachine
-        )
-    FROM dbo.TraceItem AS t
-    WHERE t.Status = 2
-      AND t.PosCode = '{office.pos_code}'
-      {office_machine_filter_sql('t', office)}
-      AND t.TraceDate >= '{sql_datetime(start_dt)}'
-      AND t.TraceDate <  '{sql_datetime(end_dt)}'
-),
-TraceFiltered AS (
-    SELECT ItemCode, NgayCa, Ca
-    FROM TraceBase
-    WHERE rn = 1
-),
-CodItems AS (
-    SELECT DISTINCT v.ItemCode
-    FROM dbo.ValueAddedServiceItem AS v
-    WHERE v.ValueAddedServiceCode = 'COD'
-    UNION
-    SELECT i.ItemCode
-    FROM dbo.Item AS i
-    WHERE ISNULL(i.CODPayment, 0) = 1
-),
-Classified AS (
-    SELECT
-        tf.NgayCa,
-        tf.Ca,
-        Loai = CASE
-            WHEN LEFT(a.ItemCode, 1) = 'M' THEN 'KT1'
-            WHEN a.ServiceCode = 'R' AND LEFT(a.ItemCode, 1) IN ('R', 'L') AND ISNULL(a.isDomestic, 0) = 0 THEN 'R_QT'
-            WHEN a.ServiceCode = 'R' AND LEFT(a.ItemCode, 1) IN ('R', 'L') AND c.ItemCode IS NOT NULL THEN 'R_COD'
-            WHEN a.ServiceCode = 'R' AND LEFT(a.ItemCode, 1) IN ('R', 'L') AND ISNULL(a.isDomestic, 0) = 1 THEN 'R_TN'
-            WHEN a.ServiceCode = 'E' AND LEFT(a.ItemCode, 1) = 'E' AND ISNULL(a.isDomestic, 0) = 0 THEN 'E_QT'
-            WHEN a.ServiceCode = 'E' AND LEFT(a.ItemCode, 1) = 'E' AND c.ItemCode IS NOT NULL THEN 'E_COD'
-            WHEN a.ServiceCode = 'E' AND LEFT(a.ItemCode, 1) = 'E' AND ISNULL(a.isDomestic, 0) = 1 THEN 'E_TN'
-            WHEN a.ServiceCode = 'C' AND ISNULL(a.isDomestic, 0) = 0 THEN 'C_QT'
-            WHEN a.ServiceCode = 'C' AND c.ItemCode IS NOT NULL THEN 'C_COD'
-            WHEN a.ServiceCode = 'C' AND ISNULL(a.isDomestic, 0) = 1 THEN 'C_TN'
-            WHEN a.ServiceCode IN ('U', 'P') AND ISNULL(a.isDomestic, 0) = 0 THEN 'U_QT'
-            WHEN a.ServiceCode IN ('U', 'P') AND c.ItemCode IS NOT NULL THEN 'U_COD'
-            WHEN a.ServiceCode IN ('U', 'P') AND ISNULL(a.isDomestic, 0) = 1 THEN 'U_TN'
-            ELSE NULL
-        END,
-        Weight = CASE
-            WHEN a.ServiceCode IN ('U', 'P') THEN
-                CASE
-                    WHEN ISNULL(a.Weight, 0) <= 2000 THEN '<=2kg'
-                    WHEN ISNULL(a.Weight, 0) <= 10000 THEN '>2kg - <=10kg'
-                    ELSE '>10kg'
-                END
-            ELSE
-                CASE
-                    WHEN ISNULL(a.Weight, 0) <= 2000 THEN '<=2kg'
-                    ELSE '>2kg'
-                END
-        END
-    FROM TraceFiltered AS tf
-    INNER JOIN dbo.Item AS a
-        ON a.ItemCode = tf.ItemCode
-    LEFT JOIN CodItems AS c
-        ON c.ItemCode = a.ItemCode
-)
-SELECT
-    Loai,
-    Ca,
-    Ngay = DAY(NgayCa),
-    Thang = MONTH(NgayCa),
-    Nam = YEAR(NgayCa),
-    Weight,
-    SoLuong = COUNT(*)
-FROM Classified
-WHERE Loai IS NOT NULL
-GROUP BY Loai, Ca, DAY(NgayCa), MONTH(NgayCa), YEAR(NgayCa), Weight
-ORDER BY YEAR(NgayCa), MONTH(NgayCa), DAY(NgayCa),
-    CASE Ca WHEN 'CA1' THEN 1 WHEN 'CA2' THEN 2 WHEN 'CA3' THEN 3 ELSE 4 END,
-    Loai, Weight;
-"""
-        frame = run_sql(office, sql, ["Loai", "Ca", "Ngay", "Thang", "Nam", "Weight", "SoLuong"])
-        if frame.empty:
-            return pd.DataFrame(columns=["Loai", "Ca", "Ngay", "Thang", "Nam", "Weight", "SoLuong", "CaSort"])
-        frame["Ngay"] = to_int_series(frame["Ngay"])
-        frame["Thang"] = to_int_series(frame["Thang"])
-        frame["Nam"] = to_int_series(frame["Nam"])
-        frame["SoLuong"] = to_int_series(frame["SoLuong"])
-        frame = frame[frame["Nam"] == CURRENT_YEAR].copy()
-        frame["CaSort"] = frame["Ca"].map(SHIFT_ORDER).fillna(99).astype(int)
-        return frame
-
-    return cached_dataframe(cache_key, loader)
-
-
-
-
-
-
-
-
 def fetch_transit_service_window(office: OfficeConfig, start_dt: datetime, end_dt: datetime) -> pd.DataFrame:
-    cache_key = ("transit_service_dt", office.code, start_dt.isoformat(timespec="seconds"), end_dt.isoformat(timespec="seconds"))
+    return repo_fetch_transit_service_window(office, start_dt, end_dt)
 
-    def loader() -> pd.DataFrame:
-        if warehouse_ready():
-            frame = run_local_sql(
-                WAREHOUSE_DB_NAME,
-                f"""
-                SELECT Ngay, Thang, Nam, Ca, ServiceCode, SoTui, TongSoLuongBuuGui, TongKhoiLuongKg
-                FROM ops.transit_service
-                WHERE office_code = '{office.code}'
-                  AND DATEFROMPARTS(Nam, Thang, Ngay) >= '{sql_date(start_dt.date())}'
-                  AND DATEFROMPARTS(Nam, Thang, Ngay) < '{sql_date(end_dt.date())}'
-                ORDER BY Nam, Thang, Ngay, CASE Ca WHEN 'CA1' THEN 1 WHEN 'CA2' THEN 2 WHEN 'CA3' THEN 3 ELSE 4 END, ServiceCode;
-                """,
-                ["Ngay", "Thang", "Nam", "Ca", "ServiceCode", "SoTui", "TongSoLuongBuuGui", "TongKhoiLuongKg"],
-                timeout=120,
-            )
-            if frame.empty:
-                return pd.DataFrame(columns=["Ngay", "Thang", "Nam", "Ca", "ServiceCode", "SoTui", "TongSoLuongBuuGui", "TongKhoiLuongKg", "CaSort"])
-            frame["Ngay"] = to_int_series(frame["Ngay"])
-            frame["Thang"] = to_int_series(frame["Thang"])
-            frame["Nam"] = to_int_series(frame["Nam"])
-            frame["SoTui"] = to_int_series(frame["SoTui"])
-            frame["TongSoLuongBuuGui"] = to_int_series(frame["TongSoLuongBuuGui"])
-            frame["TongKhoiLuongKg"] = to_float_series(frame["TongKhoiLuongKg"])
-            frame = frame[frame["Nam"] == CURRENT_YEAR].copy()
-            frame["CaSort"] = frame["Ca"].map(SHIFT_ORDER).fillna(99).astype(int)
-            return frame
 
-        sql = f"""
-WITH TransitBase AS (
-    SELECT
-        NgayCa = CASE
-            WHEN CAST(tp.TraceDate AS time) < '05:00:00'
-                THEN DATEADD(DAY, -1, CAST(tp.TraceDate AS date))
-            ELSE CAST(tp.TraceDate AS date)
-        END,
-        Ca = CASE
-            WHEN CAST(tp.TraceDate AS time) >= '05:00:00' AND CAST(tp.TraceDate AS time) < '13:00:00' THEN 'CA1'
-            WHEN CAST(tp.TraceDate AS time) >= '13:00:00' AND CAST(tp.TraceDate AS time) < '21:00:00' THEN 'CA2'
-            ELSE 'CA3'
-        END,
-        tp.ServiceCode,
-        pb.Quantity,
-        pb.Weight
-    FROM dbo.TracePostBag AS tp
-    LEFT JOIN dbo.PostBag AS pb
-        ON pb.PostBagIndex   = tp.PostBagIndex
-       AND pb.FromPOSCode    = tp.FromPOSCode
-       AND pb.ToPOSCode      = tp.ToPOSCode
-       AND pb.MailTripType   = tp.MailTripType
-       AND pb.ServiceCode    = tp.ServiceCode
-       AND pb.Year           = tp.Year
-       AND pb.MailTripNumber = tp.MailTripNumber
-    WHERE tp.POSCode = '{office.pos_code}'
-      AND tp.Status = 4
-      AND tp.TraceDate >= '{sql_datetime(start_dt)}'
-      AND tp.TraceDate <  '{sql_datetime(end_dt)}'
-)
-SELECT
-    Ngay = DAY(NgayCa),
-    Thang = MONTH(NgayCa),
-    Nam = YEAR(NgayCa),
-    Ca,
-    ServiceCode,
-    SoTui = COUNT(*),
-    TongSoLuongBuuGui = SUM(ISNULL(Quantity, 0)),
-    TongKhoiLuongKg = CAST(SUM(ISNULL(Weight, 0)) AS DECIMAL(18, 3))
-FROM TransitBase
-GROUP BY DAY(NgayCa), MONTH(NgayCa), YEAR(NgayCa), Ca, ServiceCode
-ORDER BY YEAR(NgayCa), MONTH(NgayCa), DAY(NgayCa),
-    CASE Ca WHEN 'CA1' THEN 1 WHEN 'CA2' THEN 2 WHEN 'CA3' THEN 3 ELSE 4 END,
-    ServiceCode;
-"""
-        frame = run_sql(office, sql, ["Ngay", "Thang", "Nam", "Ca", "ServiceCode", "SoTui", "TongSoLuongBuuGui", "TongKhoiLuongKg"])
-        if frame.empty:
-            return pd.DataFrame(columns=["Ngay", "Thang", "Nam", "Ca", "ServiceCode", "SoTui", "TongSoLuongBuuGui", "TongKhoiLuongKg", "CaSort"])
-        frame["Ngay"] = to_int_series(frame["Ngay"])
-        frame["Thang"] = to_int_series(frame["Thang"])
-        frame["Nam"] = to_int_series(frame["Nam"])
-        frame["SoTui"] = to_int_series(frame["SoTui"])
-        frame["TongSoLuongBuuGui"] = to_int_series(frame["TongSoLuongBuuGui"])
-        frame["TongKhoiLuongKg"] = to_float_series(frame["TongKhoiLuongKg"])
-        frame = frame[frame["Nam"] == CURRENT_YEAR].copy()
-        frame["CaSort"] = frame["Ca"].map(SHIFT_ORDER).fillna(99).astype(int)
-        return frame
-
-    return cached_dataframe(cache_key, loader)
+def fetch_item_detail_window(office: OfficeConfig, start_dt: datetime, end_dt: datetime) -> pd.DataFrame:
+    return repo_fetch_item_detail_window(office, start_dt, end_dt)
 
 
 def build_system_info(office_code: str) -> dict:
@@ -686,10 +456,6 @@ register_system_dependencies(
 register_report_service_dependencies(
     build_payroll_board=build_payroll_board,
     build_payroll_v2=build_payroll_v2,
-)
-register_dashboard_service_dependencies(
-    fetch_item_detail_window=fetch_item_detail_window,
-    fetch_transit_service_window=fetch_transit_service_window,
 )
 register_operations_service_dependencies(
     build_delivery_sql=build_delivery_sql,
