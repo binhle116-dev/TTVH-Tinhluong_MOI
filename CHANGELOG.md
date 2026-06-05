@@ -4,6 +4,29 @@ Lịch sử thay đổi chính của dự án VNPost Điều hành sản lượn
 
 Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user SQL thật, IP nội bộ, Google Sheet ID thật hoặc dữ liệu nghiệp vụ thật.
 
+## v0.4.10-labor-repository
+
+* Moc: P4.10 - Tach labor repository
+* Ngay: 2026-06-05
+* Commit: `0e511e0` Extract labor repository
+* File chinh:
+  * `webapp/repositories/labor_repository.py`
+  * `webapp/services/labor_service.py`
+  * `tests/test_labor_repository.py`
+* Thay doi:
+  * Tach phan data access labor sang repository rieng: query `meta.labor_directory`, doc file labor va cache payload labor.
+  * `labor_service.py` giu logic normalize, office alias, process guess va crosswalk; `cached_labor_directory()` tro thanh wrapper goi repository.
+  * Khong doc du lieu that, khong doi cong thuc, khong doi don gia, khong doi response JSON.
+* Kiem tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -m py_compile webapp/services/labor_service.py`: OK
+  * `python -m py_compile webapp/repositories/labor_repository.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: 61 passed, 1 warning
+  * Smoke local: `/` 200, `/api/health` 200, `/api/session` 401, `/api/labor-directory` 401, `/api/transport` 401, `/api/delivery` 401, `/api/wages` 401.
+* Rui ro con lai:
+  * `labor_repository.cached_labor_directory()` van nhan callback logic tu service de tranh vong import; neu muon giam tiep coupling thi buoc sau nen tach schema/helper dung chung cho labor.
+  * `scripts/rebuild_warehouse.py` van di qua `labor_service.cached_labor_directory()` de giu tuong thich.
 ## v0.4.9-shift-allocation-service
 
 * Moc: P4.9 - Tach KTC1 shift allocation service
@@ -793,6 +816,8 @@ Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user S
 * Rủi ro còn lại:
   * Trạng thái dữ liệu phụ thuộc warehouse/runtime thật.
   * Cần kiểm tra thủ công trước khi mở LAN.
+
+
 
 
 
