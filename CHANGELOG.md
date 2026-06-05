@@ -1,8 +1,35 @@
 # CHANGELOG
 
-Lịch sử thay đổi chính của dự án VNPost Điều hành sản lượng / TTVH-Tinhluong_MOI.
+Lich su thay doi chinh cua du an VNPost Dieu hanh san luong / TTVH-Tinhluong_MOI.
 
-Ghi chú an toàn: changelog này không ghi mật khẩu, server thật, user SQL thật, IP nội bộ, Google Sheet ID thật hoặc dữ liệu nghiệp vụ thật.
+Ghi chu an toan: changelog nay khong ghi mat khau, server that, user SQL that, IP noi bo, Google Sheet ID that hoac du lieu nghiep vu that.
+
+## v0.4.15-system-status-service
+
+* Moc: P4.15 - Tach system business service
+* Ngay: 2026-06-05
+* Commit: `991622d` Extract system status service
+* File chinh:
+  * `webapp/services/system_status_service.py`
+  * `webapp/routers/system.py`
+  * `webapp/main.py`
+  * `tests/test_system_status_service.py`
+  * `docs/MAIN_REMAINING_DEPENDENCIES.md`
+* Thay doi:
+  * Tach `build_system_info` va `build_data_status` khoi `webapp/main.py` sang `webapp/services/system_status_service.py`.
+  * `webapp/routers/system.py` import truc tiep system business helper tu service moi va bo hoan toan `register_system_dependencies(...)`.
+  * `webapp/main.py` chi giu alias mong de tranh vo import cu.
+  * Khong doi response JSON, khong sua cong thuc tinh luong, khong sua don gia.
+* Kiem tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -m py_compile webapp/services/system_status_service.py`: OK
+  * `python -m py_compile webapp/routers/system.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: 75 passed, 1 warning
+  * Smoke local: `/` 200, `/api/health` 200, `/api/health/config` 200, `/api/health/files` 200, `/api/health/warehouse` 200, `/api/session` 401, `/api/data-status` 401.
+* Rui ro con lai:
+  * `report_service` van con registration cho `build_payroll_board` va `build_payroll_v2`.
+  * Payroll/report core van la cum nhay cam chua tach tiep.
 
 ## v0.4.14-delivery-business-service
 
