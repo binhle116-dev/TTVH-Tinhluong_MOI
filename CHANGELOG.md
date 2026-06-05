@@ -4,6 +4,28 @@ Lich su thay doi chinh cua du an VNPost Dieu hanh san luong / TTVH-Tinhluong_MOI
 
 Ghi chu an toan: changelog nay khong ghi mat khau, server that, user SQL that, IP noi bo, Google Sheet ID that hoac du lieu nghiep vu that.
 
+## v0.5a.2d-rebuild-warehouse-import-fix
+
+* Moc: P5A.2d - Sua import rebuild_warehouse sau refactor P4
+* Ngay: 2026-06-05
+* Commit: `chua commit`
+* File chinh:
+  * `scripts/rebuild_warehouse.py`
+  * `tests/test_app_imports.py`
+  * `CHANGELOG.md`
+* Thay doi:
+  * Bo cac import cu tu `webapp.main` trong `scripts/rebuild_warehouse.py` va chuyen sang import truc tiep tu `offices`, `repositories`, `services` sau refactor P4.
+  * Them test import `scripts.rebuild_warehouse` de chan tai phat loi wiring import.
+  * Chi sua import/wiring; khong sua logic rebuild, khong sua schema warehouse, khong sua cong thuc tinh luong, khong sua don gia.
+* Kiem tra:
+  * `python -m py_compile scripts/rebuild_warehouse.py`: OK
+  * `python -c "import scripts.rebuild_warehouse; print('import ok')"`: OK
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: OK
+* Rui ro con lai:
+  * Script van phu thuoc vao business logic/service da tach; neu doi ten ham o service/repository thi can cap nhat import truc tiep thay vi quay lai alias trong `webapp.main`.
+
 ## v0.5a.2a-operations-empty-diagnostics
 
 * Moc: P5A.2a - Cai thien chan doan du lieu rong operations/KHL

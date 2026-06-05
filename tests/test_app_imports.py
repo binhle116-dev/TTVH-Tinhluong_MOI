@@ -26,3 +26,9 @@ def test_main_routers_are_registered():
         "webapp.routers.wages",
     }
     assert expected_modules.issubset(route_modules)
+
+
+def test_import_rebuild_warehouse_module():
+    import scripts.rebuild_warehouse as rebuild_warehouse
+
+    assert rebuild_warehouse is not None
