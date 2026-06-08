@@ -72,3 +72,12 @@ def test_resolve_business_office_by_name_maps_bcvh_unicode_aliases():
     assert labor_service.resolve_business_office_by_name("BCVH Thuận Hóa")["code"] == "533140"
     assert labor_service.resolve_business_office_by_name("BCVH Thuận An")["code"] == "537015"
     assert labor_service.resolve_business_office_by_name("KTC1 Huế 1")["code"] == "530100"
+
+def test_resolve_business_office_by_name_maps_labor_ward_and_commune_aliases():
+    assert labor_service.resolve_business_office_by_name("TRUNG TÂM VẬN HÀNH")["code"] == "530100"
+    assert labor_service.resolve_business_office_by_name("Phường Hương Thủy")["code"] == "536250"
+    assert labor_service.resolve_business_office_by_name("Phường Phú Bài")["code"] == "536250"
+    assert labor_service.resolve_business_office_by_name("Xã Bình Điền")["code"] == "536250"
+    assert labor_service.resolve_business_office_by_name("Xã A Lưới 3")["code"] == "535790"
+    assert labor_service.resolve_business_office_by_name("Xã Phú Lộc")["code"] == "537220"
+

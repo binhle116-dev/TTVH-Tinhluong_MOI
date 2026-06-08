@@ -4,6 +4,30 @@ Lich su thay doi chinh cua du an VNPost Dieu hanh san luong / TTVH-Tinhluong_MOI
 
 Ghi chu an toan: changelog nay khong ghi mat khau, server that, user SQL that, IP noi bo, Google Sheet ID that hoac du lieu nghiep vu that.
 
+## v0.5a.2g-labor-ward-commune-mapping
+
+* Moc: P5A.2g - Bo sung mapping lao dong phuong/xa
+* Ngay: 2026-06-08
+* Commit: `chua commit`
+* File chinh:
+  * `webapp/offices.py`
+  * `tests/test_labor_service.py`
+  * `CHANGELOG.md`
+* Thay doi:
+  * Bo sung `labor_aliases` chac chan de gom lao dong cap phuong/xa ve BCVH quan ly.
+  * Them alias `TRUNG TAM VAN HANH` ve `530100`.
+  * Them alias `Phuong Huong Thuy`, `Phuong Phu Bai`, `Xa Binh Dien` ve `536250`.
+  * Them alias `Xa A Luoi 3` ve `535790`.
+  * Them alias `Xa Phu Loc` ve `537220`.
+  * Khong tu gan cung `Xa Khe Tre`, `Xa Nam Dong`, `Xa Dan Dien`, `Xa Phu Ho`, `Xa Phu Vang`, `Xa Phu Vinh` vi chua du can cu quan ly.
+  * Khong sua cong thuc tinh luong, khong sua don gia, khong sua schema.
+* Kiem tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: OK
+* Rui ro con lai:
+  * Cac nhom xa chua xac dinh BCVH quan ly van giu UNMAPPED cho den khi co xac nhan nghiep vu.
+
 ## v0.5a.2f-labor-office-mapping
 
 * Moc: P5A.2f - Sua mapping danh muc lao dong theo BCVH
