@@ -236,6 +236,10 @@ function officeSupportsModule(module = state.activeModule) {
   return Boolean(currentOfficeProcesses()?.[module]);
 }
 
+function canOpenModuleWithoutCapability(module) {
+  return ["transport", "collection", "delivery"].includes(module);
+}
+
 function unavailableMessage(module = state.activeModule) {
   const officeName = currentOfficeName();
   if (module === "collection") {
@@ -402,7 +406,7 @@ function renderNavAvailability() {
     const module = button.dataset.module;
     const disabled = (module === "production" || module === "transit")
       ? !processes.production
-      : !processes[module];
+      : (!processes[module] && !canOpenModuleWithoutCapability(module));
     button.classList.toggle("is-disabled", Boolean(disabled));
     button.disabled = Boolean(disabled);
     button.title = disabled ? unavailableMessage(module) : "";
@@ -1814,7 +1818,7 @@ async function refreshOffice() {
   try {
     const officeQuery = buildQuery({ office: state.office, module: state.activeModule });
     state.filters = await api.filters(officeQuery);
-    if (PROCESS_MODULES.includes(state.activeModule) && !officeSupportsModule(state.activeModule)) {
+    if (PROCESS_MODULES.includes(state.activeModule) && !canOpenModuleWithoutCapability(state.activeModule) && !officeSupportsModule(state.activeModule)) {
       state.activeModule = "overview";
     }
     if (!state.month || !(state.filters.months || []).map(String).includes(String(state.month))) {
@@ -1888,9 +1892,9 @@ async function refreshData() {
       hasSql && (needsProduction || needsTransit) ? api.routes(detailQuery) : Promise.resolve(state.routes || []),
       hasSql && needsOverview ? api.monthlyComparison(officeOnly) : Promise.resolve(state.monthlyComparison || []),
       hasSql && needsToday ? api.today(officeOnly) : Promise.resolve(state.today || emptyTodayPayload()),
-      supportsTransport && needsTransport ? api.transport(monthQuery) : Promise.resolve(state.transport || emptyTransportPayload()),
-      supportsCollection && needsCollection ? api.collection(monthQuery) : Promise.resolve(state.collection || emptyCollectionPayload()),
-      supportsDelivery && needsDelivery ? api.delivery(monthQuery) : Promise.resolve(state.delivery || emptyDeliveryPayload()),
+      needsTransport ? api.transport(monthQuery) : Promise.resolve(state.transport || emptyTransportPayload()),
+      needsCollection ? api.collection(monthQuery) : Promise.resolve(state.collection || emptyCollectionPayload()),
+      needsDelivery ? api.delivery(monthQuery) : Promise.resolve(state.delivery || emptyDeliveryPayload()),
       (needsLabor || needsWages) ? api.laborDirectory(officeOnly) : Promise.resolve(state.labor || { rows: [], count: 0 }),
       needsWages ? api.wages(wagesQuery) : Promise.resolve(state.wages),
       needsDownloads ? api.downloads(officeOnly) : Promise.resolve(state.downloads || []),

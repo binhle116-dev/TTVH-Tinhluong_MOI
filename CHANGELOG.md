@@ -4,6 +4,28 @@ Lich su thay doi chinh cua du an VNPost Dieu hanh san luong / TTVH-Tinhluong_MOI
 
 Ghi chu an toan: changelog nay khong ghi mat khau, server that, user SQL that, IP noi bo, Google Sheet ID that hoac du lieu nghiep vu that.
 
+## v0.5a.2i-transport-tab-open-fix
+
+* Moc: P5A.2i - Sua loi tab Van chuyen khong mo duoc
+* Ngay: 2026-06-08
+* Commit: `chua commit`
+* File chinh:
+  * `webapp/static/js/app.js`
+  * `tests/test_operations_service.py`
+  * `CHANGELOG.md`
+* Thay doi:
+  * Frontend khong con chan cung viec mo tab `transport`, `collection`, `delivery` chi vi metadata capability tam thoi chua khop.
+  * Khi nguoi dung mo cac tab nay, UI van goi API backend de nhan du lieu that hoac warning/empty-state ro rang.
+  * Bo sung test shape co du lieu cho `build_transport()` trong warehouse mode.
+  * Khong doi response JSON breaking, khong sua cong thuc tinh luong, khong sua don gia, khong sua schema.
+* Kiem tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: OK
+  * Smoke route: `/api/transport` khi chua dang nhap tra `401`, khong phai `404`.
+* Rui ro con lai:
+  * Neu capability metadata va alias van chua khop nghiep vu, tab se mo duoc nhung co the hien warning/empty-state thay vi so lieu.
+
 ## v0.5a.2h-transport-donvi-aliases
 
 * Moc: P5A.2h - Bo sung alias van chuyen theo DonVi thuc te
