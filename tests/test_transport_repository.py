@@ -3,6 +3,7 @@ from pathlib import Path
 import pandas as pd
 
 from webapp.repositories import transport_repository
+from webapp.utils.dataframe import normalize_text
 
 
 def test_transport_repository_import_and_month_helpers():
@@ -53,3 +54,16 @@ def test_transport_breakdowns_and_months(monkeypatch):
     assert by_driver[0]["driver_name"] in {"L1", "L2"}
     assert months == [5, 6]
     assert len(comparison) == 2
+
+
+def test_transport_office_aliases_include_real_donvi_variants():
+    aliases_530100 = transport_repository.office_aliases("530100", "transport_aliases")
+    aliases_536250 = transport_repository.office_aliases("536250", "transport_aliases")
+    aliases_537220 = transport_repository.office_aliases("537220", "transport_aliases")
+    aliases_535470 = transport_repository.office_aliases("535470", "transport_aliases")
+
+    assert normalize_text("TT KTVC") in aliases_530100
+    assert normalize_text("BĐ Hương Thủy") in aliases_536250
+    assert normalize_text("BĐ Phú Lộc") in aliases_537220
+    assert normalize_text("BĐ Phong Điền") in aliases_535470
+    assert normalize_text("BĐ KV HTA-QĐN") in aliases_535470

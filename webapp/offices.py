@@ -66,7 +66,7 @@ BUSINESS_OFFICES = {
         "sql_code": "535470",
         "labor_aliases": ["BCVH H\u01b0\u01a1ng Tr\u00e0", "B\u01b0u c\u1ee5c V\u1eadn h\u00e0nh H\u01b0\u01a1ng Tr\u00e0"],
         "collection_aliases": ["BCVH HÆ°Æ¡ng TrÃ "],
-        "transport_aliases": ["BCVH HÆ°Æ¡ng TrÃ ", "BÆ°u cá»¥c Váº­n hÃ nh HÆ°Æ¡ng TrÃ ", "BÆ°u cá»¥c váº­n hÃ nh HÆ°Æ¡ng TrÃ "],
+        "transport_aliases": ["BCVH HÆ°Æ¡ng TrÃ ", "BÆ°u cá»¥c Váº­n hÃ nh HÆ°Æ¡ng TrÃ ", "BÆ°u cá»¥c váº­n hÃ nh HÆ°Æ¡ng TrÃ ", "BĐ Phong Điền", "BĐ KV HTA-QĐN"],
     },
     "535790": {
         "code": "535790",
@@ -82,7 +82,7 @@ BUSINESS_OFFICES = {
         "sql_code": None,
         "labor_aliases": ["BCVH H\u01b0\u01a1ng Th\u1ee7y", "B\u01b0u c\u1ee5c V\u1eadn h\u00e0nh H\u01b0\u01a1ng Th\u1ee7y", "Ph\u01b0\u1eddng H\u01b0\u01a1ng Th\u1ee7y", "Ph\u01b0\u1eddng Ph\u00fa B\u00e0i", "X\u00e3 B\u00ecnh \u0110i\u1ec1n"],
         "collection_aliases": ["BCVH HÆ°Æ¡ng Thá»§y", "BCVH HÆ°Æ¡ng ThuyÌ‰"],
-        "transport_aliases": ["BCVH HÆ°Æ¡ng Thá»§y", "BCVH HÆ°Æ¡ng ThuyÌ‰", "BÆ°u cá»¥c Váº­n hÃ nh HÆ°Æ¡ng Thá»§y", "BÆ°u cá»¥c Váº­n hÃ nh HÆ°Æ¡ng ThuyÌ‰"],
+        "transport_aliases": ["BCVH HÆ°Æ¡ng Thá»§y", "BCVH HÆ°Æ¡ng ThuyÌ‰", "BÆ°u cá»¥c Váº­n hÃ nh HÆ°Æ¡ng Thá»§y", "BÆ°u cá»¥c Váº­n hÃ nh HÆ°Æ¡ng ThuyÌ‰", "BĐ Hương Thủy"],
     },
     "537015": {
         "code": "537015",
@@ -98,7 +98,7 @@ BUSINESS_OFFICES = {
         "sql_code": None,
         "labor_aliases": ["BCVH Ph\u00fa L\u1ed9c", "B\u01b0u c\u1ee5c V\u1eadn h\u00e0nh Ph\u00fa L\u1ed9c", "X\u00e3 Ph\u00fa L\u1ed9c"],
         "collection_aliases": ["BCVH PhÃº Lá»™c"],
-        "transport_aliases": ["BCVH PhÃº Lá»™c", "BÆ°u cá»¥c Váº­n hÃ nh PhÃº Lá»™c", "BÆ°u cá»¥c Váº­n hÃ nh PhuÌ LÃ´Ì£c"],
+        "transport_aliases": ["BCVH PhÃº Lá»™c", "BÆ°u cá»¥c Váº­n hÃ nh PhÃº Lá»™c", "BÆ°u cá»¥c Váº­n hÃ nh PhuÌ LÃ´Ì£c", "BĐ Phú Lộc"],
     },
     "530100": {
         "code": "530100",
@@ -106,7 +106,7 @@ BUSINESS_OFFICES = {
         "sql_code": "530100",
         "labor_aliases": ["KTC1 Hu\u1ebf 1", "BCKTC1", "BC KTC1 Hu\u1ebf", "B\u01b0u c\u1ee5c Khai th\u00e1c c\u1ea5p 1 Hu\u1ebf", "TRUNG T\u00c2M V\u1eacN H\u00c0NH"],
         "collection_aliases": ["KTC1 Huáº¿ 1"],
-        "transport_aliases": ["KTC1 Huáº¿ 1", "BC KTC1 Huáº¿", "BÆ°u cá»¥c Khai thÃ¡c cáº¥p 1 Huáº¿", "Äá»™i váº­n chuyá»ƒn - BÄ TP Huáº¿"],
+        "transport_aliases": ["KTC1 Huáº¿ 1", "BC KTC1 Huáº¿", "BÆ°u cá»¥c Khai thÃ¡c cáº¥p 1 Huáº¿", "Äá»™i váº­n chuyá»ƒn - BÄ TP Huáº¿", "TT KTVC"],
     },
 }
 

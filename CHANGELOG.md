@@ -4,6 +4,30 @@ Lich su thay doi chinh cua du an VNPost Dieu hanh san luong / TTVH-Tinhluong_MOI
 
 Ghi chu an toan: changelog nay khong ghi mat khau, server that, user SQL that, IP noi bo, Google Sheet ID that hoac du lieu nghiep vu that.
 
+## v0.5a.2h-transport-donvi-aliases
+
+* Moc: P5A.2h - Bo sung alias van chuyen theo DonVi thuc te
+* Ngay: 2026-06-08
+* Commit: `chua commit`
+* File chinh:
+  * `webapp/offices.py`
+  * `tests/test_transport_repository.py`
+  * `CHANGELOG.md`
+* Thay doi:
+  * Bo sung `transport_aliases` chac chan theo DonVi thuc te trong warehouse.
+  * Them `TT KTVC` cho `530100`.
+  * Them `BĐ Hương Thủy` cho `536250`.
+  * Them `BĐ Phú Lộc` cho `537220`.
+  * Them `BĐ Phong Điền` va `BĐ KV HTA-QĐN` cho `535470`.
+  * Khong gan `BĐ TT TH-PX` vi chua co can cu nghiep vu chac chan.
+  * Khong sua cong thuc tinh luong, khong sua don gia, khong sua schema.
+* Kiem tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: OK
+* Rui ro con lai:
+  * `BĐ TT TH-PX` van can xac nhan nghiep vu truoc khi gan vao BCVH cu the.
+
 ## v0.5a.2g-labor-ward-commune-mapping
 
 * Moc: P5A.2g - Bo sung mapping lao dong phuong/xa
