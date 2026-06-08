@@ -5,7 +5,7 @@ import pandas as pd
 from webapp.offices import OfficeConfig
 from webapp.services.filter_date_service import CURRENT_DATE, SHIFT_LABELS
 from webapp.services import dashboard_service
-from webapp.services.dashboard_service import build_daily, build_summary, normalize_dashboard_month
+from webapp.services.dashboard_service import build_daily, build_filters, build_summary, normalize_dashboard_month
 
 
 def _office() -> OfficeConfig:
@@ -88,3 +88,62 @@ def test_dashboard_service_wiring_and_summary_shape():
     finally:
         dashboard_service.CURRENT_DATE = CURRENT_DATE
         dashboard_service.SHIFT_LABELS = SHIFT_LABELS
+
+
+def test_build_filters_exposes_process_status_without_breaking_process_flags(monkeypatch):
+    monkeypatch.setattr(
+        dashboard_service,
+        "resolve_user_business_office",
+        lambda user, office: {"code": "530100", "name": "KTC1 Hue 1", "sql_code": "530100"},
+    )
+    monkeypatch.setattr(dashboard_service, "available_months_for_module", lambda office_code, module: [6])
+    monkeypatch.setattr(dashboard_service, "days_by_month_for_module", lambda office_code, module: {"6": [1, 2, 3]})
+    monkeypatch.setattr(
+        dashboard_service,
+        "process_status_for_office",
+        lambda office_code: (
+            {
+                "overview": "available",
+                "production": "available",
+                "transit": "available",
+                "transport": "available",
+                "collection": "empty",
+                "delivery": "empty",
+                "today": "available",
+                "wages": "available",
+                "labor": "available",
+            },
+            {
+                "transport": "Co du lieu Van chuyen",
+                "collection": "Chua co du lieu Thu gom",
+                "delivery": "Chua co du lieu Phat",
+            },
+        ),
+    )
+    monkeypatch.setattr(
+        dashboard_service,
+        "public_offices_for_user",
+        lambda user: [
+            {
+                "code": "530100",
+                "name": "KTC1 Hue 1",
+                "sql_code": "530100",
+                "processes": {"transport": True, "collection": False, "delivery": False},
+                "process_status": {"transport": "available", "collection": "empty", "delivery": "empty"},
+                "process_messages": {
+                    "transport": "Co du lieu Van chuyen",
+                    "collection": "Chua co du lieu Thu gom",
+                    "delivery": "Chua co du lieu Phat",
+                },
+            }
+        ],
+    )
+
+    payload = build_filters({"allowed_offices": ["530100"]}, office="530100", module="transport")
+
+    assert payload["processes"]["transport"] is True
+    assert payload["processes"]["collection"] is False
+    assert payload["process_status"]["transport"] == "available"
+    assert payload["process_status"]["collection"] == "empty"
+    assert payload["process_messages"]["delivery"] == "Chua co du lieu Phat"
+    assert payload["offices"][0]["process_status"]["transport"] == "available"

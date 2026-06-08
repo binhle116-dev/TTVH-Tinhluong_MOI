@@ -9,7 +9,7 @@ from ..repositories.dashboard_window_repository import fetch_item_detail_window,
 from ..repositories.metadata_repository import fetch_meta as repo_fetch_meta
 from ..repositories.production_repository import analysis_data as repo_analysis_data
 from ..services.filter_date_service import CURRENT_DATE, SHIFT_LABELS, apply_filters, month_label, normalize_month, normalize_shift
-from ..services.availability import available_months_for_module, days_by_month_for_module, public_offices_for_user
+from ..services.availability import available_months_for_module, days_by_month_for_module, process_status_for_office, public_offices_for_user
 
 
 def current_date():
@@ -39,6 +39,7 @@ def normalize_dashboard_shift(shift: str | None) -> str | None:
 def build_filters(user: dict, office: str | None = None, module: str | None = None) -> dict:
     business = resolve_user_business_office(user, office)
     months = available_months_for_module(business["code"], module)
+    process_status, process_messages = process_status_for_office(business["code"])
     sql_available = bool(business.get("sql_code"))
     labels = shift_labels()
     today = current_date()
@@ -49,6 +50,9 @@ def build_filters(user: dict, office: str | None = None, module: str | None = No
         "preferred_month": today.month if today.month in months else (months[-1] if months else None),
         "days_by_month": days_by_month_for_module(business["code"], module),
         "shifts": [{"code": code, "label": label} for code, label in labels.items()] if sql_available and module in {None, "overview", "production", "transit", "today", "wages", "downloads", "data"} else [],
+        "processes": {key: value == "available" for key, value in process_status.items()},
+        "process_status": process_status,
+        "process_messages": process_messages,
         "offices": public_offices_for_user(user),
     }
 

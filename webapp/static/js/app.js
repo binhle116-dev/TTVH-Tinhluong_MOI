@@ -214,7 +214,15 @@ function currentOfficeName() {
 }
 
 function currentOfficeProcesses() {
-  return currentOfficeMeta()?.processes || {};
+  return currentOfficeMeta()?.processes || state.filters?.processes || {};
+}
+
+function currentOfficeProcessStatus() {
+  return currentOfficeMeta()?.process_status || state.filters?.process_status || {};
+}
+
+function currentOfficeProcessMessages() {
+  return currentOfficeMeta()?.process_messages || state.filters?.process_messages || {};
 }
 
 function processLabel(module) {
@@ -389,13 +397,17 @@ function renderOfficeCapabilities() {
   const container = qs("officeCapabilityChips");
   const officeMeta = currentOfficeMeta();
   const processes = officeMeta?.processes || {};
+  const processStatus = officeMeta?.process_status || state.filters?.process_status || {};
+  const processMessages = officeMeta?.process_messages || state.filters?.process_messages || {};
   if (!container) return;
 
   container.innerHTML = MODULE_CAPABILITIES.map((module) => {
     const available = Boolean(processes[module]);
-    const css = available ? "available" : "unavailable";
-    const text = available ? "Sẵn dữ liệu" : "Chưa có nguồn";
-    return `<span class="capability-chip ${css}">${processLabel(module)} - ${text}</span>`;
+    const status = processStatus[module] || (available ? "available" : "unsupported");
+    const css = status === "available" ? "available" : "unavailable";
+    const text = status === "available" ? "Sẵn dữ liệu" : (status === "empty" ? "Chưa có dữ liệu" : "Chưa có nguồn");
+    const message = processMessages[module] || "";
+    return `<span class="capability-chip ${css}" title="${message}">${processLabel(module)} - ${text}</span>`;
   }).join("");
 }
 

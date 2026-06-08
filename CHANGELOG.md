@@ -4,6 +4,31 @@ Lich su thay doi chinh cua du an VNPost Dieu hanh san luong / TTVH-Tinhluong_MOI
 
 Ghi chu an toan: changelog nay khong ghi mat khau, server that, user SQL that, IP noi bo, Google Sheet ID that hoac du lieu nghiep vu that.
 
+## v0.5a.2j-operations-capability-metadata
+
+* Moc: P5A.2j - Dong bo capability metadata operations
+* Ngay: 2026-06-08
+* Commit: `chua commit`
+* File chinh:
+  * `webapp/services/availability.py`
+  * `webapp/services/dashboard_service.py`
+  * `webapp/static/js/app.js`
+  * `tests/test_dashboard_service.py`
+  * `CHANGELOG.md`
+* Thay doi:
+  * Bo sung `process_status` va `process_messages` khong breaking cho `/api/filters`.
+  * Giu nguyen field cu `processes` dang bool de frontend cu va code cu khong vo.
+  * Metadata operations gio phan biet `available`, `empty`, `unsupported` theo du lieu thuc te.
+  * Frontend dung metadata moi de hien thi chip trang thai ro hon, nhung khong dung metadata de chan tab operations.
+  * Khong sua cong thuc tinh luong, khong sua don gia, khong sua schema.
+* Kiem tra:
+  * `python -m py_compile webapp/main.py`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -m pytest tests`: OK
+  * Smoke route: `/api/filters`, `/api/transport`, `/api/collection`, `/api/delivery` khi chua dang nhap tra `401`.
+* Rui ro con lai:
+  * Metadata `available/empty` van dua tren thang du lieu sau loc office. Neu alias nghiep vu thay doi, trang thai co the doi theo cho du du lieu thuc te chua doi.
+
 ## v0.5a.2i-transport-tab-open-fix
 
 * Moc: P5A.2i - Sua loi tab Van chuyen khong mo duoc
