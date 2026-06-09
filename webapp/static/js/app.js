@@ -36,6 +36,8 @@ const state = {
   delivery: null,
   labor: null,
   attendance530100: { rows: [], warnings: [] },
+  attendance530100Status: null,
+  attendance530100History: [],
   attendance530100Labor: { rows: [], count: 0 },
   attendance530100DraftRows: [],
   attendance530100Year: String(new Date().getFullYear()),
@@ -237,6 +239,14 @@ function currentOfficeProcessMessages() {
 
 function canAccessAttendance530100() {
   return Boolean((state.auth?.offices || []).some((office) => office.code === "530100"));
+}
+
+function isAttendance530100Admin() {
+  return Boolean(state.auth?.is_admin);
+}
+
+function currentAttendance530100MonthKey() {
+  return `${state.attendance530100Year}-${String(state.attendance530100Month).padStart(2, "0")}`;
 }
 
 function processLabel(module) {
@@ -517,11 +527,12 @@ function renderFilterStatus() {
 
   if (state.activeModule === "attendance") {
     const payload = state.attendance530100 || { rows: [] };
+    const status = state.attendance530100Status?.status || payload.status || "DRAFT";
     qs("pageOfficeChip").textContent = "KTC1 HUẾ 1";
     qs("filterStatus").textContent = `Chấm công / Tháng ${String(state.attendance530100Month || "").padStart(2, "0")}/${state.attendance530100Year || ""}`;
     qs("filterStatusMeta").textContent = !canAccessAttendance530100()
       ? "Tài khoản hiện tại không có quyền dùng biểu chấm công 530100."
-      : `Đang có ${fmtNumber(payload.rows?.length || 0)} dòng chấm công nháp/lưu cho kỳ đang chọn.`;
+      : `Trạng thái ${status} • Đang có ${fmtNumber(payload.rows?.length || 0)} dòng chấm công nháp/lưu cho kỳ đang chọn.`;
     return;
   }
 
@@ -1502,22 +1513,34 @@ function renderAttendance530100() {
   const statusEl = qs("attendance530100Status");
   const tableEl = qs("attendance530100Table");
   const warningsEl = qs("attendance530100Warnings");
+  const historyEl = qs("attendance530100History");
   const yearEl = qs("attendanceYearFilter");
   const monthEl = qs("attendanceMonthFilter");
   const laborInfoEl = qs("attendanceLaborInfo");
   const exportBtn = qs("attendanceExportBtn");
+  const saveBtn = qs("attendanceSaveBtn");
+  const templateBtn = qs("attendanceTemplateBtn");
+  const addRowBtn = qs("attendanceAddRowBtn");
+  const lockBtn = qs("attendanceLockBtn");
+  const unlockBtn = qs("attendanceUnlockBtn");
+  const historyBtn = qs("attendanceHistoryBtn");
   if (!statusEl || !tableEl) return;
 
   if (!canAccessAttendance530100()) {
     statusEl.innerHTML = statusCard("Trạng thái", "Không có quyền", "Chỉ tài khoản được phân quyền bưu cục 530100 mới dùng được biểu này.", true);
     tableEl.innerHTML = `<tr><td colspan="10" class="empty-state">Tài khoản hiện tại không có quyền sử dụng chấm công 530100.</td></tr>`;
     warningsEl.innerHTML = "";
+    historyEl.innerHTML = "";
     return;
   }
 
   const labor = state.attendance530100Labor || { rows: [], count: 0 };
   const payload = state.attendance530100 || { rows: [], warnings: [] };
+  const statusPayload = state.attendance530100Status || {};
   const draftRows = state.attendance530100DraftRows || [];
+  const monthStatus = statusPayload.status || payload.status || "DRAFT";
+  const isLocked = monthStatus === "LOCKED";
+  const canAdmin = isAttendance530100Admin();
   const years = [2025, 2026, 2027, 2028];
   yearEl.innerHTML = years.map((year) => `<option value="${year}">${year}</option>`).join("");
   yearEl.value = state.attendance530100Year;
@@ -1528,25 +1551,44 @@ function renderAttendance530100() {
   monthEl.value = String(state.attendance530100Month);
   laborInfoEl.textContent = labor.warning || `Danh sách lao động 530100: ${fmtNumber(labor.count || 0)} người.`;
   exportBtn.href = `/api/attendance/530100/export?year=${encodeURIComponent(state.attendance530100Year)}&month=${encodeURIComponent(state.attendance530100Month)}`;
+  saveBtn.disabled = isLocked;
+  templateBtn.disabled = isLocked;
+  addRowBtn.disabled = isLocked;
+  lockBtn.disabled = isLocked || !canAdmin;
+  unlockBtn.disabled = !isLocked || !canAdmin;
+  historyBtn.disabled = false;
 
   statusEl.innerHTML = [
     statusCard("Bưu cục", "530100", "Chỉ áp dụng cho KTC1 Huế 1.", true),
     statusCard("Tháng làm việc", `Tháng ${String(state.attendance530100Month).padStart(2, "0")}/${state.attendance530100Year}`, "Có 3 ca cố định mỗi ngày."),
     statusCard("Lao động 530100", fmtNumber(labor.count || 0), labor.warning || "Nguồn danh sách lao động lấy từ service lao động hiện có."),
+    statusCard("Trạng thái", monthStatus, isLocked ? `Khóa bởi ${statusPayload.locked_by || payload.locked_by || "-"} lúc ${fmtDateTime(statusPayload.locked_at || payload.locked_at)}` : "Có thể chỉnh sửa và lưu."),
     statusCard("Dòng chấm công", fmtNumber(draftRows.length), `Đã lưu kỳ này: ${fmtNumber(payload.count || 0)} dòng.`),
   ].join("");
 
-  warningsEl.innerHTML = (payload.warnings || []).length
-    ? `<div class="message-box warn">${payload.warnings.map((item) => `<div>${item}</div>`).join("")}</div>`
-    : (labor.warning ? `<div class="message-box warn"><div>${labor.warning}</div></div>` : "");
+  const warningItems = [];
+  if (isLocked) {
+    warningItems.push("Tháng đang LOCKED. Chỉ được xem và xuất Excel.");
+  } else if (monthStatus === "UNLOCKED") {
+    warningItems.push(`Tháng đã được mở khóa. Lý do: ${statusPayload.unlock_reason || payload.unlock_reason || "Chưa có ghi chú"}`);
+  }
+  warningItems.push(...(payload.warnings || []));
+  if (payload.warning) warningItems.push(payload.warning);
+  if (labor.warning) warningItems.push(labor.warning);
+  warningsEl.innerHTML = warningItems.length
+    ? `<div class="message-box warn">${warningItems.map((item) => `<div>${item}</div>`).join("")}</div>`
+    : "";
+  historyEl.innerHTML = (state.attendance530100History || []).length
+    ? `<div class="status-box compact"><div class="panel-label">Lịch sử tháng ${currentAttendance530100MonthKey()}</div>${state.attendance530100History.slice(0, 6).map((item) => `<div class="muted">${fmtDateTime(item.timestamp)} • ${item.action} • ${item.user || "-"}${item.reason ? ` • ${item.reason}` : ""}</div>`).join("")}</div>`
+    : "";
 
   const employeeOptions = (labor.rows || []).map((row) => `<option value="${row.employee_key}">${row.employee_name}${row.employee_code ? ` • ${fmtHrmCode(row.employee_code, "")}` : ""}</option>`).join("");
   const leaderOptions = `<option value="">-- Chọn --</option>${(labor.rows || []).map((row) => `<option value="${row.employee_name}">${row.employee_name}</option>`).join("")}`;
   tableEl.innerHTML = draftRows.length ? draftRows.map((row, index) => `
     <tr data-row-index="${index}">
-      <td><input data-field="date" type="date" value="${row.date || ""}"></td>
+      <td><input data-field="date" type="date" value="${row.date || ""}" ${isLocked ? "disabled" : ""}></td>
       <td>
-        <select data-field="shift_code">
+        <select data-field="shift_code" ${isLocked ? "disabled" : ""}>
           <option value="CA1" ${row.shift_code === "CA1" ? "selected" : ""}>Ca 1</option>
           <option value="CA2" ${row.shift_code === "CA2" ? "selected" : ""}>Ca 2</option>
           <option value="CA3" ${row.shift_code === "CA3" ? "selected" : ""}>Ca 3</option>
@@ -1554,28 +1596,32 @@ function renderAttendance530100() {
       </td>
       <td>${row.shift_time || "-"}</td>
       <td>
-        <select data-field="employee_key">
+        <select data-field="employee_key" ${isLocked ? "disabled" : ""}>
           <option value="">-- Chọn lao động --</option>
           ${employeeOptions.replace(`value="${row.employee_key}"`, `value="${row.employee_key}" selected`)}
         </select>
       </td>
       <td>
-        <select data-field="role">
+        <select data-field="role" ${isLocked ? "disabled" : ""}>
           <option value="CA_TRUONG" ${row.role === "CA_TRUONG" ? "selected" : ""}>Ca trưởng</option>
           <option value="KTV" ${row.role === "KTV" ? "selected" : ""}>KTV</option>
         </select>
       </td>
       <td>
-        <select data-field="shift_leader_name">
+        <select data-field="shift_leader_name" ${isLocked ? "disabled" : ""}>
           ${leaderOptions.replace(`value="${row.shift_leader_name}"`, `value="${row.shift_leader_name}" selected`)}
         </select>
       </td>
-      <td><input data-field="quality_coefficient" type="number" min="0" max="1.2" step="0.1" value="${row.quality_coefficient ?? ""}"></td>
-      <td><input data-field="note" type="text" value="${row.note || ""}"></td>
+      <td><input data-field="quality_coefficient" type="number" min="0" max="1.2" step="0.1" value="${row.quality_coefficient ?? ""}" ${isLocked ? "disabled" : ""}></td>
+      <td><input data-field="note" type="text" value="${row.note || ""}" ${isLocked ? "disabled" : ""}></td>
       <td><span class="status-pill ${row.valid_status === "VALID" ? "ok" : (row.valid_status === "WARNING" ? "warn" : "error")}">${row.valid_status || "-"}</span><div class="table-secondary">${row.validation_message || ""}</div></td>
-      <td><button class="button ghost" type="button" data-action="delete-attendance-row" data-row-index="${index}">Xóa</button></td>
+      <td><button class="button ghost" type="button" data-action="delete-attendance-row" data-row-index="${index}" ${isLocked ? "disabled" : ""}>Xóa</button></td>
     </tr>
   `).join("") : `<tr><td colspan="10" class="empty-state">Chưa có dòng chấm công. Hãy tạo mẫu tháng hoặc thêm dòng mới.</td></tr>`;
+
+  if (isLocked) {
+    return;
+  }
 
   tableEl.querySelectorAll("input[data-field], select[data-field]").forEach((input) => {
     input.addEventListener("change", (event) => {
@@ -2127,6 +2173,7 @@ async function refreshData() {
         state.labor,
         state.attendance530100Labor,
         state.attendance530100,
+        state.attendance530100Status,
         state.wages,
         state.downloads,
         state.systemInfo,
@@ -2147,6 +2194,7 @@ async function refreshData() {
         (needsLabor || needsWages) ? api.laborDirectory(officeOnly) : Promise.resolve(state.labor || { rows: [], count: 0 }),
         needsAttendance ? api.attendance530100Labor() : Promise.resolve(state.attendance530100Labor || { rows: [], count: 0 }),
         needsAttendance ? api.attendance530100(buildQuery({ year: state.attendance530100Year, month: state.attendance530100Month })) : Promise.resolve(state.attendance530100 || { rows: [], warnings: [] }),
+        needsAttendance ? api.attendance530100Status(buildQuery({ month: currentAttendance530100MonthKey() })) : Promise.resolve(state.attendance530100Status || null),
         needsWages ? api.wages(wagesQuery) : Promise.resolve(state.wages),
         needsDownloads ? api.downloads(officeOnly) : Promise.resolve(state.downloads || []),
         api.systemInfo(officeOnly),
@@ -2156,6 +2204,7 @@ async function refreshData() {
       ]);
 
       if (needsAttendance) {
+        state.attendance530100 = { ...(state.attendance530100 || {}), ...(state.attendance530100Status || {}) };
         state.attendance530100DraftRows = [...(state.attendance530100?.rows || [])];
         normalizeAttendance530100DraftRows();
       }
@@ -2272,7 +2321,43 @@ function bindEvents() {
       });
     });
 
+    qs("attendanceHistoryBtn").addEventListener("click", async () => {
+      await runGuarded(async () => {
+        const payload = await api.attendance530100History(buildQuery({ month: currentAttendance530100MonthKey() }));
+        state.attendance530100History = payload.rows || [];
+        renderAttendance530100();
+      });
+    });
+
+    qs("attendanceLockBtn").addEventListener("click", async () => {
+      await runGuarded(async () => {
+        if (!window.confirm(`Khóa tháng ${currentAttendance530100MonthKey()}? Sau khi khóa sẽ không lưu/chỉnh sửa được.`)) return;
+        const payload = await api.lockAttendance530100({ month: currentAttendance530100MonthKey() });
+        state.attendance530100Status = payload;
+        await refreshData();
+        showToast("Đã khóa tháng chấm công.", "success");
+      });
+    });
+
+    qs("attendanceUnlockBtn").addEventListener("click", async () => {
+      await runGuarded(async () => {
+        const reason = window.prompt(`Nhập lý do mở khóa tháng ${currentAttendance530100MonthKey()}:`, "");
+        if (reason == null) return;
+        if (!String(reason).trim()) {
+          throw new Error("Phải nhập lý do mở khóa.");
+        }
+        const payload = await api.unlockAttendance530100({ month: currentAttendance530100MonthKey(), reason });
+        state.attendance530100Status = payload;
+        await refreshData();
+        showToast("Đã mở khóa tháng chấm công.", "success");
+      });
+    });
+
     qs("attendanceAddRowBtn").addEventListener("click", () => {
+      if ((state.attendance530100Status?.status || state.attendance530100?.status) === "LOCKED") {
+        showToast("Tháng đang LOCKED, không thể thêm dòng.");
+        return;
+      }
       const month = String(state.attendance530100Month).padStart(2, "0");
       state.attendance530100DraftRows.push({
         date: `${state.attendance530100Year}-${month}-01`,
@@ -2296,6 +2381,9 @@ function bindEvents() {
 
     qs("attendanceSaveBtn").addEventListener("click", async () => {
       await runGuarded(async () => {
+        if ((state.attendance530100Status?.status || state.attendance530100?.status) === "LOCKED") {
+          throw new Error("Tháng chấm công đang LOCKED, không thể lưu.");
+        }
         normalizeAttendance530100DraftRows();
         if ((state.attendance530100DraftRows || []).some((row) => row.valid_status === "ERROR")) {
           throw new Error("Bảng chấm công còn dòng chưa hợp lệ, chưa thể lưu.");
@@ -2307,6 +2395,7 @@ function bindEvents() {
           rows: state.attendance530100DraftRows,
         });
         state.attendance530100 = payload;
+        state.attendance530100Status = payload;
         state.attendance530100DraftRows = [...(payload.rows || [])];
         normalizeAttendance530100DraftRows();
         renderAttendance530100();

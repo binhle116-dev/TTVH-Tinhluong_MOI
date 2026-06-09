@@ -78,8 +78,28 @@ export const api = {
   attendance530100(query = "") {
     return requestJson(`/api/attendance/530100${query}`);
   },
+  attendance530100Status(query = "") {
+    return requestJson(`/api/attendance/530100/status${query}`);
+  },
+  attendance530100History(query = "") {
+    return requestJson(`/api/attendance/530100/history${query}`);
+  },
   saveAttendance530100(payload) {
     return requestJson("/api/attendance/530100", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  },
+  lockAttendance530100(payload) {
+    return requestJson("/api/attendance/530100/lock", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  },
+  unlockAttendance530100(payload) {
+    return requestJson("/api/attendance/530100/unlock", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),

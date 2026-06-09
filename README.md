@@ -36,12 +36,37 @@ He thong co them module rieng `Chấm công 530100`:
   - `KTV`: tu `0.7` den `1.0`
 - khong sua logic tinh luong, khong sua don gia, khong sua schema warehouse
 
+Storage:
+
+- `data/app_data/attendance_530100/attendance_530100.json`
+- backup truoc moi lan save tai `data/app_data/attendance_530100/backups/`
+- backup filename co microseconds, khong ghi de du luu lien tuc
+- support soft migration tu `temp/attendance_530100/attendance_530100.json`
+- trang thai thang: `DRAFT`, `LOCKED`, `UNLOCKED`
+- chi admin duoc khoa/mo khoa
+
+Script kiem tra:
+
+```powershell
+.\scripts\check_attendance_530100_data.ps1
+```
+
+Archive legacy:
+
+```powershell
+.\scripts\archive_legacy_attendance_530100.ps1 -DryRun
+```
+
 API:
 
 - `/api/attendance/530100/labor`
 - `/api/attendance/530100/template`
 - `/api/attendance/530100`
 - `/api/attendance/530100/export`
+- `/api/attendance/530100/status`
+- `/api/attendance/530100/lock`
+- `/api/attendance/530100/unlock`
+- `/api/attendance/530100/history`
 
 ## Prerequisites
 

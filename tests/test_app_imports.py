@@ -73,3 +73,11 @@ def test_operations_health_cli_script_exists():
 
     repo_root = Path(__file__).resolve().parents[1]
     assert (repo_root / "scripts/check_operations_health_cli.ps1").exists()
+
+
+def test_attendance_530100_check_script_exists():
+    from pathlib import Path
+
+    repo_root = Path(__file__).resolve().parents[1]
+    assert (repo_root / "scripts/check_attendance_530100_data.ps1").exists()
+    assert (repo_root / "scripts/archive_legacy_attendance_530100.ps1").exists()

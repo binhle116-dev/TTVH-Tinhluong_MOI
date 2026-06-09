@@ -12,8 +12,12 @@ from ..services.attendance_530100_service import (
     ensure_attendance_530100_access,
     export_attendance_530100,
     get_attendance_530100,
+    get_attendance_530100_history,
     get_attendance_530100_labor,
+    get_attendance_530100_status,
+    lock_attendance_530100_month,
     save_attendance_530100,
+    unlock_attendance_530100_month,
 )
 
 
@@ -25,6 +29,15 @@ class Attendance530100SavePayload(BaseModel):
     year: int
     month: int
     rows: list[dict]
+
+
+class Attendance530100MonthPayload(BaseModel):
+    month: str
+
+
+class Attendance530100UnlockPayload(BaseModel):
+    month: str
+    reason: str
 
 
 @router.get("/api/attendance/530100/labor")
@@ -55,12 +68,36 @@ def api_attendance_530100(
     return get_attendance_530100(year=year, month=month, date_from=date_from, date_to=date_to)
 
 
+@router.get("/api/attendance/530100/status")
+def api_attendance_530100_status(month: str = Query(...), user: dict = Depends(require_auth)) -> dict:
+    ensure_attendance_530100_access(user)
+    return get_attendance_530100_status(month)
+
+
+@router.get("/api/attendance/530100/history")
+def api_attendance_530100_history(month: str = Query(...), user: dict = Depends(require_auth)) -> dict:
+    ensure_attendance_530100_access(user)
+    return get_attendance_530100_history(month)
+
+
 @router.post("/api/attendance/530100")
 def api_save_attendance_530100(payload: Attendance530100SavePayload, user: dict = Depends(require_auth)) -> dict:
     ensure_attendance_530100_access(user)
     if payload.office_code != ATTENDANCE_OFFICE_CODE:
         raise HTTPException(status_code=400, detail="office_code phai la 530100")
-    return save_attendance_530100(payload.year, payload.month, payload.rows)
+    return save_attendance_530100(payload.year, payload.month, payload.rows, user=user)
+
+
+@router.post("/api/attendance/530100/lock")
+def api_lock_attendance_530100(payload: Attendance530100MonthPayload, user: dict = Depends(require_auth)) -> dict:
+    ensure_attendance_530100_access(user)
+    return lock_attendance_530100_month(payload.month, user)
+
+
+@router.post("/api/attendance/530100/unlock")
+def api_unlock_attendance_530100(payload: Attendance530100UnlockPayload, user: dict = Depends(require_auth)) -> dict:
+    ensure_attendance_530100_access(user)
+    return unlock_attendance_530100_month(payload.month, payload.reason, user)
 
 
 @router.get("/api/attendance/530100/export")
@@ -77,3 +114,4 @@ def api_export_attendance_530100(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         background=BackgroundTask(lambda path=file_path: path.unlink(missing_ok=True)),
     )
+

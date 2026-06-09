@@ -138,6 +138,35 @@ http://10.47.33.10:8501/api/system/operations-health
 - runtime webapp
 - warehouse va row count bang chinh
 - rebuild log moi nhat
+
+## 7a. Kiem tra cham cong 530100
+
+Storage on dinh cua module cham cong:
+
+- `data/app_data/attendance_530100/attendance_530100.json`
+- backup auto: `data/app_data/attendance_530100/backups/`
+- backup file co microseconds de tranh ghi de khi luu lien tuc
+
+Kiem tra nhanh:
+
+```powershell
+.\scripts\check_attendance_530100_data.ps1
+```
+
+Archive legacy an toan:
+
+```powershell
+.\scripts\archive_legacy_attendance_530100.ps1 -DryRun
+.\scripts\archive_legacy_attendance_530100.ps1
+```
+
+Quy tac van hanh:
+
+- user buu cuc `530100` duoc nhap va luu
+- chi `admin` duoc `LOCK` / `UNLOCK`
+- thang `LOCKED` chi cho xem va xuat Excel
+- `UNLOCK` bat buoc co ly do
+- khong xoa tay file legacy trong `temp`, dung script archive
 - backup log moi nhat
 - Task Scheduler
 - thu muc `logs`, `backups/operational`

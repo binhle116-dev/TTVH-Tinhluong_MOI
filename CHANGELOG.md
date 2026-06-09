@@ -4,6 +4,56 @@ Lich su thay doi chinh cua du an VNPost Dieu hanh san luong / TTVH-Tinhluong_MOI
 
 Ghi chu an toan: changelog nay khong ghi mat khau, server that, user SQL that, IP noi bo, Google Sheet ID that hoac du lieu nghiep vu that.
 
+## v0.5a.11b-attendance-530100-backup-archive
+
+* Moc: P5A.11b - Hoan thien backup va archive du lieu cham cong 530100
+* Ngay: 2026-06-09
+* Commit: `chua commit`
+* File chinh:
+  * `webapp/repositories/attendance_530100_repository.py`
+  * `scripts/archive_legacy_attendance_530100.ps1`
+  * `scripts/check_attendance_530100_data.ps1`
+  * `tests/test_attendance_530100_repository.py`
+  * `tests/test_attendance_530100_service.py`
+  * `tests/test_app_imports.py`
+  * `docs/ATTENDANCE_530100_RUNBOOK.md`
+  * `docs/RUNBOOK_LAN_OPERATION.md`
+  * `README.md`
+  * `CHANGELOG.md`
+* Thay doi:
+  * Backup cham cong 530100 dung timestamp co microseconds de tranh ghi de khi luu lien tuc.
+  * Them script archive legacy temp co `-DryRun`, `-Force`, log rieng va copy an toan truoc khi di chuyen.
+  * Script check attendance hien them thong tin legacy/archive/backup moi nhat/canh bao.
+  * Them test export workbook Excel va test backup khong ghi de.
+  * Khong noi module cham cong sang payroll/luong.
+  * Khong sua logic nghiep vu, khong sua cong thuc, khong sua don gia, khong sua schema.
+
+## v0.5a.11a-attendance-530100-stable-storage
+
+* Moc: P5A.11a - On dinh du lieu cham cong 530100
+* Ngay: 2026-06-09
+* Commit: `chua commit`
+* File chinh:
+  * `webapp/repositories/attendance_530100_repository.py`
+  * `webapp/services/attendance_530100_service.py`
+  * `webapp/routers/attendance_530100.py`
+  * `webapp/static/index.html`
+  * `webapp/static/js/api.js`
+  * `webapp/static/js/app.js`
+  * `scripts/check_attendance_530100_data.ps1`
+  * `docs/ATTENDANCE_530100_RUNBOOK.md`
+  * `docs/RUNBOOK_LAN_OPERATION.md`
+  * `README.md`
+  * `.gitignore`
+* Thay doi:
+  * Chuyen storage cham cong 530100 tu `temp/` sang `data/app_data/attendance_530100/attendance_530100.json`.
+  * Them soft migration tu file legacy neu storage moi chua ton tai.
+  * Backup JSON truoc moi lan save, giu toi da 30 file.
+  * Them trang thai thang `DRAFT`, `LOCKED`, `UNLOCKED` va lich su thao tac.
+  * Them API status / lock / unlock / history cho module cham cong 530100.
+  * Frontend attendance hien badge trang thai, cho khoa/mo khoa/xem lich su, va khoa chinh sua khi thang `LOCKED`.
+  * Khong sua logic nghiep vu, khong sua cong thuc luong, khong sua don gia, khong sua schema.
+
 ## v0.5a.12c-office-name-unicode-fix
 
 * Moc: P5A.12c - Sua triet de ten buu cuc Unicode trong warehouse meta.office

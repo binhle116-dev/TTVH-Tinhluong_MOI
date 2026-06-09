@@ -1,5 +1,8 @@
 # Large/internal data
 data/
+data/app_data/attendance_530100/*.json
+data/app_data/attendance_530100/backups/*.json
+data/app_data/attendance_530100/*.log
 backup/
 backups/
 exports/
