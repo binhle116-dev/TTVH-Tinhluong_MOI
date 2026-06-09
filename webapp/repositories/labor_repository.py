@@ -9,6 +9,7 @@ from ..config import LABOR_FILE, WAREHOUSE_DB_NAME
 from ..db import run_local_sql, warehouse_ready
 from ..utils.cache import CACHE_TTL_SECONDS, LABOR_CACHE
 from ..utils.dataframe import clean_cell_text, clean_phone_text
+from ..utils.office_names import normalize_office_name
 
 
 def fetch_labor_directory_warehouse_frame() -> pd.DataFrame:
@@ -63,6 +64,11 @@ def cached_labor_directory(
 
         frame = fetch_labor_directory_warehouse_frame()
         if not frame.empty:
+            frame["office_code"] = frame["office_code"].fillna("").astype(str).str.strip()
+            frame["office_name"] = frame.apply(
+                lambda row: normalize_office_name(row.get("office_code", ""), row.get("office_name", "")),
+                axis=1,
+            )
             frame["employee_code"] = frame["employee_code"].map(normalize_hrm_code)
             frame["employee_key"] = frame.apply(
                 lambda row: labor_employee_key(row.get("employee_code", ""), row.get("employee_name", ""), row.get("office_code", "")),

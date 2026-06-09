@@ -69,6 +69,22 @@ export const api = {
   laborDirectory(query = "") {
     return requestJson(`/api/labor-directory${query}`);
   },
+  attendance530100Labor() {
+    return requestJson("/api/attendance/530100/labor");
+  },
+  attendance530100Template(query = "") {
+    return requestJson(`/api/attendance/530100/template${query}`);
+  },
+  attendance530100(query = "") {
+    return requestJson(`/api/attendance/530100${query}`);
+  },
+  saveAttendance530100(payload) {
+    return requestJson("/api/attendance/530100", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  },
   downloads(query = "") {
     return requestJson(`/api/downloads${query}`);
   },
@@ -77,6 +93,9 @@ export const api = {
   },
   dataStatus(query = "") {
     return requestJson(`/api/data-status${query}`);
+  },
+  operationsHealth() {
+    return requestJson("/api/system/operations-health");
   },
   wages(query = "") {
     return requestJson(`/api/wages${query}`);

@@ -4,6 +4,428 @@ Lich su thay doi chinh cua du an VNPost Dieu hanh san luong / TTVH-Tinhluong_MOI
 
 Ghi chu an toan: changelog nay khong ghi mat khau, server that, user SQL that, IP noi bo, Google Sheet ID that hoac du lieu nghiep vu that.
 
+## v0.5a.12c-office-name-unicode-fix
+
+* Moc: P5A.12c - Sua triet de ten buu cuc Unicode trong warehouse meta.office
+* Ngay: 2026-06-09
+* Commit: `chua commit`
+* File chinh:
+  * `webapp/utils/office_names.py`
+  * `webapp/offices.py`
+  * `webapp/repositories/warehouse_repository.py`
+  * `webapp/repositories/labor_repository.py`
+  * `webapp/services/attendance_530100_service.py`
+  * `scripts/rebuild_warehouse.py`
+  * `scripts/fix_office_names_unicode.py`
+  * `scripts/fix_office_names_unicode.ps1`
+  * `scripts/check_office_names_encoding.py`
+  * `scripts/check_office_names_encoding.ps1`
+  * `tests/test_office_name_encoding.py`
+  * `README.md`
+  * `docs/RUNBOOK_LAN_OPERATION.md`
+  * `CHANGELOG.md`
+* Thay doi:
+  * Xac dinh loi nam trong du lieu warehouse `meta.office.office_name`, khong phai do font va khong phai do frontend.
+  * Them mapping ten buu cuc Unicode chuan theo `office_code`.
+  * Them script sua nhanh du lieu hien tai trong `meta.office`.
+  * Sua rebuild warehouse de khi ghi `meta.office` va cac frame co `office_code`/`office_name` thi luon ep ve ten chuan.
+  * Chuan hoa cac response office metadata ve ten Unicode dung theo mapping.
+  * Font `Times New Roman` giu nguyen.
+  * Khong sua logic nghiep vu, khong sua cong thuc, khong sua luong, khong sua don gia, khong sua schema.
+* Kiem tra:
+  * `python -m pytest tests`: `108 passed, 2 warnings`
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `.\.venv\Scripts\python.exe scripts\fix_office_names_unicode.py`: OK
+  * `.\scripts\check_office_names_encoding.ps1`: `Office names Unicode: CLEAN`
+  * `.\scripts\run_rebuild_warehouse_logged.ps1`: OK, `meta.office: 7 rows`, `ExitCode  : 0`
+* Rui ro con lai:
+  * Mot so chuoi mojibake giao dien/noi dung cu van con ton tai o cac phan text khac; mốc nay chi sua ten buu cuc theo mapping chuan.
+
+## v0.5a.12b-times-new-roman-font-policy
+
+* Moc: P5A.12b - Chuyen font chuan toan webapp sang Times New Roman
+* Ngay: 2026-06-09
+* Commit: `chua commit`
+* File chinh:
+  * `webapp/static/styles.css`
+  * `webapp/static/index.html`
+  * `tests/test_font_policy.py`
+  * `README.md`
+  * `docs/RUNBOOK_LAN_OPERATION.md`
+  * `CHANGELOG.md`
+* Thay doi:
+  * Doi font chuan UI toan webapp tu `Arial` sang `Times New Roman`.
+  * Giu mot bien font duy nhat: `--app-font-family: "Times New Roman", Times, serif;`.
+  * Tiep tuc ep moi khai bao giao dien dung `font-family: var(--app-font-family)`.
+  * Khong dung Google Fonts, CDN font hay file font rieng.
+  * Cap nhat test policy de fail neu con `Arial`, `Roboto`, `Inter`, `Segoe UI` hoac `font-family` ngoai bien chuan.
+  * Khong sua logic nghiep vu, khong sua cong thuc, khong sua luong, khong sua don gia, khong sua schema.
+* Kiem tra:
+  * `python -m pytest tests`: `103 passed, 2 warnings`
+  * `python -c "import webapp.main; print('import ok')"`: OK
+* Rui ro con lai:
+  * Repo van con mot so chuoi mojibake cu trong giao dien; mốc nay khong xu ly encoding/noi dung.
+
+## v0.5a.12-font-policy
+
+* Moc: P5A.12 - Chuan hoa font chu toan webapp
+* Ngay: 2026-06-09
+* Commit: `chua commit`
+* File chinh:
+  * `webapp/static/index.html`
+  * `webapp/static/khl.html`
+  * `webapp/static/styles.css`
+  * `webapp/static/app.js`
+  * `tests/test_font_policy.py`
+  * `README.md`
+  * `docs/RUNBOOK_LAN_OPERATION.md`
+  * `CHANGELOG.md`
+* Thay doi:
+  * Chuan hoa font giao dien ve duy nhat `Arial`.
+  * Them CSS variable chuan `--app-font-family: Arial, sans-serif;`.
+  * Loai bo Google Fonts khoi `index.html` va `khl.html`.
+  * Chuyen cac khai bao `font-family` con lai sang `var(--app-font-family)`.
+  * Bo sung test policy de chan `font-family` ngoai chuan va link font ben ngoai.
+  * Khong sua logic nghiep vu, khong sua cong thuc, khong sua luong, khong sua don gia, khong sua schema.
+* Kiem tra:
+  * `python -m pytest tests`: `102 passed, 2 warnings`
+  * `python -c "import webapp.main; print('import ok')"`: OK
+* Rui ro con lai:
+  * `webapp/static/app.js` la file frontend cu; da duoc chuan hoa font de khong vo test policy, nhung van nen tranh mo rong them logic o file nay.
+
+## v0.5a.11-attendance-530100
+
+* Moc: P5A.11 - Bieu cham cong KTC1 530100
+* Ngay: 2026-06-09
+* Commit: `chua commit`
+* File chinh:
+  * `webapp/repositories/attendance_530100_repository.py`
+  * `webapp/services/attendance_530100_service.py`
+  * `webapp/routers/attendance_530100.py`
+  * `webapp/main.py`
+  * `webapp/static/index.html`
+  * `webapp/static/js/api.js`
+  * `webapp/static/js/app.js`
+  * `tests/test_attendance_530100_service.py`
+  * `tests/test_smoke_routes.py`
+  * `tests/test_app_imports.py`
+  * `README.md`
+  * `docs/RUNBOOK_LAN_OPERATION.md`
+  * `CHANGELOG.md`
+* Thay doi:
+  * Them module `Chấm công KTC1 - 530100`, chi ap dung cho buu cuc `530100`.
+  * Lay danh sach lao dong tu nguon lao dong hien co, khong viet trung logic doc lao dong.
+  * Them 3 ca co dinh `CA1`, `CA2`, `CA3`.
+  * Them 2 vai tro `CA_TRUONG` va `KTV`.
+  * Them validation he so chat luong:
+    * `CA_TRUONG`: toi da `1.2`
+    * `KTV`: tu `0.7` den `1.0`
+  * Them API:
+    * `GET /api/attendance/530100/labor`
+    * `GET /api/attendance/530100/template`
+    * `GET /api/attendance/530100`
+    * `POST /api/attendance/530100`
+    * `GET /api/attendance/530100/export`
+  * Du lieu cham cong duoc luu noi bo trong `temp/attendance_530100/attendance_530100.json`.
+  * Khong sua logic tinh luong, khong sua don gia, khong sua schema warehouse.
+* Kiem tra:
+  * `python -m pytest tests`: `99 passed, 2 warnings`
+  * `python -c "import webapp.main; print('import ok')"`: OK
+* Rui ro con lai:
+  * Chua co test giao dien trinh duyet cho man hinh cham cong.
+  * Du lieu cham cong hien tai la storage JSON noi bo, chua co co che dong bo vao nghiep vu luong.
+
+## v0.5a.9b-operations-health-log-parser-sync
+
+* Moc: P5A.9b - Dong bo parser Health Check voi log rebuild/backup
+* Ngay: 2026-06-09
+* Commit: `chua commit`
+* File chinh:
+  * `webapp/services/operations_health_service.py`
+  * `scripts/check_operations_health_cli.ps1`
+  * `tests/test_operations_health_service.py`
+  * `docs/RUNBOOK_LAN_OPERATION.md`
+  * `README.md`
+  * `CHANGELOG.md`
+* Thay doi:
+  * Sua parser Operations Health de doc dung log rebuild/backup moi nhat voi format thuc te `ExitCode  : 0`, `Status    : SUCCESS`, `FinishedAt: ...`, `Duration  : ...`.
+  * Bo sung doc log an toan theo nhieu encoding, bao gom truong hop log UTF-16 co ky tu NUL.
+  * Backup health uu tien nhan `SUCCESS` khi log `ExitCode  : 0` va backup co `warehouse_table_counts.json` status `SUCCESS`.
+  * Khong bo auth khoi `/api/system/operations-health`.
+  * Khong sua logic nghiep vu, khong sua cong thuc, khong sua luong, khong sua don gia, khong sua schema.
+* Kiem tra:
+  * `python -m pytest tests`: `95 passed, 1 warning`
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -c "from webapp.services.operations_health_service import build_operations_health; print('health import ok')"`: OK
+  * `powershell -ExecutionPolicy Bypass -File .\\scripts\\check_operations_health_cli.ps1`: OK, summary `Status: OK`
+  * `powershell -ExecutionPolicy Bypass -File .\\scripts\\check_operations_health_cli.ps1 -Json`: OK, payload `status: OK`
+* Rui ro con lai:
+  * Neu format log van hanh thay doi tiep, parser health se can cap nhat theo format moi thay vi doan mo ta chung chung.
+
+## v0.5a.9a-operations-health-cli
+
+* Moc: P5A.9a - Script CLI kiem tra Operations Health
+* Ngay: 2026-06-09
+* Commit: `chua commit`
+* File chinh:
+  * `scripts/check_operations_health_cli.ps1`
+  * `docs/RUNBOOK_LAN_OPERATION.md`
+  * `README.md`
+  * `tests/test_app_imports.py`
+  * `CHANGELOG.md`
+* Thay doi:
+  * Them script `scripts/check_operations_health_cli.ps1` de admin kiem tra Operations Health tu PowerShell ma khong can HTTP login.
+  * Script goi truc tiep `build_operations_health()`, ho tro `-Json`, tao log `logs/operations_health_cli_YYYYMMDD_HHMMSS.log`, va khong in secrets.
+  * Khong bo auth khoi `/api/system/operations-health`.
+  * Khong sua logic webapp, khong sua cong thuc, khong sua luong, khong sua don gia, khong sua schema.
+* Kiem tra:
+  * `python -m pytest tests`: `92 passed, 1 warning`
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -c "from webapp.services.operations_health_service import build_operations_health; print('health import ok')"`: OK
+* Rui ro con lai:
+  * Script CLI van phu thuoc vao moi truong runtime Windows/warehouse thuc te; khi mot thanh phan khong doc duoc, service se tra `WARNING/UNKNOWN`.
+
+## v0.5a.9-operations-health-check
+
+* Moc: P5A.9 - Bo sung Health Check van hanh
+* Ngay: 2026-06-09
+* Commit: `chua commit`
+* File chinh:
+  * `webapp/services/operations_health_service.py`
+  * `webapp/routers/system.py`
+  * `webapp/static/index.html`
+  * `webapp/static/js/api.js`
+  * `webapp/static/js/app.js`
+  * `tests/test_operations_health_service.py`
+  * `tests/test_smoke_routes.py`
+  * `docs/RUNBOOK_LAN_OPERATION.md`
+  * `docs/WAREHOUSE_REBUILD_RUNBOOK.md`
+  * `docs/OPERATIONAL_BACKUP_RUNBOOK.md`
+  * `README.md`
+  * `CHANGELOG.md`
+* Thay doi:
+  * Them endpoint `/api/system/operations-health` de tong hop runtime, warehouse, rebuild log, backup log, Task Scheduler va tools/filesystem.
+  * Them giao dien `Health Check van hanh` trong tab `Trang thai du lieu`.
+  * Endpoint/UI chi hien thi metadata an toan; khong tra ve secret, connection string day du hay noi dung `.env`.
+  * Khong sua logic nghiep vu, khong sua cong thuc, khong sua luong, khong sua don gia, khong sua schema.
+* Kiem tra:
+  * `python -m pytest tests`: `91 passed, 1 warning`
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -c "from webapp.services.operations_health_service import build_operations_health; print('health import ok')"`: OK
+* Rui ro con lai:
+  * Trang thai Task Scheduler va warehouse van phu thuoc may van hanh Windows/SQL thuc te; khi khong doc duoc se tra `WARNING/UNKNOWN` thay vi crash.
+
+## v0.5a.8a-backup-warehouse-counts-fix
+
+* Moc: P5A.8a - Sua loi tao `warehouse_table_counts.json`
+* Ngay: 2026-06-09
+* Commit: `chua commit`
+* File chinh:
+  * `scripts/run_backup_operational_logged.ps1`
+  * `scripts/check_backup_operational_logs.ps1`
+  * `docs/OPERATIONAL_BACKUP_RUNBOOK.md`
+  * `docs/RUNBOOK_LAN_OPERATION.md`
+  * `CHANGELOG.md`
+* Thay doi:
+  * Bo `python -c` inline phuc tap trong script backup operational va thay bang file Python tam `_warehouse_counts_export.py` trong thu muc backup timestamp.
+  * Sua danh gia trang thai log backup: `FAILED` khi co `SyntaxError`/`POWERSHELL ERROR`/`ExitCode != 0`; `WARNING` khi backup file OK nhung warehouse counts co canh bao; `SUCCESS` khi tao duoc `warehouse_table_counts.json` va `ExitCode  : 0`.
+  * Khong sua logic webapp, khong sua cong thuc, khong sua luong, khong sua don gia, khong sua schema.
+* Kiem tra:
+  * `python -m pytest tests`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -c "import scripts.rebuild_warehouse; print('rebuild import ok')"`: OK
+* Rui ro con lai:
+  * Backup van phu thuoc warehouse runtime thuc te; script nay chi sua co che export counts va log status cho dung.
+
+## v0.5a.8-operational-backup
+
+* Moc: P5A.8 - Backup van hanh co log
+* Ngay: 2026-06-09
+* Commit: `chua commit`
+* File chinh:
+  * `scripts/run_backup_operational_logged.ps1`
+  * `scripts/check_backup_operational_logs.ps1`
+  * `scripts/register_backup_operational_task.ps1`
+  * `scripts/unregister_backup_operational_task.ps1`
+  * `scripts/check_backup_operational_task.ps1`
+  * `.gitignore`
+  * `docs/OPERATIONAL_BACKUP_RUNBOOK.md`
+  * `docs/RUNBOOK_LAN_OPERATION.md`
+  * `README.md`
+  * `CHANGELOG.md`
+  * `tests/test_app_imports.py`
+* Thay doi:
+  * Tao script backup operational co log, backup timestamp, manifest va co gang xuat `warehouse_table_counts.json` neu warehouse runtime san sang.
+  * Tao script check log backup va script dang ky/kiem tra/go Scheduled Task `TTVH Operational Backup`.
+  * Bo sung runbook backup va cap nhat README, runbook LAN, `.gitignore`.
+  * Khong sua logic webapp, khong sua cong thuc, khong sua luong, khong sua don gia, khong sua schema.
+* Kiem tra:
+  * `python -m pytest tests`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -c "import scripts.rebuild_warehouse; print('rebuild import ok')"`: OK
+* Rui ro con lai:
+  * Backup warehouse trong buoc nay uu tien metadata/counts an toan. Neu can `.bak` day du thi phai bo sung quy trinh DB backup rieng phu hop voi moi truong SQL Server.
+
+## v0.5a.7a-rebuild-wrapper-stderr-fix
+
+* Moc: P5A.7a - Sua wrapper rebuild coi Python warning/stderr la loi
+* Ngay: 2026-06-09
+* Commit: `chua commit`
+* File chinh:
+  * `scripts/run_rebuild_warehouse_logged.ps1`
+  * `scripts/check_rebuild_warehouse_logs.ps1`
+  * `scripts/rebuild_warehouse.py`
+  * `docs/WAREHOUSE_REBUILD_RUNBOOK.md`
+  * `docs/RUNBOOK_LAN_OPERATION.md`
+  * `CHANGELOG.md`
+* Thay doi:
+  * Sua wrapper PowerShell de tam thoi dat `ErrorActionPreference=Continue` khi chay Python rebuild, redirect `2>&1`, ghi log va chi fail theo `LASTEXITCODE`.
+  * Khong coi rieng `DeprecationWarning` hoac warning stderr la loi PowerShell.
+  * Thay `datetime.utcnow()` bang `datetime.now(UTC)` de tranh warning deprecated ma khong doi logic rebuild.
+  * Cap nhat script kiem tra log de khong danh dau `FAILED` chi vi warning.
+  * Khong sua logic nghiep vu, khong sua cong thuc, khong sua luong, khong sua don gia, khong sua schema.
+* Kiem tra:
+  * `python -m pytest tests`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -c "import scripts.rebuild_warehouse; print('rebuild import ok')"`: OK
+* Rui ro con lai:
+  * Rebuild that van phu thuoc SQL runtime, file nguon va quyen ghi `logs`; wrapper nay chi xu ly dung warning/stderr va ghi log ro hon.
+
+## v0.5a.7-rebuild-automation
+
+* Moc: P5A.7 - Tu dong hoa rebuild warehouse va ghi log
+* Ngay: 2026-06-08
+* Commit: `chua commit`
+* File chinh:
+  * `scripts/run_rebuild_warehouse_logged.ps1`
+  * `scripts/check_rebuild_warehouse_logs.ps1`
+  * `scripts/register_rebuild_warehouse_task.ps1`
+  * `scripts/unregister_rebuild_warehouse_task.ps1`
+  * `scripts/check_rebuild_warehouse_task.ps1`
+  * `docs/RUNBOOK_LAN_OPERATION.md`
+  * `docs/WAREHOUSE_REBUILD_RUNBOOK.md`
+  * `README.md`
+  * `CHANGELOG.md`
+  * `tests/test_app_imports.py`
+* Thay doi:
+  * Tao script rebuild warehouse co log timestamp, ghi thong tin bat dau/ket thuc/exit code/thoi luong va redirect stdout/stderr vao log.
+  * Tao script kiem tra log rebuild, script dang ky/kiem tra/go Scheduled Task `TTVH Rebuild Warehouse`.
+  * Bo sung runbook rebuild warehouse va cap nhat runbook van hanh LAN.
+  * Khong sua logic webapp, khong sua cong thuc, khong sua luong, khong sua don gia, khong sua schema.
+* Kiem tra:
+  * `python -m pytest tests`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+  * `python -c "import scripts.rebuild_warehouse; print('rebuild import ok')"`: OK
+* Rui ro con lai:
+  * Script rebuild va task rebuild van phu thuoc moi truong Windows, quyen ghi thu muc `logs`, SQL runtime va cong cu `sqlcmd`/`bcp`.
+
+## v0.5a.5b-lan-run-script-erroraction-fix
+
+* Moc: P5A.5b - Sua ErrorActionPreference khi chay uvicorn
+* Ngay: 2026-06-08
+* Commit: `chua commit`
+* File chinh:
+  * `scripts/run_webapp_lan.ps1`
+  * `docs/RUNBOOK_LAN_OPERATION.md`
+  * `CHANGELOG.md`
+* Thay doi:
+  * Luu va khoi phuc `ErrorActionPreference` quanh lenh chay `uvicorn`.
+  * Dat tam thoi `ErrorActionPreference=Continue` de log `stderr` cua `uvicorn` khong lam script dung som.
+  * Giu redirect `2>&1` va stream log qua `Write-Host`.
+  * Chi thoat theo `LASTEXITCODE` neu `uvicorn` that su ket thuc voi ma loi.
+  * Khong sua logic webapp, khong sua cong thuc, khong sua don gia, khong sua schema.
+* Kiem tra:
+  * `python -m pytest tests`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+* Rui ro con lai:
+  * Log `uvicorn` van la log console runtime; neu can log quay vong thi phai bo sung co che log rieng.
+
+## v0.5a.6-task-scheduler
+
+* Moc: P5A.6 - Tu dong chay webapp LAN bang Task Scheduler
+* Ngay: 2026-06-08
+* Commit: `chua commit`
+* File chinh:
+  * `scripts/register_webapp_lan_task.ps1`
+  * `scripts/unregister_webapp_lan_task.ps1`
+  * `scripts/check_webapp_lan_task.ps1`
+  * `docs/RUNBOOK_LAN_OPERATION.md`
+  * `docs/TASK_SCHEDULER_GUIDE.md`
+  * `CHANGELOG.md`
+* Thay doi:
+  * Bo sung script dang ky Scheduled Task `TTVH WebApp LAN` chay `scripts/run_webapp_lan.ps1` tai luc dang nhap Windows.
+  * Bo sung script kiem tra task, state, `LastRunTime`, `LastTaskResult` va tinh trang listen port `8501`.
+  * Bo sung script go task, co che do hoi xac nhan hoac `-Force`.
+  * Cap nhat runbook va them guide rieng cho Task Scheduler.
+  * Khong sua logic webapp, khong sua cong thuc, khong sua don gia, khong sua schema.
+* Kiem tra:
+  * `python -m pytest tests`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+* Rui ro con lai:
+  * Van phu thuoc quyen Windows, Execution Policy va tai khoan dang nhap cua may van hanh.
+
+## v0.5a.5a-lan-run-script-log-fix
+
+* Moc: P5A.5a - Sua log uvicorn trong script LAN
+* Ngay: 2026-06-08
+* Commit: `chua commit`
+* File chinh:
+  * `scripts/run_webapp_lan.ps1`
+  * `docs/RUNBOOK_LAN_OPERATION.md`
+  * `CHANGELOG.md`
+* Thay doi:
+  * Redirect `stderr` cua `uvicorn` sang `stdout` bang `2>&1` trong script chay LAN.
+  * In log qua `Write-Host` de PowerShell khong hien log `INFO` cua `uvicorn` duoi dang `NativeCommandError`.
+  * Khong sua logic webapp, khong sua cong thuc, khong sua don gia, khong sua schema.
+* Kiem tra:
+  * `python -m pytest tests`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+* Rui ro con lai:
+  * Log `uvicorn` van la log console runtime, khong phai file log quay vong.
+
+## v0.5a.5-lan-run-script
+
+* Moc: P5A.5 - Tao script chay webapp LAN
+* Ngay: 2026-06-08
+* Commit: `chua commit`
+* File chinh:
+  * `scripts/run_webapp_lan.ps1`
+  * `scripts/stop_webapp_port_8501.ps1`
+  * `docs/RUNBOOK_LAN_OPERATION.md`
+  * `CHANGELOG.md`
+* Thay doi:
+  * Bo sung script chay LAN bang `uvicorn` voi host uu tien `0.0.0.0` va port doc tu `.env` neu co, mac dinh `8501`.
+  * Bo sung script dung process dang listen port `8501`, co che do hoi xac nhan hoac `-Force`.
+  * Cap nhat runbook de van hanh bang script thay vi go command thu cong.
+  * Chi bo sung script va tai lieu, khong sua logic nghiep vu, khong sua cong thuc, khong sua don gia, khong sua schema.
+* Kiem tra:
+  * `python -m pytest tests`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+* Rui ro con lai:
+  * Script van phu thuoc PowerShell va quyen firewall/port cua Windows host.
+
+## v0.5a.4-lan-acceptance-closeout
+
+* Moc: P5A.4 - Chot nghiem thu chay LAN
+* Ngay: 2026-06-08
+* Commit: `chua commit`
+* File chinh:
+  * `docs/LAN_ACCEPTANCE_RESULT.md`
+  * `docs/RUNBOOK_LAN_OPERATION.md`
+  * `docs/LAN_DEPLOYMENT_GUIDE.md`
+  * `README.md`
+  * `CHANGELOG.md`
+* Thay doi:
+  * Chot bien ban nghiem thu LAN voi local URL `http://127.0.0.1:8501/` va LAN URL `http://10.47.33.10:8501/`.
+  * Ghi nhan app da bind `0.0.0.0:8501`, firewall rule `TTVH WebApp 8501` da cau hinh va warehouse rebuild da OK.
+  * Bo sung runbook van hanh LAN va guide trien khai LAN noi bo.
+  * Chi cap nhat tai lieu, khong sua logic, khong sua cong thuc, khong sua don gia, khong sua schema.
+* Kiem tra:
+  * `python -m pytest tests`: OK
+  * `python -c "import webapp.main; print('import ok')"`: OK
+* Rui ro con lai:
+  * Van hanh LAN van can quy trinh backup `.env`, backup warehouse va tai khoan SQL rieng cho app.
+
 ## v0.5a.2j-operations-capability-metadata
 
 * Moc: P5A.2j - Dong bo capability metadata operations

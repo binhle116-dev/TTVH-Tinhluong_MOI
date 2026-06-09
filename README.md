@@ -2,6 +2,47 @@
 
 Webapp FastAPI dung de theo doi san luong van hanh, cong doan, lao dong va tien luong theo buu cuc.
 
+## Chuan hoa font giao dien
+
+- Toan bo webapp dung duy nhat font `Times New Roman`.
+- CSS variable chuan: `--app-font-family: "Times New Roman", Times, serif;`
+- Moi khai bao giao dien moi phai dung `font-family: var(--app-font-family)`.
+- Khong dung Google Fonts, CDN font hoac file font rieng trong repo.
+- HTML phai giu `<meta charset="UTF-8">` va file text frontend phai luu UTF-8.
+
+## Chuan hoa ten buu cuc Unicode
+
+- Loi mojibake ten buu cuc da duoc xac dinh nam trong du lieu warehouse `meta.office.office_name`.
+- He thong da them mapping chuan theo `office_code` de buoc API va rebuild dung ten Unicode dung.
+- Script sua nhanh du lieu hien tai:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\fix_office_names_unicode.py
+.\scripts\check_office_names_encoding.ps1
+```
+
+- Font `Times New Roman` giu nguyen, khong lien quan den fix Unicode ten buu cuc nay.
+
+## Chấm công KTC1 - 530100
+
+He thong co them module rieng `Chấm công 530100`:
+
+- chi ap dung cho buu cuc `530100`
+- lay danh sach lao dong tu nguon lao dong hien co
+- co 3 ca co dinh: `CA1`, `CA2`, `CA3`
+- co 2 vai tro: `CA_TRUONG`, `KTV`
+- kiem soat he so chat luong:
+  - `CA_TRUONG`: toi da `1.2`
+  - `KTV`: tu `0.7` den `1.0`
+- khong sua logic tinh luong, khong sua don gia, khong sua schema warehouse
+
+API:
+
+- `/api/attendance/530100/labor`
+- `/api/attendance/530100/template`
+- `/api/attendance/530100`
+- `/api/attendance/530100/export`
+
 ## Prerequisites
 
 - Windows
@@ -147,10 +188,26 @@ http://127.0.0.1:8501/api/health/warehouse
 
 Health API chi tra ve `OK`, `WARN`, `ERROR`, message va cac ten hang muc kiem tra. API khong tra ve mat khau, token, SQL password, du lieu luong/nhan su hoac noi dung file runtime.
 
+Them endpoint van hanh:
+
+- `/api/system/operations-health`: tong hop runtime, warehouse, rebuild log, backup log, Scheduled Task va tools/filesystem an toan cho quan tri.
+
+Them script CLI noi bo:
+
+- `.\scripts\check_operations_health_cli.ps1`: kiem tra Operations Health tu PowerShell ma khong can HTTP login.
+- Health parser da doc dung log rebuild/backup moi nhat, bao gom ca log UTF-16 va format `ExitCode  : 0` / `Status    : SUCCESS`.
+
 ## Tai lieu
 
 - `CHANGELOG.md`: lich su thay doi va cac moc nang cap du an.
 - `docs/LOCAL_ACCEPTANCE_CHECKLIST.md`: checklist nghiem thu local truoc khi chay LAN.
+- `docs/LAN_ACCEPTANCE_RESULT.md`: bien ban nghiem thu chay LAN webapp TTVH.
+- `docs/RUNBOOK_LAN_OPERATION.md`: runbook van hanh LAN, health check, firewall, rebuild va xu ly su co.
+- `docs/WAREHOUSE_REBUILD_RUNBOOK.md`: runbook rebuild warehouse, log van hanh va task rebuild dinh ky.
+- `docs/TASK_SCHEDULER_GUIDE.md`: huong dan tao, kiem tra va go Scheduled Task van hanh.
+- `docs/OPERATIONAL_BACKUP_RUNBOOK.md`: runbook backup van hanh co log va task backup dinh ky.
+- `docs/LAN_DEPLOYMENT_GUIDE.md`: huong dan trien khai LAN noi bo.
+- `docs/ARCHITECTURE_CURRENT.md`: so do kien truc hien tai theo tang.
 - `docs/SYSTEM_MAP_FOR_AI.md`: ban do he thong cho tro ly AI/nguoi phat trien tiep theo.
 
 ## KHL dashboard

@@ -1,4 +1,5 @@
 :root {
+  --app-font-family: "Times New Roman", Times, serif;
   --brand-blue: #1654a4;
   --brand-blue-deep: #0f4384;
   --brand-orange: #f8aa2b;
@@ -22,7 +23,7 @@ html { font-size: 16px; }
 body {
   margin: 0;
   min-height: 100vh;
-  font-family: "Inter", "Segoe UI", "Tahoma", sans-serif;
+  font-family: var(--app-font-family);
   color: var(--ink);
   background:
     radial-gradient(circle at top left, rgba(22, 84, 164, 0.07), transparent 28rem),
@@ -32,8 +33,13 @@ body {
 
 button,
 input,
-select {
+select,
+textarea,
+table,
+th,
+td {
   font: inherit;
+  font-family: var(--app-font-family);
 }
 
 .hidden { display: none !important; }

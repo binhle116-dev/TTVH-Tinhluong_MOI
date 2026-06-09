@@ -478,5 +478,5 @@ async function boot() {
 }
 
 boot().catch((error) => {
-  document.body.innerHTML = `<pre style="padding:24px;color:#7a1b0f;font-family:Consolas,monospace">${error.stack}</pre>`;
+  document.body.innerHTML = `<pre style="padding:24px;color:#7a1b0f;font-family:var(--app-font-family)">${error.stack}</pre>`;
 });

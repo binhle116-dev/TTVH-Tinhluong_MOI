@@ -120,6 +120,7 @@ from .utils.dataframe import (
     to_int_series,
 )
 from .routers.auth_routes import router as auth_router
+from .routers.attendance_530100 import router as attendance_530100_router
 from .routers.dashboard import router as dashboard_router
 from .routers.khl import router as khl_router
 from .routers.operations import router as operations_router
@@ -227,6 +228,7 @@ app = FastAPI(title="Web app san luong theo ca", default_response_class=JSONResp
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.state.sessions = AUTH_SESSIONS
 app.include_router(auth_router)
+app.include_router(attendance_530100_router)
 app.include_router(dashboard_router)
 app.include_router(khl_router)
 app.include_router(operations_router)

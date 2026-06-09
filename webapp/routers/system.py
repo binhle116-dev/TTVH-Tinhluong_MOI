@@ -26,6 +26,7 @@ from ..config import (
 )
 from ..db import resolve_sqlcmd_command, warehouse_ready
 from ..offices import OFFICES, business_office_codes, resolve_user_business_office
+from ..services.operations_health_service import build_operations_health
 from ..services.system_status_service import build_data_status, build_system_info
 
 
@@ -148,6 +149,11 @@ def api_health_warehouse() -> dict:
         "message": "Warehouse is ready" if ready else "Warehouse is not ready",
         "items": [{"name": "warehouse", "status": "OK" if ready else "WARN"}],
     }
+
+
+@router.get("/api/system/operations-health")
+def api_operations_health(user: dict = Depends(require_auth)) -> dict:
+    return build_operations_health()
 
 
 @router.get("/api/system-info")

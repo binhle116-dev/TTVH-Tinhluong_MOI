@@ -4,9 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dashboard sản lượng theo ca</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com?plugins=forms,typography"></script>
   <script>
     tailwind.config = {
@@ -34,8 +31,10 @@
   <link rel="stylesheet" href="/static/styles.css?v=20260429a">
   <style type="text/tailwindcss">
     @layer base {
+      :root { --app-font-family: "Times New Roman", Times, serif; }
       html { @apply bg-slate-100; }
-      body { @apply min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(0,84,166,0.08),_transparent_24rem),radial-gradient(circle_at_top_right,_rgba(249,165,26,0.12),_transparent_20rem),linear-gradient(180deg,#f8fafc_0%,#f2f6fb_100%)] font-['Be_Vietnam_Pro','Inter',sans-serif] text-slate-800 antialiased; }
+      body { @apply min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(0,84,166,0.08),_transparent_24rem),radial-gradient(circle_at_top_right,_rgba(249,165,26,0.12),_transparent_20rem),linear-gradient(180deg,#f8fafc_0%,#f2f6fb_100%)] text-slate-800 antialiased; font-family: var(--app-font-family); }
+      button, input, select, textarea, table, th, td { font-family: var(--app-font-family); }
     }
 
     @layer components {
@@ -417,6 +416,7 @@
           <button class="module-tab" data-module="today"><span class="tab-icon">HN</span><span class="tab-label">Hôm nay</span></button>
           <button class="module-tab" data-module="wages"><span class="tab-icon">TL</span><span class="tab-label">Tiền lương</span></button>
           <button class="module-tab" data-module="labor"><span class="tab-icon">LD</span><span class="tab-label">Lao động</span></button>
+          <button id="attendance530100Tab" class="module-tab hidden" data-module="attendance"><span class="tab-icon">CC</span><span class="tab-label">Chấm công 530100</span></button>
           <button class="module-tab" data-module="downloads"><span class="tab-icon">TF</span><span class="tab-label">Tải file</span></button>
           <button class="module-tab" data-module="data"><span class="tab-icon">DL</span><span class="tab-label">Dữ liệu</span></button>
           <button id="adminTab" class="module-tab hidden" data-module="admin"><span class="tab-icon">QT</span><span class="tab-label">Quản trị user</span></button>
@@ -980,7 +980,7 @@
             </div>
           </section>
 
-          <section class="card span-12 module-panel" data-module="labor">
+            <section class="card span-12 module-panel" data-module="labor">
             <div class="section-head">
               <div>
                 <p class="section-kicker">Lao động</p>
@@ -1002,9 +1002,62 @@
                 <tbody id="laborTable"></tbody>
               </table>
             </div>
-          </section>
+            </section>
 
-          <section class="card span-12 module-panel" data-module="downloads">
+            <section class="card span-12 module-panel hidden" data-module="attendance">
+              <div class="section-head">
+                <div>
+                  <p class="section-kicker">Chấm công KTC1</p>
+                  <h2>Bảng chấm công Bưu cục KTC1 - 530100</h2>
+                </div>
+                <div class="page-actions">
+                  <button id="attendanceReloadBtn" class="button ghost" type="button">Tải lại</button>
+                  <button id="attendanceTemplateBtn" class="button ghost" type="button">Tạo mẫu tháng</button>
+                  <button id="attendanceSaveBtn" class="button primary" type="button">Lưu chấm công</button>
+                  <a id="attendanceExportBtn" class="button ghost" href="#" download>Xuất Excel</a>
+                </div>
+              </div>
+              <div id="attendance530100Status" class="module-status-grid"></div>
+              <div class="filter-grid top-gap">
+                <label class="filter-field">
+                  Năm
+                  <select id="attendanceYearFilter"></select>
+                </label>
+                <label class="filter-field">
+                  Tháng
+                  <select id="attendanceMonthFilter"></select>
+                </label>
+                <label class="filter-field">
+                  Lao động 530100
+                  <div id="attendanceLaborInfo" class="muted">Chưa tải danh sách lao động.</div>
+                </label>
+              </div>
+              <div id="attendance530100Warnings" class="top-gap"></div>
+              <div class="table-wrap top-gap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Ngày</th>
+                      <th>Ca</th>
+                      <th>Khung giờ</th>
+                      <th>Lao động</th>
+                      <th>Vai trò</th>
+                      <th>Ca trưởng phụ trách</th>
+                      <th>Hệ số</th>
+                      <th>Ghi chú</th>
+                      <th>Hợp lệ</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="attendance530100Table"></tbody>
+                </table>
+              </div>
+              <div class="page-actions top-gap">
+                <button id="attendanceAddRowBtn" class="button ghost" type="button">Thêm dòng</button>
+              </div>
+            </section>
+
+            <section class="card span-12 module-panel" data-module="downloads">
             <div class="section-head">
               <div>
                 <p class="section-kicker">Tải file</p>
@@ -1041,6 +1094,34 @@
               </div>
             </div>
             <div id="systemInfo" class="info-grid"></div>
+            <div id="operationsHealthSummary" class="info-grid top-gap"></div>
+            <div class="table-wrap top-gap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Task</th>
+                    <th>State</th>
+                    <th>LastRunTime</th>
+                    <th>LastTaskResult</th>
+                    <th>NextRunTime</th>
+                  </tr>
+                </thead>
+                <tbody id="operationsHealthTasksTable"></tbody>
+              </table>
+            </div>
+            <div class="table-wrap top-gap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Warehouse Table</th>
+                    <th>Row Count</th>
+                  </tr>
+                </thead>
+                <tbody id="operationsHealthWarehouseTable"></tbody>
+              </table>
+            </div>
+            <div id="operationsHealthWarnings" class="top-gap"></div>
+            <div id="operationsHealthErrors" class="top-gap"></div>
             <div class="table-wrap top-gap">
               <table>
                 <thead>

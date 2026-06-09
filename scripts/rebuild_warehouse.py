@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pandas as pd
@@ -44,6 +44,7 @@ from webapp.services.wages_service import build_payroll_board_for_office, build_
 from webapp.services.filter_date_service import CURRENT_YEAR  # noqa: E402
 from webapp.services.labor_service import cached_labor_directory, normalize_hrm_code, normalize_postman_code  # noqa: E402
 from webapp.utils.dataframe import clean_cell_text, clean_code_text  # noqa: E402
+from webapp.utils.office_names import get_canonical_office_name, normalize_office_name  # noqa: E402
 from webapp.config import (  # noqa: E402
     BCP_PATH,
     DEFAULT_SQL_PASSWORD,
@@ -220,6 +221,12 @@ def write_bcp_file(frame: pd.DataFrame, path: Path) -> None:
 
 def prepare_frame_for_bcp(frame: pd.DataFrame) -> pd.DataFrame:
     prepared = frame.copy()
+    if {"office_code", "office_name"}.issubset(prepared.columns):
+        prepared["office_code"] = prepared["office_code"].fillna("").astype(str).str.strip()
+        prepared["office_name"] = prepared.apply(
+            lambda row: normalize_office_name(row.get("office_code", ""), row.get("office_name", "")),
+            axis=1,
+        )
     for column in prepared.columns:
         series = prepared[column]
         if is_bool_dtype(series):
@@ -258,7 +265,7 @@ def load_table(table_name: str, frame: pd.DataFrame) -> int:
 
 
 def office_catalog_frame() -> pd.DataFrame:
-    timestamp = datetime.utcnow().isoformat(sep=" ", timespec="seconds")
+    timestamp = datetime.now(UTC).isoformat(sep=" ", timespec="seconds")
     rows = []
     for code, meta in BUSINESS_OFFICES.items():
         transport_months = safe_call(f"office_catalog transport_months office {code}", [], transport_months_for_office, code)
@@ -267,7 +274,7 @@ def office_catalog_frame() -> pd.DataFrame:
         rows.append(
             {
                 "office_code": meta["code"],
-                "office_name": meta["name"],
+                "office_name": get_canonical_office_name(meta["code"], meta["name"]),
                 "sql_code": meta.get("sql_code") or "",
                 "pos_code": OFFICES[meta["sql_code"]].pos_code if meta.get("sql_code") in OFFICES else meta["code"],
                 "has_sql": 1 if meta.get("sql_code") in OFFICES else 0,
@@ -297,7 +304,7 @@ def labor_frame() -> pd.DataFrame:
     frame.loc[frame["office_code"].eq(""), "office_code"] = "UNMAPPED"
     frame.loc[frame["office_name"].eq(""), "office_name"] = "Chua xac dinh"
     frame = frame.drop_duplicates(subset=["employee_key", "office_code"], keep="first").reset_index(drop=True)
-    frame["updated_at"] = datetime.utcnow().isoformat(sep=" ", timespec="seconds")
+    frame["updated_at"] = datetime.now(UTC).isoformat(sep=" ", timespec="seconds")
     return frame[["employee_key", "office_code", "office_name", "employee_code", "employee_name", "phone", "job_title", "contract_type", "process_guess", "is_mapped", "updated_at"]]
 
 

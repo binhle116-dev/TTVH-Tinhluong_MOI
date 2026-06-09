@@ -4,6 +4,7 @@ import pandas as pd
 
 from ..config import WAREHOUSE_DB_NAME
 from ..db import run_local_sql, warehouse_ready
+from ..utils.office_names import normalize_office_name
 
 
 WAREHOUSE_STATUS_COLUMNS = ["office_code", "office_name", "process_name", "source_type", "dataset_name", "Thang", "row_count"]
@@ -38,7 +39,7 @@ def data_status_row(
     computed_message = message or ("Co du lieu" if computed_status == "OK" else "Chua thay du lieu")
     return {
         "office_code": str(office_code),
-        "office_name": office_name,
+        "office_name": normalize_office_name(str(office_code), office_name),
         "process_name": process_name,
         "source_type": source_type,
         "available_months": months,
@@ -120,7 +121,7 @@ def warehouse_status_rows(allowed_codes: list[str]) -> list[dict]:
         rows.append(
             data_status_row(
                 code,
-                str(office_name),
+                normalize_office_name(code, str(office_name)),
                 str(process_name),
                 str(source_type),
                 group["Thang"].tolist(),

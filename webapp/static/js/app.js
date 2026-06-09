@@ -35,10 +35,16 @@ const state = {
   collection: null,
   delivery: null,
   labor: null,
+  attendance530100: { rows: [], warnings: [] },
+  attendance530100Labor: { rows: [], count: 0 },
+  attendance530100DraftRows: [],
+  attendance530100Year: String(new Date().getFullYear()),
+  attendance530100Month: String(new Date().getMonth() + 1),
   wages: null,
   downloads: [],
   systemInfo: null,
   dataStatus: { rows: [] },
+  operationsHealth: null,
   userAdmin: null,
   selectedManagedUser: "",
   selectedPayrollEmployee: "",
@@ -117,6 +123,10 @@ const MODULE_META = {
   labor: {
     title: "Lao động",
     subtitle: "Danh mục lao động trực thuộc từng bưu cục vận hành.",
+  },
+  attendance: {
+    title: "Chấm công KTC1 - 530100",
+    subtitle: "Biểu chấm công riêng cho Bưu cục KTC1 Huế 1 với 3 ca cố định.",
   },
   today: {
     title: "Hôm nay",
@@ -223,6 +233,10 @@ function currentOfficeProcessStatus() {
 
 function currentOfficeProcessMessages() {
   return currentOfficeMeta()?.process_messages || state.filters?.process_messages || {};
+}
+
+function canAccessAttendance530100() {
+  return Boolean((state.auth?.offices || []).some((office) => office.code === "530100"));
 }
 
 function processLabel(module) {
@@ -429,9 +443,16 @@ function renderOfficeTree() {}
 
 function renderModuleVisibility() {
   const adminTab = qs("adminTab");
+  const attendanceTab = qs("attendance530100Tab");
   if (adminTab) {
     adminTab.classList.toggle("hidden", !state.auth?.is_admin);
     if (!state.auth?.is_admin && state.activeModule === "admin") {
+      state.activeModule = "overview";
+    }
+  }
+  if (attendanceTab) {
+    attendanceTab.classList.toggle("hidden", !canAccessAttendance530100());
+    if (!canAccessAttendance530100() && state.activeModule === "attendance") {
       state.activeModule = "overview";
     }
   }
@@ -491,6 +512,16 @@ function renderFilterStatus() {
     qs("filterStatus").textContent = `Lao động / ${summary.office_name || currentOfficeName()}`;
     qs("filterStatusMeta").textContent = summary.error
       || `Tổng ${fmtNumber(summary.count || 0)} lao động trực thuộc bưu cục đang chọn.`;
+    return;
+  }
+
+  if (state.activeModule === "attendance") {
+    const payload = state.attendance530100 || { rows: [] };
+    qs("pageOfficeChip").textContent = "KTC1 HUẾ 1";
+    qs("filterStatus").textContent = `Chấm công / Tháng ${String(state.attendance530100Month || "").padStart(2, "0")}/${state.attendance530100Year || ""}`;
+    qs("filterStatusMeta").textContent = !canAccessAttendance530100()
+      ? "Tài khoản hiện tại không có quyền dùng biểu chấm công 530100."
+      : `Đang có ${fmtNumber(payload.rows?.length || 0)} dòng chấm công nháp/lưu cho kỳ đang chọn.`;
     return;
   }
 
@@ -1423,14 +1454,167 @@ function renderLabor() {
   ].join("");
 
   tableEl.innerHTML = (payload.rows || []).map((row) => `
-    <tr>
-      <td>${row.office_name || "-"}</td>
-      <td>${fmtEmployeeCode(row.employee_code)}</td>
-      <td>${row.employee_name || "-"}</td>
-      <td>${fmtPhoneNumber(row.phone || "")}</td>
-      <td>${row.job_title || "-"}</td>
+      <tr>
+        <td>${row.office_name || "-"}</td>
+        <td>${fmtEmployeeCode(row.employee_code)}</td>
+        <td>${row.employee_name || "-"}</td>
+        <td>${fmtPhoneNumber(row.phone || "")}</td>
+        <td>${row.job_title || "-"}</td>
+      </tr>
+    `).join("") || `<tr><td colspan="5" class="empty-state">Chưa có lao động trực thuộc bưu cục này.</td></tr>`;
+}
+
+function attendanceRoleMeta(role) {
+  if (role === "CA_TRUONG") {
+    return { label: "Ca trưởng", defaultCoefficient: 1.2, min: 0, max: 1.2 };
+  }
+  return { label: "Khai thác viên", defaultCoefficient: 1.0, min: 0.7, max: 1.0 };
+}
+
+function validateAttendance530100DraftRow(row) {
+  const issues = [];
+  const coefficient = Number(row.quality_coefficient);
+  if (!row.date) issues.push("Thiếu ngày");
+  if (!["CA1", "CA2", "CA3"].includes(row.shift_code)) issues.push("Ca không hợp lệ");
+  if (!row.employee_key) issues.push("Chưa chọn lao động");
+  if (!["CA_TRUONG", "KTV"].includes(row.role)) issues.push("Vai trò không hợp lệ");
+  if (Number.isNaN(coefficient)) {
+    issues.push("Hệ số không hợp lệ");
+  } else if (row.role === "CA_TRUONG" && coefficient > 1.2) {
+    issues.push("Ca trưởng tối đa 1.2");
+  } else if (row.role === "KTV" && (coefficient < 0.7 || coefficient > 1.0)) {
+    issues.push("KTV phải từ 0.7 đến 1.0");
+  }
+  return {
+    valid_status: issues.length ? "ERROR" : "VALID",
+    validation_message: issues.join("; "),
+  };
+}
+
+function normalizeAttendance530100DraftRows() {
+  state.attendance530100DraftRows = (state.attendance530100DraftRows || []).map((row) => ({
+    ...row,
+    ...validateAttendance530100DraftRow(row),
+  }));
+}
+
+function renderAttendance530100() {
+  const statusEl = qs("attendance530100Status");
+  const tableEl = qs("attendance530100Table");
+  const warningsEl = qs("attendance530100Warnings");
+  const yearEl = qs("attendanceYearFilter");
+  const monthEl = qs("attendanceMonthFilter");
+  const laborInfoEl = qs("attendanceLaborInfo");
+  const exportBtn = qs("attendanceExportBtn");
+  if (!statusEl || !tableEl) return;
+
+  if (!canAccessAttendance530100()) {
+    statusEl.innerHTML = statusCard("Trạng thái", "Không có quyền", "Chỉ tài khoản được phân quyền bưu cục 530100 mới dùng được biểu này.", true);
+    tableEl.innerHTML = `<tr><td colspan="10" class="empty-state">Tài khoản hiện tại không có quyền sử dụng chấm công 530100.</td></tr>`;
+    warningsEl.innerHTML = "";
+    return;
+  }
+
+  const labor = state.attendance530100Labor || { rows: [], count: 0 };
+  const payload = state.attendance530100 || { rows: [], warnings: [] };
+  const draftRows = state.attendance530100DraftRows || [];
+  const years = [2025, 2026, 2027, 2028];
+  yearEl.innerHTML = years.map((year) => `<option value="${year}">${year}</option>`).join("");
+  yearEl.value = state.attendance530100Year;
+  monthEl.innerHTML = Array.from({ length: 12 }, (_, index) => {
+    const month = index + 1;
+    return `<option value="${month}">Tháng ${String(month).padStart(2, "0")}</option>`;
+  }).join("");
+  monthEl.value = String(state.attendance530100Month);
+  laborInfoEl.textContent = labor.warning || `Danh sách lao động 530100: ${fmtNumber(labor.count || 0)} người.`;
+  exportBtn.href = `/api/attendance/530100/export?year=${encodeURIComponent(state.attendance530100Year)}&month=${encodeURIComponent(state.attendance530100Month)}`;
+
+  statusEl.innerHTML = [
+    statusCard("Bưu cục", "530100", "Chỉ áp dụng cho KTC1 Huế 1.", true),
+    statusCard("Tháng làm việc", `Tháng ${String(state.attendance530100Month).padStart(2, "0")}/${state.attendance530100Year}`, "Có 3 ca cố định mỗi ngày."),
+    statusCard("Lao động 530100", fmtNumber(labor.count || 0), labor.warning || "Nguồn danh sách lao động lấy từ service lao động hiện có."),
+    statusCard("Dòng chấm công", fmtNumber(draftRows.length), `Đã lưu kỳ này: ${fmtNumber(payload.count || 0)} dòng.`),
+  ].join("");
+
+  warningsEl.innerHTML = (payload.warnings || []).length
+    ? `<div class="message-box warn">${payload.warnings.map((item) => `<div>${item}</div>`).join("")}</div>`
+    : (labor.warning ? `<div class="message-box warn"><div>${labor.warning}</div></div>` : "");
+
+  const employeeOptions = (labor.rows || []).map((row) => `<option value="${row.employee_key}">${row.employee_name}${row.employee_code ? ` • ${fmtHrmCode(row.employee_code, "")}` : ""}</option>`).join("");
+  const leaderOptions = `<option value="">-- Chọn --</option>${(labor.rows || []).map((row) => `<option value="${row.employee_name}">${row.employee_name}</option>`).join("")}`;
+  tableEl.innerHTML = draftRows.length ? draftRows.map((row, index) => `
+    <tr data-row-index="${index}">
+      <td><input data-field="date" type="date" value="${row.date || ""}"></td>
+      <td>
+        <select data-field="shift_code">
+          <option value="CA1" ${row.shift_code === "CA1" ? "selected" : ""}>Ca 1</option>
+          <option value="CA2" ${row.shift_code === "CA2" ? "selected" : ""}>Ca 2</option>
+          <option value="CA3" ${row.shift_code === "CA3" ? "selected" : ""}>Ca 3</option>
+        </select>
+      </td>
+      <td>${row.shift_time || "-"}</td>
+      <td>
+        <select data-field="employee_key">
+          <option value="">-- Chọn lao động --</option>
+          ${employeeOptions.replace(`value="${row.employee_key}"`, `value="${row.employee_key}" selected`)}
+        </select>
+      </td>
+      <td>
+        <select data-field="role">
+          <option value="CA_TRUONG" ${row.role === "CA_TRUONG" ? "selected" : ""}>Ca trưởng</option>
+          <option value="KTV" ${row.role === "KTV" ? "selected" : ""}>KTV</option>
+        </select>
+      </td>
+      <td>
+        <select data-field="shift_leader_name">
+          ${leaderOptions.replace(`value="${row.shift_leader_name}"`, `value="${row.shift_leader_name}" selected`)}
+        </select>
+      </td>
+      <td><input data-field="quality_coefficient" type="number" min="0" max="1.2" step="0.1" value="${row.quality_coefficient ?? ""}"></td>
+      <td><input data-field="note" type="text" value="${row.note || ""}"></td>
+      <td><span class="status-pill ${row.valid_status === "VALID" ? "ok" : (row.valid_status === "WARNING" ? "warn" : "error")}">${row.valid_status || "-"}</span><div class="table-secondary">${row.validation_message || ""}</div></td>
+      <td><button class="button ghost" type="button" data-action="delete-attendance-row" data-row-index="${index}">Xóa</button></td>
     </tr>
-  `).join("") || `<tr><td colspan="5" class="empty-state">Chưa có lao động trực thuộc bưu cục này.</td></tr>`;
+  `).join("") : `<tr><td colspan="10" class="empty-state">Chưa có dòng chấm công. Hãy tạo mẫu tháng hoặc thêm dòng mới.</td></tr>`;
+
+  tableEl.querySelectorAll("input[data-field], select[data-field]").forEach((input) => {
+    input.addEventListener("change", (event) => {
+      const rowIndex = Number(event.target.closest("tr")?.dataset.rowIndex || -1);
+      const field = event.target.dataset.field;
+      if (rowIndex < 0 || !field) return;
+      const row = { ...(state.attendance530100DraftRows[rowIndex] || {}) };
+      row[field] = event.target.value;
+      if (field === "shift_code") {
+        row.shift_name = event.target.value === "CA1" ? "Ca 1" : event.target.value === "CA2" ? "Ca 2" : "Ca 3";
+        row.shift_time = event.target.value === "CA1" ? "05h00-13h00" : event.target.value === "CA2" ? "13h00-21h00" : "21h00-05h00";
+      }
+      if (field === "employee_key") {
+        const selected = (labor.rows || []).find((item) => item.employee_key === event.target.value);
+        row.employee_key = selected?.employee_key || "";
+        row.employee_code = selected?.employee_code || "";
+        row.employee_name = selected?.employee_name || "";
+        if (!row.shift_leader_name && row.role === "CA_TRUONG") {
+          row.shift_leader_name = selected?.employee_name || "";
+        }
+      }
+      if (field === "role" && !String(row.quality_coefficient || "").trim()) {
+        row.quality_coefficient = attendanceRoleMeta(event.target.value).defaultCoefficient;
+      }
+      state.attendance530100DraftRows[rowIndex] = row;
+      normalizeAttendance530100DraftRows();
+      renderAttendance530100();
+    });
+  });
+
+  tableEl.querySelectorAll("[data-action='delete-attendance-row']").forEach((button) => {
+    button.addEventListener("click", () => {
+      const rowIndex = Number(button.dataset.rowIndex || -1);
+      if (rowIndex < 0) return;
+      state.attendance530100DraftRows.splice(rowIndex, 1);
+      normalizeAttendance530100DraftRows();
+      renderAttendance530100();
+    });
+  });
 }
 
 function renderWages() {
@@ -1725,8 +1909,56 @@ function renderSystemInfo() {
       <td>${row.row_count == null ? "-" : fmtNumber(row.row_count)}</td>
       <td><span class="status-pill ${statusClass(row.status)}">${row.status || "WARN"}</span></td>
       <td>${row.message || "-"}</td>
+      </tr>
+    `).join("") : `<tr><td colspan="8" class="empty-state">Chưa có trạng thái dữ liệu để hiển thị.</td></tr>`;
+
+  const health = state.operationsHealth || {};
+  const healthStatusClass = (status) => {
+    if (status === "OK" || status === "SUCCESS" || status === "available") return "ok";
+    if (status === "FAILED" || status === "ERROR") return "error";
+    return "warn";
+  };
+  const summaryCards = [
+    ["Tong the", health.status || "Khong xac dinh", `Kiem tra: ${fmtDateTime(health.checked_at)}`],
+    ["Warehouse", health.warehouse?.status || "Khong xac dinh", `Ready: ${health.warehouse?.ready ? "Co" : "Khong"}`],
+    ["Rebuild moi nhat", health.latest_rebuild?.status || "Khong xac dinh", `ExitCode: ${health.latest_rebuild?.exit_code || "-"}`],
+    ["Backup moi nhat", health.latest_backup?.status || "Khong xac dinh", `ExitCode: ${health.latest_backup?.exit_code || "-"}`],
+  ];
+  qs("operationsHealthSummary").innerHTML = summaryCards.map(([title, value, hint]) => `
+    <article class="status-card">
+      <div class="label">${title}</div>
+      <div class="value"><span class="status-pill ${healthStatusClass(value)}">${value}</span></div>
+      <div class="note">${hint}</div>
+    </article>
+  `).join("");
+
+  const taskRows = health.tasks || [];
+  qs("operationsHealthTasksTable").innerHTML = taskRows.length ? taskRows.map((task) => `
+    <tr>
+      <td>${task.name || "-"}</td>
+      <td><span class="status-pill ${healthStatusClass(task.state)}">${task.state || "Khong xac dinh"}</span></td>
+      <td>${fmtDateTime(task.last_run_time)}</td>
+      <td>${task.last_task_result == null ? "-" : task.last_task_result}</td>
+      <td>${fmtDateTime(task.next_run_time)}</td>
     </tr>
-  `).join("") : `<tr><td colspan="8" class="empty-state">Chưa có trạng thái dữ liệu để hiển thị.</td></tr>`;
+  `).join("") : `<tr><td colspan="5" class="empty-state">Khong doc duoc Scheduled Task.</td></tr>`;
+
+  const warehouseTables = health.warehouse?.tables || [];
+  qs("operationsHealthWarehouseTable").innerHTML = warehouseTables.length ? warehouseTables.map((row) => `
+    <tr>
+      <td>${row.table || "-"}</td>
+      <td>${row.row_count == null ? "-" : fmtNumber(row.row_count)}</td>
+    </tr>
+  `).join("") : `<tr><td colspan="2" class="empty-state">Khong co so lieu row_count warehouse.</td></tr>`;
+
+  const warnings = health.warnings || [];
+  const errors = health.errors || [];
+  qs("operationsHealthWarnings").innerHTML = warnings.length
+    ? `<div class="message-box warn">${warnings.map((item) => `<div>${item}</div>`).join("")}</div>`
+    : `<div class="empty-state">Khong co canh bao van hanh.</div>`;
+  qs("operationsHealthErrors").innerHTML = errors.length
+    ? `<div class="message-box error">${errors.map((item) => `<div>${item}</div>`).join("")}</div>`
+    : `<div class="empty-state">Khong co loi van hanh.</div>`;
 }
 
 function syncDefaultOfficeOptions(allowed = [], selected = "") {
@@ -1816,6 +2048,7 @@ function renderAll() {
   renderCollectionEnhanced();
   renderDelivery();
   renderLabor();
+  renderAttendance530100();
   renderToday();
   renderWages();
   renderDownloads();
@@ -1874,10 +2107,11 @@ async function refreshData() {
     const needsToday = active === "today";
     const needsTransport = active === "transport";
     const needsCollection = active === "collection";
-    const needsDelivery = active === "delivery";
-    const needsLabor = active === "labor";
-    const needsWages = active === "wages";
-    const needsDownloads = active === "downloads";
+      const needsDelivery = active === "delivery";
+      const needsLabor = active === "labor";
+      const needsAttendance = active === "attendance";
+      const needsWages = active === "wages";
+      const needsDownloads = active === "downloads";
 
     [
       state.overview,
@@ -1890,13 +2124,16 @@ async function refreshData() {
       state.transport,
       state.collection,
       state.delivery,
-      state.labor,
-      state.wages,
-      state.downloads,
-      state.systemInfo,
-      state.dataStatus,
-      state.userAdmin,
-    ] = await Promise.all([
+        state.labor,
+        state.attendance530100Labor,
+        state.attendance530100,
+        state.wages,
+        state.downloads,
+        state.systemInfo,
+        state.dataStatus,
+        state.operationsHealth,
+        state.userAdmin,
+      ] = await Promise.all([
       hasSql && needsOverview ? api.overview(monthQuery) : Promise.resolve(state.overview || emptyOverviewPayload()),
       hasSql && (needsProduction || needsTransit) ? api.daily(monthQuery) : Promise.resolve(state.daily || []),
       hasSql && (needsProduction || needsTransit) ? api.summary(detailQuery) : Promise.resolve(state.summary || emptySummaryPayload()),
@@ -1905,17 +2142,25 @@ async function refreshData() {
       hasSql && needsOverview ? api.monthlyComparison(officeOnly) : Promise.resolve(state.monthlyComparison || []),
       hasSql && needsToday ? api.today(officeOnly) : Promise.resolve(state.today || emptyTodayPayload()),
       needsTransport ? api.transport(monthQuery) : Promise.resolve(state.transport || emptyTransportPayload()),
-      needsCollection ? api.collection(monthQuery) : Promise.resolve(state.collection || emptyCollectionPayload()),
-      needsDelivery ? api.delivery(monthQuery) : Promise.resolve(state.delivery || emptyDeliveryPayload()),
-      (needsLabor || needsWages) ? api.laborDirectory(officeOnly) : Promise.resolve(state.labor || { rows: [], count: 0 }),
-      needsWages ? api.wages(wagesQuery) : Promise.resolve(state.wages),
-      needsDownloads ? api.downloads(officeOnly) : Promise.resolve(state.downloads || []),
-      api.systemInfo(officeOnly),
-      active === "data" ? api.dataStatus() : Promise.resolve(state.dataStatus || { rows: [] }),
-      adminPromise,
-    ]);
+        needsCollection ? api.collection(monthQuery) : Promise.resolve(state.collection || emptyCollectionPayload()),
+        needsDelivery ? api.delivery(monthQuery) : Promise.resolve(state.delivery || emptyDeliveryPayload()),
+        (needsLabor || needsWages) ? api.laborDirectory(officeOnly) : Promise.resolve(state.labor || { rows: [], count: 0 }),
+        needsAttendance ? api.attendance530100Labor() : Promise.resolve(state.attendance530100Labor || { rows: [], count: 0 }),
+        needsAttendance ? api.attendance530100(buildQuery({ year: state.attendance530100Year, month: state.attendance530100Month })) : Promise.resolve(state.attendance530100 || { rows: [], warnings: [] }),
+        needsWages ? api.wages(wagesQuery) : Promise.resolve(state.wages),
+        needsDownloads ? api.downloads(officeOnly) : Promise.resolve(state.downloads || []),
+        api.systemInfo(officeOnly),
+        active === "data" ? api.dataStatus() : Promise.resolve(state.dataStatus || { rows: [] }),
+        active === "data" ? api.operationsHealth() : Promise.resolve(state.operationsHealth || {}),
+        adminPromise,
+      ]);
 
-    renderAll();
+      if (needsAttendance) {
+        state.attendance530100DraftRows = [...(state.attendance530100?.rows || [])];
+        normalizeAttendance530100DraftRows();
+      }
+
+      renderAll();
   } finally {
     setLoading(false);
   }
@@ -1999,10 +2244,75 @@ function bindEvents() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
-  qs("headerActionData").addEventListener("click", async () => {
-    await runGuarded(() => activateModule("data"));
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  });
+    qs("headerActionData").addEventListener("click", async () => {
+      await runGuarded(() => activateModule("data"));
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    qs("attendanceYearFilter").addEventListener("change", async (event) => {
+      state.attendance530100Year = event.target.value;
+      await runGuarded(refreshData);
+    });
+
+    qs("attendanceMonthFilter").addEventListener("change", async (event) => {
+      state.attendance530100Month = event.target.value;
+      await runGuarded(refreshData);
+    });
+
+    qs("attendanceReloadBtn").addEventListener("click", async () => {
+      await runGuarded(refreshData);
+    });
+
+    qs("attendanceTemplateBtn").addEventListener("click", async () => {
+      await runGuarded(async () => {
+        const payload = await api.attendance530100Template(buildQuery({ year: state.attendance530100Year, month: state.attendance530100Month }));
+        state.attendance530100DraftRows = payload.rows || [];
+        normalizeAttendance530100DraftRows();
+        renderAttendance530100();
+      });
+    });
+
+    qs("attendanceAddRowBtn").addEventListener("click", () => {
+      const month = String(state.attendance530100Month).padStart(2, "0");
+      state.attendance530100DraftRows.push({
+        date: `${state.attendance530100Year}-${month}-01`,
+        office_code: "530100",
+        office_name: "KTC1 Huế 1",
+        shift_code: "CA1",
+        shift_name: "Ca 1",
+        shift_time: "05h00-13h00",
+        employee_key: "",
+        employee_code: "",
+        employee_name: "",
+        role: "KTV",
+        role_label: "Khai thác viên",
+        shift_leader_name: "",
+        quality_coefficient: 1.0,
+        note: "",
+      });
+      normalizeAttendance530100DraftRows();
+      renderAttendance530100();
+    });
+
+    qs("attendanceSaveBtn").addEventListener("click", async () => {
+      await runGuarded(async () => {
+        normalizeAttendance530100DraftRows();
+        if ((state.attendance530100DraftRows || []).some((row) => row.valid_status === "ERROR")) {
+          throw new Error("Bảng chấm công còn dòng chưa hợp lệ, chưa thể lưu.");
+        }
+        const payload = await api.saveAttendance530100({
+          office_code: "530100",
+          year: Number(state.attendance530100Year),
+          month: Number(state.attendance530100Month),
+          rows: state.attendance530100DraftRows,
+        });
+        state.attendance530100 = payload;
+        state.attendance530100DraftRows = [...(payload.rows || [])];
+        normalizeAttendance530100DraftRows();
+        renderAttendance530100();
+        showToast("Đã lưu bảng chấm công 530100.", "success");
+      });
+    });
 
   qs("resetFiltersBtn").addEventListener("click", async () => {
     state.month = String(state.filters?.preferred_month || state.filters?.months?.[0] || "");

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from fastapi import HTTPException
 
 from .config import DEFAULT_SQL_PASSWORD, DEFAULT_SQL_SERVER, DEFAULT_SQL_USERNAME, SQL_TRUSTED_CONNECTION, office_sql_config
+from .utils.office_names import get_canonical_office_name
 
 
 @dataclass(frozen=True)
@@ -112,6 +113,36 @@ BUSINESS_OFFICES = {
 
 BUSINESS_OFFICES["536250"]["sql_code"] = "536250"
 BUSINESS_OFFICES["537220"]["sql_code"] = "537220"
+
+
+def _canonicalize_office_configs() -> dict[str, OfficeConfig]:
+    normalized: dict[str, OfficeConfig] = {}
+    for code, office in OFFICES.items():
+        normalized[code] = OfficeConfig(
+            code=office.code,
+            name=get_canonical_office_name(code, office.name),
+            database=office.database,
+            pos_code=office.pos_code,
+            server=office.server,
+            username=office.username,
+            password=office.password,
+            trusted_connection=office.trusted_connection,
+            exclude_machine=office.exclude_machine,
+        )
+    return normalized
+
+
+def _canonicalize_business_offices() -> dict[str, dict]:
+    normalized: dict[str, dict] = {}
+    for code, meta in BUSINESS_OFFICES.items():
+        item = dict(meta)
+        item["name"] = get_canonical_office_name(code, item.get("name"))
+        normalized[code] = item
+    return normalized
+
+
+OFFICES = _canonicalize_office_configs()
+BUSINESS_OFFICES = _canonicalize_business_offices()
 
 
 def business_office_codes() -> list[str]:

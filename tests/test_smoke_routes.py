@@ -29,6 +29,8 @@ def test_protected_routes_without_login_return_401_not_404():
         "/api/download-report?kind=bundle&month=1",
         "/api/download-payslip?month=1&employee_key=test",
         "/api/wages",
+        "/api/system/operations-health",
+        "/api/attendance/530100",
     ]
     for path in protected_paths:
         assert_status(path, 401)

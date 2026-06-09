@@ -1,6 +1,7 @@
 # Large/internal data
 data/
 backup/
+backups/
 exports/
 logs/
 temp/

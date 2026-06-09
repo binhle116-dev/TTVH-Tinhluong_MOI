@@ -1,0 +1,478 @@
+# Runbook van hanh LAN webapp TTVH
+
+## 1. Chay app thu cong
+
+Luu y giao dien:
+
+- Font chuan toan webapp la `Times New Roman`.
+- CSS variable chuan: `--app-font-family: "Times New Roman", Times, serif;`
+- Khong dua Google Fonts/CDN font vao `webapp/static`.
+- HTML frontend phai giu `<meta charset="UTF-8">` va luu UTF-8 de tranh loi hien thi tieng Viet.
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn webapp.main:app --host 0.0.0.0 --port 8501
+```
+
+Khuyen nghi dung script van hanh:
+
+```powershell
+.\scripts\run_webapp_lan.ps1
+```
+
+Script se:
+
+- chuyen ve root repo
+- kiem tra `.venv\Scripts\python.exe`
+- kiem tra import `webapp.main`
+- doc `APP_HOST` va `APP_PORT` tu `.env` neu co
+- ep host `0.0.0.0` de mo LAN
+- in ra Local URL va LAN URL goi y
+- tam thoi dat `ErrorActionPreference=Continue` khi chay `uvicorn`
+- redirect log `uvicorn` tu stderr sang stdout de PowerShell khong hien `INFO` duoi dang `NativeCommandError` va khong lam script dung som
+
+Neu muon app tu chay khi dang nhap Windows, dang ky Scheduled Task:
+
+```powershell
+.\scripts\register_webapp_lan_task.ps1
+```
+
+Kiem tra task:
+
+```powershell
+.\scripts\check_webapp_lan_task.ps1
+```
+
+Xoa task:
+
+```powershell
+.\scripts\unregister_webapp_lan_task.ps1
+```
+
+## 2. Kiem tra app dang nghe port
+
+```powershell
+Get-NetTCPConnection -LocalPort 8501 -State Listen
+```
+
+Ky vong:
+
+- Co dong dang listen tren port `8501`
+- Neu chi thay `127.0.0.1:8501` thi LAN chua truy cap duoc
+- Can thay app bind `0.0.0.0:8501` hoac dia chi LAN cua may
+
+## 3. Cach dung app
+
+```powershell
+Stop-Process -Id <PID> -Force
+```
+
+Khuyen nghi dung script:
+
+```powershell
+.\scripts\stop_webapp_port_8501.ps1
+```
+
+Hoac bo qua xac nhan:
+
+```powershell
+.\scripts\stop_webapp_port_8501.ps1 -Force
+```
+
+Neu script bao `Access is denied`, xu ly theo thu tu sau:
+
+- Mo PowerShell bang `Run as administrator`, roi chay lai script
+- Hoac dung lenh:
+
+```powershell
+taskkill /PID <PID> /F
+```
+
+## 4. Mo firewall bang Administrator
+
+Mo PowerShell bang quyen Administrator, sau do tao rule:
+
+```powershell
+New-NetFirewallRule -DisplayName "TTVH WebApp 8501" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8501
+```
+
+Neu gap `Access is denied`, can mo PowerShell Administrator.
+
+## 5. Kiem tra firewall rule
+
+```powershell
+Get-NetFirewallRule -DisplayName "TTVH WebApp 8501"
+```
+
+## 6. Kiem tra tu may khac
+
+```powershell
+Test-NetConnection 10.47.33.10 -Port 8501
+```
+
+Neu thanh cong, mo trinh duyet:
+
+```text
+http://10.47.33.10:8501/
+```
+
+## 7. Kiem tra health
+
+- `/api/health`
+- `/api/health/config`
+- `/api/health/files`
+- `/api/health/warehouse`
+- `/api/system/operations-health`
+
+Vi du:
+
+```text
+http://10.47.33.10:8501/api/health
+http://10.47.33.10:8501/api/health/config
+http://10.47.33.10:8501/api/health/files
+http://10.47.33.10:8501/api/health/warehouse
+http://10.47.33.10:8501/api/system/operations-health
+```
+
+`/api/system/operations-health` tong hop health check van hanh cho:
+
+- runtime webapp
+- warehouse va row count bang chinh
+- rebuild log moi nhat
+- backup log moi nhat
+- Task Scheduler
+- thu muc `logs`, `backups/operational`
+- cong cu `sqlcmd`, `bcp`, `powershell`
+
+Trang thai tong hop:
+
+- `OK`: cac thanh phan chinh on dinh
+- `WARNING`: co thanh phan thieu/khong doc duoc nhung app van chay
+- `FAILED`: co loi nghiem trong can xu ly
+
+Neu can kiem tra tu PowerShell ma khong qua HTTP/login:
+
+```powershell
+.\scripts\check_operations_health_cli.ps1
+.\scripts\check_operations_health_cli.ps1 -Json
+```
+
+Script nay goi truc tiep `build_operations_health()` trong code backend, tao log timestamp trong `logs\operations_health_cli_*.log`, va van giu auth cua endpoint HTTP.
+Parser health da dong bo voi format log rebuild/backup moi nhat, ke ca truong hop log co khoang trang khac nhau quanh `ExitCode`, `Status`, `FinishedAt`, `Duration` hoac duoc ghi bang UTF-16.
+
+## 7a. Sua ten buu cuc Unicode trong warehouse
+
+Neu dropdown/API hien ten buu cuc dang `Huáº¿`, `HÃ³a`, `LÆ°á»›i`... thi loi nam o `meta.office.office_name`, khong phai do font.
+
+Sua nhanh du lieu hien tai:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\fix_office_names_unicode.py
+```
+
+Hoac:
+
+```powershell
+.\scripts\fix_office_names_unicode.ps1
+```
+
+Kiem tra lai encoding:
+
+```powershell
+.\scripts\check_office_names_encoding.ps1
+```
+
+Ky vong:
+
+- `KTC1 Huế 1`
+- `BCVH Thuận Hóa`
+- `BCVH Hương Trà`
+- `BCVH A Lưới`
+- `BCVH Hương Thủy`
+- `BCVH Thuận An`
+- `BCVH Phú Lộc`
+
+Script check se exit `0` neu sach va exit `1` neu con dau hieu mojibake.
+
+## 8. Rebuild warehouse
+
+```powershell
+.\.venv\Scripts\python.exe scripts\rebuild_warehouse.py
+```
+
+Khong chay rebuild neu chua san sang SQL source/warehouse va file runtime.
+
+Khuyen nghi dung script co log:
+
+```powershell
+.\scripts\run_rebuild_warehouse_logged.ps1
+```
+
+Kiem tra log rebuild:
+
+```powershell
+.\scripts\check_rebuild_warehouse_logs.ps1
+.\scripts\check_rebuild_warehouse_logs.ps1 -Tail 80
+```
+
+Luu y:
+
+- Python co the ghi warning ra `stderr`
+- wrapper rebuild da duoc dieu chinh de khong coi warning stderr nhu `DeprecationWarning` la loi PowerShell
+- trang thai rebuild duoc quyet dinh theo `ExitCode` thuc te va noi dung log loi that
+- rebuild da duoc sua de khi ghi `meta.office` luon ep ten buu cuc ve mapping Unicode chuan theo `office_code`
+
+Dang ky task rebuild hang ngay:
+
+```powershell
+.\scripts\register_rebuild_warehouse_task.ps1 -At "05:30"
+```
+
+Kiem tra task rebuild:
+
+```powershell
+.\scripts\check_rebuild_warehouse_task.ps1
+```
+
+Go task rebuild:
+
+```powershell
+.\scripts\unregister_rebuild_warehouse_task.ps1
+```
+
+Backup van hanh co log:
+
+```powershell
+.\scripts\run_backup_operational_logged.ps1
+```
+
+Kiem tra log backup:
+
+```powershell
+.\scripts\check_backup_operational_logs.ps1
+.\scripts\check_backup_operational_logs.ps1 -Tail 80
+```
+
+Luu y:
+
+- Phan export `warehouse_table_counts.json` trong backup khong con dung `python -c` inline de tranh loi quote/string
+- Neu backup file thanh cong nhung warehouse counts gap loi, log se bao `WARNING` thay vi `SUCCESS`
+
+Dang ky task backup:
+
+```powershell
+.\scripts\register_backup_operational_task.ps1 -At "22:30"
+```
+
+Kiem tra task backup:
+
+```powershell
+.\scripts\check_backup_operational_task.ps1
+```
+
+Go task backup:
+
+```powershell
+.\scripts\unregister_backup_operational_task.ps1
+```
+
+## 9. Loi thuong gap
+
+### 9.0 Chấm công KTC1 - 530100
+
+- Module `Chấm công 530100` chi ap dung cho buu cuc `530100`.
+- Danh sach lao dong lay tu nguon lao dong hien co cua he thong.
+- Neu tai khoan khong co quyen `530100`, tab nay se bi an.
+- Du lieu cham cong duoc luu noi bo, khong ghi sang warehouse va khong sua logic tinh luong hien tai.
+
+### 9.1 Chi vao duoc `127.0.0.1` nhung khong vao duoc IP LAN
+
+Nguyen nhan thuong gap:
+
+- App dang bind `127.0.0.1`
+- Firewall chua mo
+- May khac trong LAN khong route duoc toi may chu
+
+Cach xu ly:
+
+- Chay app voi `--host 0.0.0.0`
+- Kiem tra `Get-NetTCPConnection -LocalPort 8501 -State Listen`
+- Kiem tra firewall rule
+
+### 9.2 Port `8501` chua listen
+
+Nguyen nhan:
+
+- App chua chay
+- App crash som khi start
+- Port dang bi chiem
+
+Cach xu ly:
+
+- Xem log terminal khi chay `uvicorn`
+- Kiem tra process Python
+- Doi port tam thoi neu can
+
+### 9.3 Firewall `Access is denied`
+
+Nguyen nhan:
+
+- Chay PowerShell khong co quyen Administrator
+
+Cach xu ly:
+
+- Dong PowerShell hien tai
+- Mo PowerShell Administrator
+- Tao lai rule firewall
+
+### 9.4 App dang bind `127.0.0.1` thay vi `0.0.0.0`
+
+Nguyen nhan:
+
+- Chay sai command
+- `.env` van de host local
+
+Cach xu ly:
+
+- Dung command:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn webapp.main:app --host 0.0.0.0 --port 8501
+```
+
+- Kiem tra `APP_HOST=0.0.0.0`
+
+### 9.5 Warehouse `WARN`
+
+Nguyen nhan:
+
+- Chua rebuild
+- SQL warehouse chua san sang
+- Bang dich rong
+
+Cach xu ly:
+
+- Kiem tra `/api/health/warehouse`
+- Rebuild warehouse
+- Kiem tra cau hinh SQL warehouse trong `.env`
+
+### 9.6 SQL source timeout
+
+Nguyen nhan:
+
+- SQL source cham
+- Mang noi bo co van de
+- Query source dang cho
+
+Cach xu ly:
+
+- Kiem tra ket noi SQL source
+- Thu lai trong gio it tai
+- Kiem tra health/config va log van hanh
+
+### 9.7 Warehouse DB khong ket noi duoc
+
+Nguyen nhan:
+
+- Sai cau hinh warehouse trong `.env`
+- SQL Server dich chua san sang
+
+Cach xu ly:
+
+- Kiem tra `/api/health/warehouse`
+- Kiem tra `.env`
+- Xem log rebuild moi nhat
+
+### 9.8 Thieu `bcp`
+
+Nguyen nhan:
+
+- `BCP_PATH` sai hoac `bcp.exe` chua co
+
+Cach xu ly:
+
+- Kiem tra `BCP_PATH` trong `.env`
+- Cai dat SQL command line tools neu can
+
+### 9.9 Thieu `sqlcmd`
+
+Nguyen nhan:
+
+- `SQLCMD_PATH` sai hoac `sqlcmd` chua co
+
+Cach xu ly:
+
+- Kiem tra `SQLCMD_PATH` trong `.env`
+- Cai dat SQL command line tools neu can
+
+### 9.10 Sai `.env`
+
+Nguyen nhan:
+
+- Thieu bien cau hinh SQL source/warehouse
+- Port, host hoac trusted connection dat sai
+
+Cach xu ly:
+
+- Doi chieu `.env.example`
+- Khong ghi mat khau vao log
+
+### 9.11 Thieu file nguon
+
+Nguyen nhan:
+
+- File runtime can thiet chua co hoac sai duong dan
+
+Cach xu ly:
+
+- Kiem tra `/api/health/files`
+- Kiem tra log rebuild
+
+### 9.12 Khong ghi duoc thu muc `logs`
+
+Nguyen nhan:
+
+- Tai khoan chay script khong co quyen ghi
+
+Cach xu ly:
+
+- Kiem tra quyen thu muc repo
+- Chay lai bang tai khoan co quyen phu hop
+
+### 9.13 Thieu quyen ghi thu muc backup
+
+Nguyen nhan:
+
+- Tai khoan van hanh khong ghi duoc vao `backups\operational`
+
+Cach xu ly:
+
+- Kiem tra quyen ghi cua thu muc backup
+- Chay lai bang tai khoan co quyen phu hop
+
+### 9.14 Sai `.env` hoac thieu file cau hinh khi backup
+
+Nguyen nhan:
+
+- `.env` khong ton tai tren may van hanh
+- file cau hinh bo sung khong co san
+
+Cach xu ly:
+
+- Kiem tra log backup
+- Khoi phuc lai `.env` tu ban backup an toan neu can
+
+### 9.15 Scheduled Task khong chay
+
+Nguyen nhan:
+
+- Task chua dang ky dung script
+- Execution Policy chan PowerShell
+- Working directory sai
+- Port `8501` dang bi chiem
+
+Cach xu ly:
+
+- Chay `.\scripts\check_webapp_lan_task.ps1`
+- Kiem tra `LastTaskResult`
+- Dang ky lai bang `.\scripts\register_webapp_lan_task.ps1 -Force`
+- Kiem tra port `8501` co dang bi process khac chiem hay khong
