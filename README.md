@@ -9,6 +9,7 @@ Webapp FastAPI dung de theo doi san luong van hanh, cong doan, lao dong va tien 
 - Moi khai bao giao dien moi phai dung `font-family: var(--app-font-family)`.
 - Khong dung Google Fonts, CDN font hoac file font rieng trong repo.
 - HTML phai giu `<meta charset="UTF-8">` va file text frontend phai luu UTF-8.
+- Frontend da duoc quet mojibake va giu cache-bust moi `hotfix_frontend_mojibake` de nguoi dung chi can `Ctrl + F5`.
 
 ## Chuan hoa ten buu cuc Unicode
 
@@ -22,6 +23,7 @@ Webapp FastAPI dung de theo doi san luong van hanh, cong doan, lao dong va tien 
 ```
 
 - Font `Times New Roman` giu nguyen, khong lien quan den fix Unicode ten buu cuc nay.
+- Frontend chi render text UTF-8; khong tu decode/encode ten buu cuc tren trinh duyet.
 
 ## Chấm công KTC1 - 530100
 

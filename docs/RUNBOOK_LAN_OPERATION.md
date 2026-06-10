@@ -8,6 +8,7 @@ Luu y giao dien:
 - CSS variable chuan: `--app-font-family: "Times New Roman", Times, serif;`
 - Khong dua Google Fonts/CDN font vao `webapp/static`.
 - HTML frontend phai giu `<meta charset="UTF-8">` va luu UTF-8 de tranh loi hien thi tieng Viet.
+- Neu nguoi dung van thay chuoi kiem `Huáº¿`, `Thuáº­n HÃ³a`, `Cháº¥m cÃ´ng` tren giao dien, restart tab va `Ctrl + F5` de nhan static version `hotfix_frontend_mojibake`.
 
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn webapp.main:app --host 0.0.0.0 --port 8501

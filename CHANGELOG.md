@@ -60,6 +60,19 @@ Ghi chu an toan: changelog nay khong ghi mat khau, server that, user SQL that, I
   * quy trinh nghiem thu duoc chot: `DRAFT -> LOCKED -> UNLOCKED -> LOCKED`
   * khong sua payroll, luong, don gia, schema
 
+## v0.5a.12d-frontend-mojibake-cleanup
+
+* Moc: P5A.12d - Sua mojibake tieng Viet con lai tren frontend
+* Ngay: 2026-06-10
+* Commit: `chua commit`
+* Thay doi:
+  * ra soat frontend source va giu UTF-8 cho `index.html`, `app.js`, `api.js`, `storage.js`, `utils.js`, `khl.html`, `khl.js`
+  * them test `test_frontend_vietnamese_encoding.py` de chan cac marker mojibake pho bien
+  * tang cache-bust static `hotfix_frontend_mojibake`
+  * giu nguyen font chuan hien tai, khong dua CDN/font file ngoai
+  * frontend tiep tuc chi render text tu API, khong tu decode/encode ten buu cuc
+  * khong sua payroll, luong, don gia, schema
+
 ## v0.5a.11c-hotfix-attendance-530100-save-notfound
 
 * Moc: P5A.11c-hotfix - Sua loi luu cham cong 530100 bao notfound

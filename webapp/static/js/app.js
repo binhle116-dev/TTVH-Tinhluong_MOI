@@ -1,6 +1,6 @@
-import { api } from "./api.js?v=20260610_hotfix_storage_security";
-import { safeLocalStorageGet, safeLocalStorageSet } from "./storage.js?v=20260610_hotfix_storage_security";
-import { buildQuery, fmtDateTime, fmtNumber, qs } from "./utils.js?v=20260610_hotfix_storage_security";
+import { api } from "./api.js?v=20260610_hotfix_frontend_mojibake";
+import { safeLocalStorageGet, safeLocalStorageSet } from "./storage.js?v=20260610_hotfix_frontend_mojibake";
+import { buildQuery, fmtDateTime, fmtNumber, qs } from "./utils.js?v=20260610_hotfix_frontend_mojibake";
 
 const PROCESS_MODULES = ["production", "transit", "transport", "collection", "delivery"];
 const MODULE_CAPABILITIES = ["production", "transit", "transport", "collection", "delivery"];

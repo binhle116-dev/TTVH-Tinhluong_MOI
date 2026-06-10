@@ -1,4 +1,4 @@
-import { safeLocalStorageGet } from "./storage.js?v=20260610_hotfix_storage_security";
+import { safeLocalStorageGet } from "./storage.js?v=20260610_hotfix_frontend_mojibake";
 
 async function requestJson(url, options = {}) {
   const response = await fetch(url, options);

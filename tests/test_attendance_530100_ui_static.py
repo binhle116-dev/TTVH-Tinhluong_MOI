@@ -15,5 +15,5 @@ def test_attendance_cache_bust_storage_security_version_present():
     index_content = (REPO_ROOT / "webapp" / "static" / "index.html").read_text(encoding="utf-8")
     app_content = (REPO_ROOT / "webapp" / "static" / "js" / "app.js").read_text(encoding="utf-8")
 
-    assert "hotfix_storage_security" in index_content
-    assert "hotfix_storage_security" in app_content
+    assert "hotfix_frontend_mojibake" in index_content
+    assert "hotfix_frontend_mojibake" in app_content

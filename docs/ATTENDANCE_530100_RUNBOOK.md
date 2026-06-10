@@ -121,6 +121,7 @@ Neu thang chua ton tai trong storage, backend se tu tao month record moi o trang
 - Neu trinh duyet chan storage va nem `SecurityError`, man hinh van phai mo duoc.
 - Module `Chấm công 530100` khong phu thuoc bat buoc vao `localStorage`.
 - Neu can bat debug API tren may noi bo, `debugApi` co the khong luu duoc trong browser bi chan storage; app van chay binh thuong, chi khong nho debug flag qua cac lan reload.
+- Neu van thay chuoi mojibake tren UI attendance, `Ctrl + F5` de lay JS moi voi cache-bust `hotfix_frontend_mojibake`.
 
 ## Canh bao
 
