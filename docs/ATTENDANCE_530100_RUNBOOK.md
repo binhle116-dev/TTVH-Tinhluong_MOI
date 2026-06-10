@@ -27,6 +27,7 @@ He thong se soft-migrate tu file legacy sang file moi neu file moi chua ton tai.
 - `GET /api/attendance/530100/template`
 - `GET /api/attendance/530100`
 - `POST /api/attendance/530100`
+- alias tuong thich: `POST /api/attendance/530100/save`
 - `GET /api/attendance/530100/export`
 - `GET /api/attendance/530100/status?month=YYYY-MM`
 - `POST /api/attendance/530100/lock`
@@ -42,6 +43,7 @@ He thong se soft-migrate tu file legacy sang file moi neu file moi chua ton tai.
 
 ```powershell
 .\scripts\check_attendance_530100_data.ps1
+.\scripts\check_attendance_530100_acceptance.ps1
 ```
 
 Script se hien:
@@ -84,13 +86,45 @@ Script se:
 
 1. Chon thang
 2. Tao mau hoac tai lai du lieu da luu
-3. Nhap va save
+3. Nhap va save bang endpoint:
+   - `POST /api/attendance/530100`
+   - payload chuan:
+     - `office_code: "530100"`
+     - `month: "YYYY-MM"` hoac `year` + `month`
+     - `rows: [...]`
 4. Admin khoa thang khi da chot
 5. Neu can sua, admin mo khoa co ghi ly do
 6. Xuat Excel neu can
+
+## Quy trình nghiệm thu UI
+
+- Quy trình chuẩn:
+  - `DRAFT -> LOCKED -> UNLOCKED -> LOCKED`
+- Checklist chi tiet:
+  - `docs/ATTENDANCE_530100_UI_ACCEPTANCE.md`
+- Script ho tro nghiem thu:
+  - `.\scripts\check_attendance_530100_acceptance.ps1`
+
+Script acceptance se in:
+
+- storage / legacy / archive
+- backup count / latest backup
+- month status / row count / warning count
+- history count / latest action
+- export workbook noi bo co tao duoc va co du sheet khong
+
+Neu thang chua ton tai trong storage, backend se tu tao month record moi o trang thai `DRAFT`, khong tra `notfound`.
+
+## Local storage / session storage tren browser
+
+- Frontend da dung safe storage wrapper, khong doc truc tiep `localStorage` / `sessionStorage` ngoai wrapper.
+- Neu trinh duyet chan storage va nem `SecurityError`, man hinh van phai mo duoc.
+- Module `Chấm công 530100` khong phu thuoc bat buoc vao `localStorage`.
+- Neu can bat debug API tren may noi bo, `debugApi` co the khong luu duoc trong browser bi chan storage; app van chay binh thuong, chi khong nho debug flag qua cac lan reload.
 
 ## Canh bao
 
 - Khong sua tay file JSON khi app dang chay
 - Khong dung `temp/attendance_530100` lam storage chinh nua
 - Module nay khong thay doi cong thuc luong, don gia, schema warehouse
+- Neu UI/API loi, uu tien kiem tra panel canh bao trong man hinh attendance va log/backup count bang script check

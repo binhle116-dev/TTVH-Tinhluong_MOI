@@ -1,5 +1,6 @@
-﻿import { api } from "./api.js?v=20260429a";
-import { buildQuery, fmtDateTime, fmtNumber, qs } from "./utils.js?v=20260429a";
+import { api } from "./api.js?v=20260610_hotfix_storage_security";
+import { safeLocalStorageGet, safeLocalStorageSet } from "./storage.js?v=20260610_hotfix_storage_security";
+import { buildQuery, fmtDateTime, fmtNumber, qs } from "./utils.js?v=20260610_hotfix_storage_security";
 
 const PROCESS_MODULES = ["production", "transit", "transport", "collection", "delivery"];
 const MODULE_CAPABILITIES = ["production", "transit", "transport", "collection", "delivery"];
@@ -40,6 +41,7 @@ const state = {
   attendance530100History: [],
   attendance530100Labor: { rows: [], count: 0 },
   attendance530100DraftRows: [],
+  attendance530100UiError: "",
   attendance530100Year: String(new Date().getFullYear()),
   attendance530100Month: String(new Date().getMonth() + 1),
   wages: null,
@@ -54,7 +56,7 @@ const state = {
 
 function loadUiPrefs() {
   try {
-    return JSON.parse(window.localStorage.getItem(UI_PREF_KEY) || "{}");
+    return JSON.parse(safeLocalStorageGet(UI_PREF_KEY, "{}") || "{}");
   } catch {
     return {};
   }
@@ -74,7 +76,7 @@ function saveUiPrefs() {
       selectedDownloadMonth: state.selectedDownloadMonth,
       selectedPayrollEmployee: state.selectedPayrollEmployee,
     };
-    window.localStorage.setItem(UI_PREF_KEY, JSON.stringify(current));
+    safeLocalStorageSet(UI_PREF_KEY, JSON.stringify(current));
   } catch {
     // Ignore localStorage errors in restricted browsers.
   }
@@ -1556,6 +1558,8 @@ function renderAttendance530100() {
   addRowBtn.disabled = isLocked;
   lockBtn.disabled = isLocked || !canAdmin;
   unlockBtn.disabled = !isLocked || !canAdmin;
+  lockBtn.classList.toggle("hidden", !canAdmin);
+  unlockBtn.classList.toggle("hidden", !canAdmin);
   historyBtn.disabled = false;
 
   statusEl.innerHTML = [
@@ -1575,6 +1579,7 @@ function renderAttendance530100() {
   warningItems.push(...(payload.warnings || []));
   if (payload.warning) warningItems.push(payload.warning);
   if (labor.warning) warningItems.push(labor.warning);
+  if (state.attendance530100UiError) warningItems.push(state.attendance530100UiError);
   warningsEl.innerHTML = warningItems.length
     ? `<div class="message-box warn">${warningItems.map((item) => `<div>${item}</div>`).join("")}</div>`
     : "";
@@ -2257,6 +2262,23 @@ async function activateModule(module, office = state.office) {
   await refreshOffice();
 }
 
+async function runAttendanceGuarded(task) {
+  state.attendance530100UiError = "";
+  try {
+    await task();
+  } catch (error) {
+    const message = error?.message || "Đã xảy ra lỗi ở module chấm công 530100.";
+    state.attendance530100UiError = message;
+    renderAttendance530100();
+    showToast(message);
+    if (error?.code === 401) {
+      showLogin("Đăng nhập để tiếp tục thao tác chấm công.");
+      return;
+    }
+    console.error(error);
+  }
+}
+
 function bindEvents() {
   qs("loginForm").addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -2300,20 +2322,20 @@ function bindEvents() {
 
     qs("attendanceYearFilter").addEventListener("change", async (event) => {
       state.attendance530100Year = event.target.value;
-      await runGuarded(refreshData);
+      await runAttendanceGuarded(refreshData);
     });
 
     qs("attendanceMonthFilter").addEventListener("change", async (event) => {
       state.attendance530100Month = event.target.value;
-      await runGuarded(refreshData);
+      await runAttendanceGuarded(refreshData);
     });
 
     qs("attendanceReloadBtn").addEventListener("click", async () => {
-      await runGuarded(refreshData);
+      await runAttendanceGuarded(refreshData);
     });
 
     qs("attendanceTemplateBtn").addEventListener("click", async () => {
-      await runGuarded(async () => {
+      await runAttendanceGuarded(async () => {
         const payload = await api.attendance530100Template(buildQuery({ year: state.attendance530100Year, month: state.attendance530100Month }));
         state.attendance530100DraftRows = payload.rows || [];
         normalizeAttendance530100DraftRows();
@@ -2322,7 +2344,7 @@ function bindEvents() {
     });
 
     qs("attendanceHistoryBtn").addEventListener("click", async () => {
-      await runGuarded(async () => {
+      await runAttendanceGuarded(async () => {
         const payload = await api.attendance530100History(buildQuery({ month: currentAttendance530100MonthKey() }));
         state.attendance530100History = payload.rows || [];
         renderAttendance530100();
@@ -2330,7 +2352,7 @@ function bindEvents() {
     });
 
     qs("attendanceLockBtn").addEventListener("click", async () => {
-      await runGuarded(async () => {
+      await runAttendanceGuarded(async () => {
         if (!window.confirm(`Khóa tháng ${currentAttendance530100MonthKey()}? Sau khi khóa sẽ không lưu/chỉnh sửa được.`)) return;
         const payload = await api.lockAttendance530100({ month: currentAttendance530100MonthKey() });
         state.attendance530100Status = payload;
@@ -2340,7 +2362,7 @@ function bindEvents() {
     });
 
     qs("attendanceUnlockBtn").addEventListener("click", async () => {
-      await runGuarded(async () => {
+      await runAttendanceGuarded(async () => {
         const reason = window.prompt(`Nhập lý do mở khóa tháng ${currentAttendance530100MonthKey()}:`, "");
         if (reason == null) return;
         if (!String(reason).trim()) {
@@ -2380,7 +2402,7 @@ function bindEvents() {
     });
 
     qs("attendanceSaveBtn").addEventListener("click", async () => {
-      await runGuarded(async () => {
+      await runAttendanceGuarded(async () => {
         if ((state.attendance530100Status?.status || state.attendance530100?.status) === "LOCKED") {
           throw new Error("Tháng chấm công đang LOCKED, không thể lưu.");
         }
@@ -2391,7 +2413,7 @@ function bindEvents() {
         const payload = await api.saveAttendance530100({
           office_code: "530100",
           year: Number(state.attendance530100Year),
-          month: Number(state.attendance530100Month),
+          month: currentAttendance530100MonthKey(),
           rows: state.attendance530100DraftRows,
         });
         state.attendance530100 = payload;

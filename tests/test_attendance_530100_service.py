@@ -104,6 +104,44 @@ def test_save_attendance_530100_validates_role_coefficients(monkeypatch):
     assert "2026-06" in store["value"]["months"]
 
 
+def test_save_attendance_530100_creates_new_month_when_missing(monkeypatch):
+    store = _payload_store()
+    monkeypatch.setattr(attendance_530100_service, "cached_labor_directory", lambda: _labor_rows())
+    _patch_store(monkeypatch, store)
+
+    payload = attendance_530100_service.save_attendance_530100(
+        None,
+        "2026-07",
+        [
+            _row("HRM::00000001", "KTV", 1.0, date_text="2026-07-01"),
+            _row("HRM::00000002", "CA_TRUONG", 1.2, date_text="2026-07-01"),
+        ],
+        user={"username": "bcktc1", "allowed_offices": ["530100"], "is_admin": False},
+    )
+
+    assert payload["status"] == "DRAFT"
+    assert "2026-07" in store["value"]["months"]
+
+
+def test_save_attendance_530100_normalizes_month_text(monkeypatch):
+    store = _payload_store()
+    monkeypatch.setattr(attendance_530100_service, "cached_labor_directory", lambda: _labor_rows())
+    _patch_store(monkeypatch, store)
+
+    payload = attendance_530100_service.save_attendance_530100(
+        None,
+        "2026-6",
+        [
+            _row("HRM::00000001", "KTV", 1.0, date_text="2026-06-01"),
+            _row("HRM::00000002", "CA_TRUONG", 1.2, date_text="2026-06-01"),
+        ],
+        user={"username": "bcktc1", "allowed_offices": ["530100"], "is_admin": False},
+    )
+
+    assert payload["month"] == 6
+    assert "2026-06" in store["value"]["months"]
+
+
 def test_save_attendance_530100_rejects_invalid_coefficients(monkeypatch):
     store = _payload_store()
     monkeypatch.setattr(attendance_530100_service, "cached_labor_directory", lambda: _labor_rows())
@@ -136,8 +174,9 @@ def test_lock_and_unlock_attendance_530100_month(monkeypatch):
     locked = attendance_530100_service.lock_attendance_530100_month("2026-06", {"username": "admin", "allowed_offices": ["530100"], "is_admin": True})
     assert locked["status"] == "LOCKED"
 
-    with pytest.raises(Exception):
+    with pytest.raises(Exception) as exc:
         attendance_530100_service.save_attendance_530100(2026, 6, [_row("HRM::00000001", "KTV", 1.0)], user={"username": "bcktc1"})
+    assert "không được sửa" in str(exc.value).lower() or "khong duoc sua" in str(exc.value).lower()
 
     unlocked = attendance_530100_service.unlock_attendance_530100_month("2026-06", "Mo khoa de sua", {"username": "admin", "allowed_offices": ["530100"], "is_admin": True})
     assert unlocked["status"] == "UNLOCKED"
@@ -145,6 +184,27 @@ def test_lock_and_unlock_attendance_530100_month(monkeypatch):
     history = attendance_530100_service.get_attendance_530100_history("2026-06")
     assert history["count"] >= 3
     assert {row["action"] for row in history["rows"]}.issuperset({"SAVE", "LOCK", "UNLOCK"})
+
+
+def test_unlock_attendance_530100_requires_reason(monkeypatch):
+    store = _payload_store()
+    monkeypatch.setattr(attendance_530100_service, "cached_labor_directory", lambda: _labor_rows())
+    _patch_store(monkeypatch, store)
+
+    attendance_530100_service.save_attendance_530100(
+        2026,
+        6,
+        [
+            _row("HRM::00000001", "KTV", 1.0),
+            _row("HRM::00000002", "CA_TRUONG", 1.2),
+        ],
+        user={"username": "bcktc1", "allowed_offices": ["530100"], "is_admin": False},
+    )
+    attendance_530100_service.lock_attendance_530100_month("2026-06", {"username": "admin", "allowed_offices": ["530100"], "is_admin": True})
+
+    with pytest.raises(Exception) as exc:
+        attendance_530100_service.unlock_attendance_530100_month("2026-06", "", {"username": "admin", "allowed_offices": ["530100"], "is_admin": True})
+    assert "ly do" in str(exc.value).lower() or "lý do" in str(exc.value).lower()
 
 
 def test_attendance_530100_api_rejects_other_office_code_when_logged_in():
@@ -165,6 +225,38 @@ def test_attendance_530100_api_rejects_other_office_code_when_logged_in():
         )
         assert response.status_code == 400
         assert response.json()["detail"] == "office_code phai la 530100"
+    finally:
+        auth.AUTH_SESSIONS.pop(token, None)
+
+
+def test_attendance_530100_api_save_accepts_month_text(monkeypatch):
+    from webapp import auth
+
+    token = "attendance-save-token"
+    auth.AUTH_SESSIONS[token] = {
+        "username": "bcktc1",
+        "allowed_offices": ["530100"],
+        "default_office": "530100",
+        "is_admin": False,
+    }
+    monkeypatch.setattr(attendance_530100_service, "cached_labor_directory", lambda: _labor_rows())
+    store = _payload_store()
+    _patch_store(monkeypatch, store)
+    try:
+        response = client.post(
+            "/api/attendance/530100",
+            cookies={"auth_token": token},
+            json={
+                "office_code": "530100",
+                "month": "2026-6",
+                "rows": [
+                    _row("HRM::00000001", "KTV", 1.0),
+                    _row("HRM::00000002", "CA_TRUONG", 1.2),
+                ],
+            },
+        )
+        assert response.status_code == 200
+        assert response.json()["month"] == 6
     finally:
         auth.AUTH_SESSIONS.pop(token, None)
 

@@ -4,6 +4,81 @@ Lich su thay doi chinh cua du an VNPost Dieu hanh san luong / TTVH-Tinhluong_MOI
 
 Ghi chu an toan: changelog nay khong ghi mat khau, server that, user SQL that, IP noi bo, Google Sheet ID that hoac du lieu nghiep vu that.
 
+## v0.5a.6b-webapp-lan-task-stability
+
+* Moc: P5A.6b - On dinh webapp LAN va Task Scheduler
+* Ngay: 2026-06-10
+* Commit: `chua commit`
+* File chinh:
+  * `scripts/run_webapp_lan.ps1`
+  * `scripts/register_webapp_lan_task.ps1`
+  * `scripts/check_webapp_lan_task.ps1`
+  * `scripts/ensure_webapp_lan_running.ps1`
+  * `scripts/check_webapp_lan_runtime.ps1`
+  * `tests/test_powershell_scripts.py`
+  * `README.md`
+  * `docs/RUNBOOK_LAN_OPERATION.md`
+  * `CHANGELOG.md`
+* Thay doi:
+  * Sua script `run_webapp_lan.ps1` parse sach, log ro, foreground uvicorn, va khong bi dung sai boi INFO stderr.
+  * Them watchdog `ensure_webapp_lan_running.ps1` de start-if-stopped.
+  * Them runtime check `check_webapp_lan_runtime.ps1`.
+  * Chuan hoa Task Scheduler action: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File ...`
+  * Sua runtime detector va watchdog fallback `netstat` + local HTTP de tranh bao `STOPPED` sai khi PowerShell `-File` doc listener khong on dinh.
+  * Them test parse `.ps1` bang PowerShell parser neu co PowerShell trong moi truong.
+  * Khong sua logic nghiep vu, khong sua luong, khong sua don gia, khong sua schema.
+
+## v0.5a.11c3-hotfix-storage-securityerror
+
+* Moc: P5A.11c3-hotfix - Sua loi localStorage SecurityError tren webapp
+* Ngay: 2026-06-10
+* Commit: `chua commit`
+* Nguyen nhan:
+  * mot so browser/context noi bo chan `localStorage` hoac `sessionStorage`
+  * frontend doc truc tiep storage trong boot path va debug API, co the lam JS crash voi `SecurityError`
+* Thay doi:
+  * them safe storage wrapper trong `webapp/static/js/storage.js`
+  * thay toan bo truy cap truc tiep `localStorage` bang wrapper an toan
+  * module `Chấm công 530100` khong con phu thuoc bat buoc vao browser storage
+  * neu storage bi chan, app dung memory fallback va khong throw loi ra ngoai
+  * tang cache-bust static `hotfix_storage_security`
+  * them test tinh quet JS de chan truy cap truc tiep `localStorage` / `sessionStorage` ngoai wrapper
+  * khong sua payroll, luong, don gia, schema
+
+## v0.5a.11d-attendance-530100-ui-acceptance
+
+* Moc: P5A.11d - Nghiem thu quy trinh UI cham cong 530100
+* Ngay: 2026-06-10
+* Commit: `chua commit`
+* Thay doi:
+  * them checklist nghiem thu UI tai `docs/ATTENDANCE_530100_UI_ACCEPTANCE.md`
+  * them script `scripts/check_attendance_530100_acceptance.ps1`
+  * script in storage, backup, month status, history va kiem tra export workbook noi bo
+  * bo sung test static cho menu `Chấm công 530100` va cache-bust frontend
+  * bo sung test `unlock` bat buoc co ly do
+  * UI attendance hien ro hon panel canh bao va an nut khoa/mo khoa theo quyen
+  * quy trinh nghiem thu duoc chot: `DRAFT -> LOCKED -> UNLOCKED -> LOCKED`
+  * khong sua payroll, luong, don gia, schema
+
+## v0.5a.11c-hotfix-attendance-530100-save-notfound
+
+* Moc: P5A.11c-hotfix - Sua loi luu cham cong 530100 bao notfound
+* Ngay: 2026-06-09
+* Commit: `chua commit`
+* Nguyen nhan:
+  * frontend co rui ro dung JS cache cu
+  * backend save truoc do yeu cau payload `year/month` qua chat, de vo khi client gui `month=2026-6` hoac payload cu
+  * route cache cu co the goi endpoint `/api/attendance/530100/save` va gap 404/notfound
+* Thay doi:
+  * endpoint luu chuan van la `POST /api/attendance/530100`
+  * them alias tuong thich `POST /api/attendance/530100/save`
+  * backend save chap nhan `month: "YYYY-MM"`, `month: "YYYY-M"`, hoac `year` + `month`
+  * neu thang chua ton tai thi tu tao month `DRAFT`, khong tra generic `notfound`
+  * neu thang `LOCKED` thi tra thong bao ro: `Tháng chấm công đã chốt, không được sửa.`
+  * frontend error message hien `HTTP status + message`, va co the kem endpoint khi bat `localStorage.debugApi=1`
+  * tang cache-bust JS de Ctrl+F5 nhan ban moi
+  * khong sua payroll, luong, don gia, schema
+
 ## v0.5a.11b-attendance-530100-backup-archive
 
 * Moc: P5A.11b - Hoan thien backup va archive du lieu cham cong 530100

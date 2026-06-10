@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 
 from ..auth import require_auth
@@ -26,9 +26,9 @@ router = APIRouter()
 
 class Attendance530100SavePayload(BaseModel):
     office_code: str = ATTENDANCE_OFFICE_CODE
-    year: int
-    month: int
-    rows: list[dict]
+    year: int | None = None
+    month: int | str | None = None
+    rows: list[dict] = Field(default_factory=list)
 
 
 class Attendance530100MonthPayload(BaseModel):
@@ -80,9 +80,17 @@ def api_attendance_530100_history(month: str = Query(...), user: dict = Depends(
     return get_attendance_530100_history(month)
 
 
+def _normalize_save_payload(payload: Attendance530100SavePayload | list[dict]) -> Attendance530100SavePayload:
+    if isinstance(payload, list):
+        return Attendance530100SavePayload(rows=payload)
+    return payload
+
+
 @router.post("/api/attendance/530100")
-def api_save_attendance_530100(payload: Attendance530100SavePayload, user: dict = Depends(require_auth)) -> dict:
+@router.post("/api/attendance/530100/save")
+def api_save_attendance_530100(payload: Attendance530100SavePayload | list[dict] = Body(...), user: dict = Depends(require_auth)) -> dict:
     ensure_attendance_530100_access(user)
+    payload = _normalize_save_payload(payload)
     if payload.office_code != ATTENDANCE_OFFICE_CODE:
         raise HTTPException(status_code=400, detail="office_code phai la 530100")
     return save_attendance_530100(payload.year, payload.month, payload.rows, user=user)
@@ -114,4 +122,3 @@ def api_export_attendance_530100(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         background=BackgroundTask(lambda path=file_path: path.unlink(missing_ok=True)),
     )
-

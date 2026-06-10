@@ -81,3 +81,5 @@ def test_attendance_530100_check_script_exists():
     repo_root = Path(__file__).resolve().parents[1]
     assert (repo_root / "scripts/check_attendance_530100_data.ps1").exists()
     assert (repo_root / "scripts/archive_legacy_attendance_530100.ps1").exists()
+    assert (repo_root / "scripts/check_attendance_530100_acceptance.ps1").exists()
+    assert (repo_root / "docs/ATTENDANCE_530100_UI_ACCEPTANCE.md").exists()

@@ -29,6 +29,8 @@ Script se:
 - in ra Local URL va LAN URL goi y
 - tam thoi dat `ErrorActionPreference=Continue` khi chay `uvicorn`
 - redirect log `uvicorn` tu stderr sang stdout de PowerShell khong hien `INFO` duoi dang `NativeCommandError` va khong lam script dung som
+- ghi log vao `logs/webapp_lan_YYYYMMDD_HHMMSS.log`
+- neu port da listen roi thi khong start them process moi
 
 Neu muon app tu chay khi dang nhap Windows, dang ky Scheduled Task:
 
@@ -48,6 +50,24 @@ Xoa task:
 .\scripts\unregister_webapp_lan_task.ps1
 ```
 
+Watchdog:
+
+```powershell
+.\scripts\ensure_webapp_lan_running.ps1
+```
+
+Runtime check:
+
+```powershell
+.\scripts\check_webapp_lan_runtime.ps1
+```
+
+Ghi chu runtime detection:
+
+- Script uu tien doc listener bang `Get-NetTCPConnection`.
+- Neu khong doc duoc on dinh trong context PowerShell `-File`, script fallback `netstat`.
+- Neu van khong thay listener nhung `http://127.0.0.1:8501/` tra loi, script hien `RUNNING_HTTP_ONLY` thay vi bao `STOPPED` sai.
+
 ## 2. Kiem tra app dang nghe port
 
 ```powershell
@@ -59,6 +79,15 @@ Ky vong:
 - Co dong dang listen tren port `8501`
 - Neu chi thay `127.0.0.1:8501` thi LAN chua truy cap duoc
 - Can thay app bind `0.0.0.0:8501` hoac dia chi LAN cua may
+
+Watchdog se tu:
+
+- kiem tra port `8501`
+- neu da listen thi thoat `0`
+- neu khong doc duoc listener nhung local HTTP da phan hoi thi cung coi la app dang chay
+- neu chua listen thi thu `Start-ScheduledTask`
+- neu task khong co/khong start duoc thi fallback `Start-Process` script run
+- cho 12 giay va kiem tra lai
 
 ## 3. Cach dung app
 
@@ -139,6 +168,40 @@ http://10.47.33.10:8501/api/system/operations-health
 - warehouse va row count bang chinh
 - rebuild log moi nhat
 
+## 7b. Kiem tra runtime LAN tong hop
+
+```powershell
+.\scripts\check_webapp_lan_runtime.ps1
+```
+
+Script se hien:
+
+- port `8501` co listen khong
+- PID/process name neu co
+- local URL
+- LAN URL goi y
+- task scheduler status
+- latest log
+- goi y khac phuc neu dang stopped
+
+## 8. Xu ly loi thuong gap
+
+- `ERR_CONNECTION_REFUSED`
+  - chay `.\scripts\check_webapp_lan_runtime.ps1`
+  - neu port khong listen, chay `.\scripts\ensure_webapp_lan_running.ps1`
+- Port 8501 chua listen
+  - kiem tra `LastTaskResult`
+  - kiem tra latest `webapp_lan_*.log`
+- Task `LastTaskResult` khac `0`
+  - mo log moi nhat
+  - chay thu cong `.\scripts\run_webapp_lan.ps1`
+- Script PowerShell parse loi
+  - chay lai tu repo moi nhat
+  - kiem tra bang `pytest` parse test cho `.ps1`
+- Firewall LAN
+  - kiem tra rule `TTVH WebApp 8501`
+  - dam bao app bind `0.0.0.0`, khong phai `127.0.0.1`
+
 ## 7a. Kiem tra cham cong 530100
 
 Storage on dinh cua module cham cong:
@@ -151,6 +214,7 @@ Kiem tra nhanh:
 
 ```powershell
 .\scripts\check_attendance_530100_data.ps1
+.\scripts\check_attendance_530100_acceptance.ps1
 ```
 
 Archive legacy an toan:
@@ -167,6 +231,11 @@ Quy tac van hanh:
 - thang `LOCKED` chi cho xem va xuat Excel
 - `UNLOCK` bat buoc co ly do
 - khong xoa tay file legacy trong `temp`, dung script archive
+- endpoint luu chuan: `POST /api/attendance/530100`
+- payload uu tien: `office_code=530100`, `month=YYYY-MM`, `rows=[...]`
+- he thong van giu alias `POST /api/attendance/530100/save` de tranh 404 voi client cache cu
+- quy trinh nghiem thu UI chuan: `DRAFT -> LOCKED -> UNLOCKED -> LOCKED`
+- checklist chi tiet nam tai `docs/ATTENDANCE_530100_UI_ACCEPTANCE.md`
 - backup log moi nhat
 - Task Scheduler
 - thu muc `logs`, `backups/operational`
@@ -187,6 +256,24 @@ Neu can kiem tra tu PowerShell ma khong qua HTTP/login:
 
 Script nay goi truc tiep `build_operations_health()` trong code backend, tao log timestamp trong `logs\operations_health_cli_*.log`, va van giu auth cua endpoint HTTP.
 Parser health da dong bo voi format log rebuild/backup moi nhat, ke ca truong hop log co khoang trang khac nhau quanh `ExitCode`, `Status`, `FinishedAt`, `Duration` hoac duoc ghi bang UTF-16.
+
+## 7c. Loi `localStorage` / `sessionStorage` bi chan
+
+Mot so trinh duyet, che do bao mat, embedded browser, hoac tai lieu mo trong context han che co the nem:
+
+- `SecurityError: Failed to read the 'localStorage' property from 'Window'`
+
+He thong da dung safe storage wrapper:
+
+- moi truy cap `localStorage` / `sessionStorage` deu di qua `try/catch`
+- neu browser chan storage, app dung memory fallback
+- khong crash menu/tab, dac biet la `Chấm công 530100`
+
+Neu nguoi dung van thay JS cu:
+
+1. restart tab
+2. `Ctrl + F5`
+3. kiem tra file JS moi da co query version `hotfix_storage_security`
 
 ## 7a. Sua ten buu cuc Unicode trong warehouse
 

@@ -27,9 +27,10 @@ if ($existingTask) {
     Write-Host "Da xoa task cu '$taskName'." -ForegroundColor Yellow
 }
 
+$actionArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$runScriptPath`""
 $action = New-ScheduledTaskAction `
     -Execute "powershell.exe" `
-    -Argument "-ExecutionPolicy Bypass -File `"$runScriptPath`"" `
+    -Argument $actionArgs `
     -WorkingDirectory $repoRoot
 
 $trigger = New-ScheduledTaskTrigger -AtLogOn
@@ -45,5 +46,6 @@ Register-ScheduledTask `
     -Description "Tu dong chay webapp LAN TTVH khi dang nhap Windows." | Out-Null
 
 Write-Host "Da dang ky Scheduled Task '$taskName'." -ForegroundColor Green
-Write-Host "Script chay: $runScriptPath"
-Write-Host "Working directory: $repoRoot"
+Write-Host "Action          : powershell.exe $actionArgs"
+Write-Host "WorkingDirectory: $repoRoot"
+Write-Host "Trigger         : At logon"

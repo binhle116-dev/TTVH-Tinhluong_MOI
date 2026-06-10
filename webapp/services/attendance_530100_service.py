@@ -105,12 +105,33 @@ def _normalize_month_year(year: int | None, month: int | None) -> tuple[int, int
 
 def _parse_month_text(value: str) -> tuple[int, int]:
     text = str(value or "").strip()
-    if len(text) != 7 or text[4] != "-":
+    if not text or "-" not in text:
         raise HTTPException(status_code=400, detail="month phai theo dinh dang YYYY-MM")
     try:
-        return _normalize_month_year(int(text[:4]), int(text[5:7]))
+        year_text, month_text = text.split("-", 1)
+        return _normalize_month_year(int(year_text), int(month_text))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="month phai theo dinh dang YYYY-MM") from exc
+
+
+def _resolve_save_target_month(year: int | str | None, month: int | str | None, rows: list[dict]) -> tuple[int, int]:
+    if isinstance(month, str) and month.strip() and "-" in month:
+        return _parse_month_text(month)
+    if year is not None or month is not None:
+        try:
+            year_value = int(year) if year is not None else None
+            month_value = int(month) if month is not None else None
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail="month phai theo dinh dang YYYY-MM hoac year/month hop le") from exc
+        if year_value is None or month_value is None:
+            raise HTTPException(status_code=400, detail="Thieu year/month de luu cham cong")
+        return _normalize_month_year(year_value, month_value)
+
+    for row in rows:
+        date_text = str((row or {}).get("date") or "").strip()
+        if len(date_text) >= 7:
+            return _parse_month_text(date_text[:7])
+    raise HTTPException(status_code=400, detail="Khong xac dinh duoc thang cham cong tu payload")
 
 
 def _month_record(payload: dict, year: int, month: int, *, create: bool = False) -> dict | None:
@@ -404,8 +425,8 @@ def get_attendance_530100_history(month: str) -> dict:
     }
 
 
-def save_attendance_530100(year: int | None, month: int | None, rows: list[dict], user: dict | None = None) -> dict:
-    year_value, month_value = _normalize_month_year(year, month)
+def save_attendance_530100(year: int | str | None, month: int | str | None, rows: list[dict], user: dict | None = None) -> dict:
+    year_value, month_value = _resolve_save_target_month(year, month, rows)
     labor = get_attendance_530100_labor()["rows"]
     labor_by_key = {row["employee_key"]: row for row in labor}
     labor_by_code = {row["employee_code"]: row for row in labor if row.get("employee_code")}
@@ -413,7 +434,7 @@ def save_attendance_530100(year: int | None, month: int | None, rows: list[dict]
     payload = load_attendance_530100_payload()
     record = _month_record(payload, year_value, month_value, create=True)
     if record.get("status") == ATTENDANCE_STATUS_LOCKED:
-        raise HTTPException(status_code=400, detail="Thang cham cong da LOCKED, khong duoc phep chinh sua")
+        raise HTTPException(status_code=400, detail="Tháng chấm công đã chốt, không được sửa.")
 
     normalized_rows: list[dict] = []
     for raw_row in rows:

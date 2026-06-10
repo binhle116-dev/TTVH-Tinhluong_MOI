@@ -36,6 +36,13 @@ def test_protected_routes_without_login_return_401_not_404():
         assert_status(path, 401)
 
 
+def test_attendance_save_routes_without_login_are_registered():
+    for path in ["/api/attendance/530100", "/api/attendance/530100/save"]:
+        response = client.post(path, json={"rows": []})
+        assert response.status_code == 401
+        assert response.status_code != 404
+
+
 def test_khl_page_without_login_is_registered():
     response = client.get("/khl")
     assert response.status_code in {401, 200}

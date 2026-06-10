@@ -1,49 +1,62 @@
 $ErrorActionPreference = "Stop"
 
+function Get-ListenInfo {
+    param([int]$Port)
+
+    $connections = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
+    if (-not $connections) {
+        return @()
+    }
+    $results = foreach ($processId in ($connections | Select-Object -ExpandProperty OwningProcess -Unique)) {
+        $proc = Get-Process -Id $processId -ErrorAction SilentlyContinue
+        if ($proc) {
+            [PSCustomObject]@{
+                Id = $proc.Id
+                ProcessName = $proc.ProcessName
+                LocalAddress = ($connections | Where-Object { $_.OwningProcess -eq $processId } | Select-Object -ExpandProperty LocalAddress -Unique) -join ", "
+            }
+        }
+    }
+    return @($results)
+}
+
 $taskName = "TTVH WebApp LAN"
 $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
-$taskInfo = $null
+$port = 8501
 
 if (-not $task) {
     Write-Host "Task '$taskName': KHONG TON TAI" -ForegroundColor Yellow
 } else {
     $taskInfo = Get-ScheduledTaskInfo -TaskName $taskName
+    $action = $task.Actions | Select-Object -First 1
     Write-Host "Task '$taskName': TON TAI" -ForegroundColor Green
-    Write-Host "State         : $($task.State)"
-    Write-Host "LastRunTime   : $($taskInfo.LastRunTime)"
-    Write-Host "LastTaskResult: $($taskInfo.LastTaskResult)"
+    Write-Host "State            : $($task.State)"
+    Write-Host "LastRunTime      : $($taskInfo.LastRunTime)"
+    Write-Host "LastTaskResult   : $($taskInfo.LastTaskResult)"
+    Write-Host "NextRunTime      : $($taskInfo.NextRunTime)"
+    Write-Host "Action           : $($action.Execute) $($action.Arguments)"
+    Write-Host "WorkingDirectory : $($action.WorkingDirectory)"
 }
 
 Write-Host ""
-$connections = Get-NetTCPConnection -LocalPort 8501 -State Listen -ErrorAction SilentlyContinue
-if (-not $connections) {
-    Write-Host "Port 8501: chua listen" -ForegroundColor Yellow
+$listenInfo = Get-ListenInfo -Port $port
+if ($listenInfo.Count -eq 0) {
+    Write-Host "Port $port       : CHUA LISTEN" -ForegroundColor Yellow
 } else {
-    $listenAddresses = $connections |
-        Select-Object -ExpandProperty LocalAddress -Unique
-    Write-Host "Port 8501: dang listen" -ForegroundColor Green
-    Write-Host "Dia chi nghe: $($listenAddresses -join ', ')"
-}
-
-$lanIp = $null
-try {
-    $lanCandidates = Get-NetIPAddress -AddressFamily IPv4 -PrefixOrigin Dhcp,Manual |
-        Where-Object {
-            $_.IPAddress -notlike "127.*" -and
-            $_.IPAddress -notlike "169.254.*"
-        } |
-        Sort-Object InterfaceMetric
-    if ($lanCandidates) {
-        $lanIp = $lanCandidates[0].IPAddress
+    foreach ($item in $listenInfo) {
+        Write-Host "Port $port       : LISTEN PID=$($item.Id) Process=$($item.ProcessName) Address=$($item.LocalAddress)" -ForegroundColor Green
     }
-} catch {
-    $lanIp = $null
 }
 
+$scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$repoRoot = Split-Path -Parent $scriptDir
+$latestLog = Get-ChildItem -Path (Join-Path $repoRoot "logs") -Filter "webapp_lan_*.log" -ErrorAction SilentlyContinue |
+    Sort-Object LastWriteTime -Descending |
+    Select-Object -First 1
+
 Write-Host ""
-Write-Host "Local URL: http://127.0.0.1:8501/"
-if ($lanIp) {
-    Write-Host "LAN URL  : http://$lanIp`:8501/"
+if ($latestLog) {
+    Write-Host "LatestLog        : $($latestLog.FullName)"
 } else {
-    Write-Host "LAN URL  : Khong tu dong xac dinh duoc IP LAN."
+    Write-Host "LatestLog        : -"
 }

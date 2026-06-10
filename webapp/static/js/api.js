@@ -1,18 +1,31 @@
+import { safeLocalStorageGet } from "./storage.js?v=20260610_hotfix_storage_security";
+
 async function requestJson(url, options = {}) {
   const response = await fetch(url, options);
   const contentType = response.headers.get("content-type") || "";
   const payload = contentType.includes("application/json") ? await response.json() : await response.text();
+  const method = options.method || "GET";
+  const debugMode = safeLocalStorageGet("debugApi", "0") === "1";
 
   if (response.status === 401) {
     const error = new Error("Unauthorized");
     error.code = 401;
+    error.endpoint = url;
+    error.method = method;
     throw error;
   }
 
   if (!response.ok) {
-    const message = payload.detail || payload || `Request failed: ${url}`;
-    const error = new Error(message);
+    const detail = payload?.detail ?? payload;
+    const message = typeof detail === "string"
+      ? detail
+      : (detail?.message || JSON.stringify(detail || {}));
+    const suffix = debugMode ? ` [${method} ${url}]` : "";
+    const error = new Error(`HTTP ${response.status}: ${message}${suffix}`);
     error.code = response.status;
+    error.endpoint = url;
+    error.method = method;
+    error.payload = payload;
     throw error;
   }
 

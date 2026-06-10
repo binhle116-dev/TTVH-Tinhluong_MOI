@@ -44,11 +44,14 @@ Storage:
 - support soft migration tu `temp/attendance_530100/attendance_530100.json`
 - trang thai thang: `DRAFT`, `LOCKED`, `UNLOCKED`
 - chi admin duoc khoa/mo khoa
+- frontend da dung safe storage wrapper cho `localStorage` va `sessionStorage`
+- neu browser chan storage va nem `SecurityError`, app dung memory fallback va menu `Chấm công 530100` van mo duoc
 
 Script kiem tra:
 
 ```powershell
 .\scripts\check_attendance_530100_data.ps1
+.\scripts\check_attendance_530100_acceptance.ps1
 ```
 
 Archive legacy:
@@ -67,6 +70,11 @@ API:
 - `/api/attendance/530100/lock`
 - `/api/attendance/530100/unlock`
 - `/api/attendance/530100/history`
+
+Checklist nghiem thu UI:
+
+- `docs/ATTENDANCE_530100_UI_ACCEPTANCE.md`
+- quy trinh nghiem thu: `DRAFT -> LOCKED -> UNLOCKED -> LOCKED`
 
 ## Prerequisites
 
@@ -144,6 +152,26 @@ PowerShell:
 ```powershell
 .\start_webapp_lan.ps1
 ```
+
+Script van hanh/kiem tra LAN:
+
+```powershell
+.\scripts\run_webapp_lan.ps1
+.\scripts\ensure_webapp_lan_running.ps1
+.\scripts\check_webapp_lan_runtime.ps1
+.\scripts\check_webapp_lan_task.ps1
+```
+
+Ghi chu:
+
+- runtime check/watchdog uu tien doc listener bang `Get-NetTCPConnection`, fallback `netstat`
+- neu listener khong doc duoc nhung local HTTP da phan hoi thi script se bao `RUNNING_HTTP_ONLY`, khong bao sai `STOPPED`
+
+Task Scheduler:
+
+- task name: `TTVH WebApp LAN`
+- action: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<repo>\\scripts\\run_webapp_lan.ps1"`
+- working directory: root repo
 
 Mac dinh LAN bind:
 
