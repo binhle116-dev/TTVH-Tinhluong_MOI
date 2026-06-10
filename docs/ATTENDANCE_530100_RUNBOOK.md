@@ -33,6 +33,8 @@ He thong se soft-migrate tu file legacy sang file moi neu file moi chua ton tai.
 - `POST /api/attendance/530100/lock`
 - `POST /api/attendance/530100/unlock`
 - `GET /api/attendance/530100/history?month=YYYY-MM`
+- `GET /api/attendance/530100/wage-preview?month=YYYY-MM`
+- `GET /api/attendance/530100/wage-preview/export?month=YYYY-MM`
 
 ## Quyen
 
@@ -95,6 +97,16 @@ Script se:
 4. Admin khoa thang khi da chot
 5. Neu can sua, admin mo khoa co ghi ly do
 6. Xuat Excel neu can
+
+## Preview luong tu cham cong
+
+- Chuc nang nay chi o che do `READ_ONLY`.
+- Doc du lieu cham cong 530100 theo thang va doi chieu voi luong hien co cua 530100.
+- Khong ghi vao payroll chinh.
+- Khong sua cong thuc luong, don gia hay schema.
+- Mac dinh uu tien xem thang `LOCKED`.
+- Neu thang `DRAFT` hoac `UNLOCKED`, man hinh se canh bao: `Du lieu cham cong chua chot, chi xem thu.`
+- `wage_preview_amount` co the de `null` neu chua co cong thuc PREVIEW duoc duyet; khi do chi dung de doi chieu.
 
 ## Quy trình nghiệm thu UI
 

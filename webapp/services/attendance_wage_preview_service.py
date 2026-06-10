@@ -1,0 +1,298 @@
+from __future__ import annotations
+
+import tempfile
+from collections import defaultdict
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pandas as pd
+from openpyxl import load_workbook
+
+from ..services.attendance_530100_service import (
+    ATTENDANCE_OFFICE_CODE,
+    ATTENDANCE_OFFICE_NAME,
+    ATTENDANCE_STATUS_LOCKED,
+    get_attendance_530100,
+)
+from ..services.wages_service import build_payroll_v2
+
+
+PREVIEW_DISABLED_NOTE = (
+    "Chua ap dung cong thuc PREVIEW tien luong tu dong; chi doi chieu cham cong voi luong hien co."
+)
+
+
+def _now_iso() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+def _normalize_month_text(month: str) -> tuple[int, int, str]:
+    text = str(month or "").strip()
+    if not text or "-" not in text:
+        raise ValueError("month phai theo dinh dang YYYY-MM")
+    year_text, month_text = text.split("-", 1)
+    year_value = int(year_text)
+    month_value = int(month_text)
+    if month_value < 1 or month_value > 12:
+        raise ValueError("month phai theo dinh dang YYYY-MM")
+    return year_value, month_value, f"{year_value:04d}-{month_value:02d}"
+
+
+def _normalize_warning_text(text: str | None) -> str | None:
+    value = str(text or "").strip()
+    return value or None
+
+
+def _group_attendance_rows(rows: list[dict]) -> dict[str, dict]:
+    grouped: dict[str, dict] = {}
+    for row in rows:
+        employee_key = str(row.get("employee_key") or "").strip()
+        if not employee_key:
+            continue
+        item = grouped.setdefault(
+            employee_key,
+            {
+                "employee_key": employee_key,
+                "employee_code": str(row.get("employee_code") or "").strip(),
+                "employee_name": str(row.get("employee_name") or "").strip(),
+                "roles": set(),
+                "shift_count": 0,
+                "ca1_count": 0,
+                "ca2_count": 0,
+                "ca3_count": 0,
+                "coefficients": [],
+                "warning_texts": [],
+            },
+        )
+        if not item["employee_code"]:
+            item["employee_code"] = str(row.get("employee_code") or "").strip()
+        if not item["employee_name"]:
+            item["employee_name"] = str(row.get("employee_name") or "").strip()
+
+        role_label = str(row.get("role_label") or row.get("role") or "").strip()
+        if role_label:
+            item["roles"].add(role_label)
+
+        item["shift_count"] += 1
+        shift_code = str(row.get("shift_code") or "").strip().upper()
+        if shift_code == "CA1":
+            item["ca1_count"] += 1
+        elif shift_code == "CA2":
+            item["ca2_count"] += 1
+        elif shift_code == "CA3":
+            item["ca3_count"] += 1
+
+        coefficient = row.get("quality_coefficient")
+        if coefficient is not None and coefficient != "":
+            try:
+                item["coefficients"].append(float(coefficient))
+            except (TypeError, ValueError):
+                pass
+
+        warning_text = _normalize_warning_text(row.get("validation_message"))
+        if warning_text:
+            item["warning_texts"].append(warning_text)
+    return grouped
+
+
+def _build_preview_row(
+    month_key: str,
+    attendance_map: dict[str, dict],
+    payroll_map: dict[str, dict],
+    employee_key: str,
+) -> dict:
+    attendance_entry = attendance_map.get(employee_key)
+    payroll_entry = payroll_map.get(employee_key)
+
+    employee_code = ""
+    employee_name = ""
+    if attendance_entry:
+        employee_code = attendance_entry.get("employee_code", "")
+        employee_name = attendance_entry.get("employee_name", "")
+    if payroll_entry:
+        employee_code = employee_code or payroll_entry.get("employee_code", "")
+        employee_name = employee_name or payroll_entry.get("employee_name", "")
+
+    coefficients = attendance_entry.get("coefficients", []) if attendance_entry else []
+    if coefficients:
+        coefficient_min = round(min(coefficients), 3)
+        coefficient_max = round(max(coefficients), 3)
+        coefficient_avg = round(sum(coefficients) / len(coefficients), 3)
+        coefficient_sum = round(sum(coefficients), 3)
+    else:
+        coefficient_min = None
+        coefficient_max = None
+        coefficient_avg = None
+        coefficient_sum = None
+
+    warnings: list[str] = []
+    attendance_status = "MATCHED"
+    if attendance_entry and not payroll_entry:
+        attendance_status = "ATTENDANCE_ONLY"
+        warnings.append("Co trong cham cong nhung chua co trong bang luong hien co.")
+    elif payroll_entry and not attendance_entry:
+        attendance_status = "PAYROLL_ONLY"
+        warnings.append("Co trong bang luong hien co nhung khong co trong cham cong.")
+
+    if attendance_entry:
+        for message in attendance_entry.get("warning_texts", []):
+            if message not in warnings:
+                warnings.append(message)
+        role_summary = ", ".join(sorted(attendance_entry.get("roles", set())))
+        shift_count = attendance_entry.get("shift_count", 0)
+        ca1_count = attendance_entry.get("ca1_count", 0)
+        ca2_count = attendance_entry.get("ca2_count", 0)
+        ca3_count = attendance_entry.get("ca3_count", 0)
+    else:
+        role_summary = ""
+        shift_count = 0
+        ca1_count = 0
+        ca2_count = 0
+        ca3_count = 0
+
+    wage_current_amount = round(float(payroll_entry.get("total_wage", 0.0) or 0.0), 2) if payroll_entry else None
+    preview_notes = list(warnings)
+    preview_notes.append(PREVIEW_DISABLED_NOTE)
+    if payroll_entry and payroll_entry.get("is_unallocated"):
+        preview_notes.append("Co dong luong tong hop chua phan bo ca nhan, can kiem tra them.")
+
+    return {
+        "office_code": ATTENDANCE_OFFICE_CODE,
+        "office_name": ATTENDANCE_OFFICE_NAME,
+        "month": month_key,
+        "employee_code": employee_code,
+        "employee_key": employee_key,
+        "employee_name": employee_name,
+        "role_summary": role_summary,
+        "shift_count": shift_count,
+        "ca1_count": ca1_count,
+        "ca2_count": ca2_count,
+        "ca3_count": ca3_count,
+        "coefficient_min": coefficient_min,
+        "coefficient_max": coefficient_max,
+        "coefficient_avg": coefficient_avg,
+        "coefficient_sum": coefficient_sum,
+        "attendance_status": attendance_status,
+        "wage_current_amount": wage_current_amount,
+        "wage_preview_amount": None,
+        "difference_amount": None,
+        "preview_note": " ".join(dict.fromkeys(note for note in preview_notes if note)).strip(),
+    }
+
+
+def build_attendance_wage_preview(month: str) -> dict:
+    year_value, month_value, month_key = _normalize_month_text(month)
+    attendance_payload = get_attendance_530100(year=year_value, month=month_value)
+    payroll_payload = build_payroll_v2(ATTENDANCE_OFFICE_CODE, month_value)
+
+    attendance_rows = list(attendance_payload.get("rows") or [])
+    payroll_rows = [row for row in (payroll_payload.get("payroll_rows") or []) if not row.get("is_unallocated")]
+    unallocated_payroll_rows = [row for row in (payroll_payload.get("payroll_rows") or []) if row.get("is_unallocated")]
+
+    attendance_map = _group_attendance_rows(attendance_rows)
+    payroll_map = {str(row.get("employee_key") or ""): row for row in payroll_rows if str(row.get("employee_key") or "").strip()}
+
+    all_keys = sorted(
+        set(attendance_map) | set(payroll_map),
+        key=lambda key: (
+            str(attendance_map.get(key, {}).get("employee_name") or payroll_map.get(key, {}).get("employee_name") or ""),
+            str(attendance_map.get(key, {}).get("employee_code") or payroll_map.get(key, {}).get("employee_code") or ""),
+        ),
+    )
+    rows = [_build_preview_row(month_key, attendance_map, payroll_map, employee_key) for employee_key in all_keys]
+
+    warnings: list[str] = []
+    if attendance_payload.get("status") != ATTENDANCE_STATUS_LOCKED:
+        warnings.append("Du lieu cham cong chua chot, chi xem thu.")
+    for warning in attendance_payload.get("warnings") or []:
+        if warning and warning not in warnings:
+            warnings.append(str(warning))
+
+    attendance_only = [row for row in rows if row["attendance_status"] == "ATTENDANCE_ONLY"]
+    payroll_only = [row for row in rows if row["attendance_status"] == "PAYROLL_ONLY"]
+    if attendance_only:
+        warnings.append(f"Co {len(attendance_only)} lao dong trong cham cong nhung chua co trong luong hien co.")
+    if payroll_only:
+        warnings.append(f"Co {len(payroll_only)} lao dong trong luong hien co nhung khong co trong cham cong.")
+    if unallocated_payroll_rows:
+        warnings.append(f"Co {len(unallocated_payroll_rows)} dong luong tong hop chua phan bo ca nhan.")
+
+    grouped_warning_counts: dict[str, int] = defaultdict(int)
+    for row in attendance_rows:
+        if row.get("valid_status") == "WARNING" and row.get("validation_message"):
+            grouped_warning_counts[str(row["validation_message"])] += 1
+    for message, count in grouped_warning_counts.items():
+        warnings.append(f"{message} ({count} dong)")
+
+    summary = {
+        "attendance_row_count": len(attendance_rows),
+        "attendance_employee_count": len(attendance_map),
+        "payroll_employee_count": len(payroll_rows),
+        "matched_employee_count": len([row for row in rows if row["attendance_status"] == "MATCHED"]),
+        "attendance_only_count": len(attendance_only),
+        "payroll_only_count": len(payroll_only),
+        "warning_count": len(warnings),
+        "current_wage_total": round(sum(float(row.get("wage_current_amount") or 0.0) for row in rows), 2),
+        "preview_wage_total": None,
+        "preview_formula_mode": "DISABLED",
+    }
+
+    return {
+        "month": month_key,
+        "office_code": ATTENDANCE_OFFICE_CODE,
+        "office_name": ATTENDANCE_OFFICE_NAME,
+        "month_status": attendance_payload.get("status") or "DRAFT",
+        "summary": summary,
+        "rows": rows,
+        "warnings": warnings,
+        "generated_at": _now_iso(),
+        "preview_mode": "READ_ONLY",
+        "payroll_source_month": payroll_payload.get("selected_month"),
+    }
+
+
+def export_attendance_wage_preview(month: str) -> Path:
+    payload = build_attendance_wage_preview(month)
+    rows_df = pd.DataFrame(payload.get("rows") or [])
+    summary_df = pd.DataFrame(
+        [
+            {
+                "office_code": payload["office_code"],
+                "office_name": payload["office_name"],
+                "month": payload["month"],
+                "month_status": payload["month_status"],
+                **(payload.get("summary") or {}),
+            }
+        ]
+    )
+    warnings_df = pd.DataFrame(
+        [{"warning": warning} for warning in payload.get("warnings") or []],
+        columns=["warning"],
+    )
+    formula_note_df = pd.DataFrame(
+        [
+            {"note": "Day la du lieu preview, chua ghi vao luong chinh."},
+            {"note": "Khong thay doi don gia va cong thuc luong chinh hien co."},
+            {"note": "He so cham cong duoc tong hop de doi chieu voi luong hien co cua 530100."},
+            {"note": "Chi nen dung lam can cu tinh chinh thuc khi thang cham cong da LOCKED va da xu ly het canh bao."},
+            {"note": PREVIEW_DISABLED_NOTE},
+        ]
+    )
+
+    handle = tempfile.NamedTemporaryFile(prefix=f"attendance_wage_preview_530100_{payload['month'].replace('-', '_')}_", suffix=".xlsx", delete=False)
+    handle.close()
+    temp_path = Path(handle.name)
+    with pd.ExcelWriter(temp_path, engine="openpyxl") as writer:
+        rows_df.to_excel(writer, sheet_name="Preview_Luong_530100", index=False)
+        summary_df.to_excel(writer, sheet_name="ChamCong_Summary", index=False)
+        warnings_df.to_excel(writer, sheet_name="CanhBao", index=False)
+        formula_note_df.to_excel(writer, sheet_name="GhiChu_CongThuc", index=False)
+
+    workbook = load_workbook(temp_path)
+    for sheet_name in workbook.sheetnames:
+        ws = workbook[sheet_name]
+        ws.freeze_panes = "A2"
+        if ws.max_row >= 1 and ws.max_column >= 1:
+            ws.auto_filter.ref = ws.dimensions
+    workbook.save(temp_path)
+    return temp_path

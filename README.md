@@ -9,7 +9,7 @@ Webapp FastAPI dung de theo doi san luong van hanh, cong doan, lao dong va tien 
 - Moi khai bao giao dien moi phai dung `font-family: var(--app-font-family)`.
 - Khong dung Google Fonts, CDN font hoac file font rieng trong repo.
 - HTML phai giu `<meta charset="UTF-8">` va file text frontend phai luu UTF-8.
-- Frontend da duoc quet mojibake va giu cache-bust moi `hotfix_frontend_mojibake` de nguoi dung chi can `Ctrl + F5`.
+- Frontend da duoc quet mojibake va giu cache-bust moi `p5a13_attendance_preview` de nguoi dung chi can `Ctrl + F5`.
 
 ## Chuan hoa ten buu cuc Unicode
 
@@ -72,6 +72,16 @@ API:
 - `/api/attendance/530100/lock`
 - `/api/attendance/530100/unlock`
 - `/api/attendance/530100/history`
+- `/api/attendance/530100/wage-preview?month=YYYY-MM`
+- `/api/attendance/530100/wage-preview/export?month=YYYY-MM`
+
+Preview luong 530100:
+
+- chi la du lieu `READ_ONLY`
+- doc cham cong 530100 va luong hien co cua 530100 de doi chieu
+- khong ghi vao payroll chinh
+- khong sua cong thuc luong, don gia hay schema
+- neu thang chua `LOCKED`, UI se hien canh bao chi xem thu
 
 Checklist nghiem thu UI:
 

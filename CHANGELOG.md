@@ -1,5 +1,25 @@
 # CHANGELOG
 
+## P5A.13 - Preview luong tu cham cong 530100
+
+* Ngay: 2026-06-10
+* Thay doi:
+  * Them service preview read-only cho cham cong 530100.
+  * Them API:
+    * `GET /api/attendance/530100/wage-preview?month=YYYY-MM`
+    * `GET /api/attendance/530100/wage-preview/export?month=YYYY-MM`
+  * Them UI `Xem preview luong` va `Xuat Excel preview` trong man hinh cham cong 530100.
+  * Them export Excel preview voi cac sheet:
+    * `Preview_Luong_530100`
+    * `ChamCong_Summary`
+    * `CanhBao`
+    * `GhiChu_CongThuc`
+* Nguyen tac:
+  * Chi preview, khong ghi vao luong chinh.
+  * Khong sua cong thuc luong, don gia, schema.
+  * Chi ap dung cho buu cuc `530100`.
+  * Khi thang chua `LOCKED`, he thong canh bao chi xem thu.
+  * Neu chua co cong thuc PREVIEW duoc duyet, `wage_preview_amount` va `difference_amount` co the de `null`.
 Lich su thay doi chinh cua du an VNPost Dieu hanh san luong / TTVH-Tinhluong_MOI.
 
 Ghi chu an toan: changelog nay khong ghi mat khau, server that, user SQL that, IP noi bo, Google Sheet ID that hoac du lieu nghiep vu that.

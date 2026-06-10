@@ -19,6 +19,10 @@ from ..services.attendance_530100_service import (
     save_attendance_530100,
     unlock_attendance_530100_month,
 )
+from ..services.attendance_wage_preview_service import (
+    build_attendance_wage_preview,
+    export_attendance_wage_preview,
+)
 
 
 router = APIRouter()
@@ -78,6 +82,24 @@ def api_attendance_530100_status(month: str = Query(...), user: dict = Depends(r
 def api_attendance_530100_history(month: str = Query(...), user: dict = Depends(require_auth)) -> dict:
     ensure_attendance_530100_access(user)
     return get_attendance_530100_history(month)
+
+
+@router.get("/api/attendance/530100/wage-preview")
+def api_attendance_530100_wage_preview(month: str = Query(...), user: dict = Depends(require_auth)) -> dict:
+    ensure_attendance_530100_access(user)
+    return build_attendance_wage_preview(month)
+
+
+@router.get("/api/attendance/530100/wage-preview/export")
+def api_export_attendance_530100_wage_preview(month: str = Query(...), user: dict = Depends(require_auth)) -> FileResponse:
+    ensure_attendance_530100_access(user)
+    file_path = export_attendance_wage_preview(month)
+    return FileResponse(
+        file_path,
+        filename=f"preview_luong_cham_cong_530100_{month.replace('-', '_')}.xlsx",
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        background=BackgroundTask(lambda path=file_path: path.unlink(missing_ok=True)),
+    )
 
 
 def _normalize_save_payload(payload: Attendance530100SavePayload | list[dict]) -> Attendance530100SavePayload:

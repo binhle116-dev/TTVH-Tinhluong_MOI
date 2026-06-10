@@ -24,6 +24,9 @@ import json
 import sys
 from pathlib import Path
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 repo_root = Path(r"REPO_ROOT_PLACEHOLDER")
 if str(repo_root) not in sys.path:
     sys.path.insert(0, str(repo_root))

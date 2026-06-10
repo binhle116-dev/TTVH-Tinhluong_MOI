@@ -1,4 +1,4 @@
-import { safeLocalStorageGet } from "./storage.js?v=20260610_hotfix_frontend_mojibake";
+import { safeLocalStorageGet } from "./storage.js?v=20260610_p5a13_attendance_preview";
 
 async function requestJson(url, options = {}) {
   const response = await fetch(url, options);
@@ -96,6 +96,9 @@ export const api = {
   },
   attendance530100History(query = "") {
     return requestJson(`/api/attendance/530100/history${query}`);
+  },
+  attendance530100WagePreview(query = "") {
+    return requestJson(`/api/attendance/530100/wage-preview${query}`);
   },
   saveAttendance530100(payload) {
     return requestJson("/api/attendance/530100", {

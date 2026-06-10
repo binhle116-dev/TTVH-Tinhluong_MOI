@@ -1,6 +1,6 @@
-import { api } from "./api.js?v=20260610_hotfix_frontend_mojibake";
-import { safeLocalStorageGet, safeLocalStorageSet } from "./storage.js?v=20260610_hotfix_frontend_mojibake";
-import { buildQuery, fmtDateTime, fmtNumber, qs } from "./utils.js?v=20260610_hotfix_frontend_mojibake";
+import { api } from "./api.js?v=20260610_p5a13_attendance_preview";
+import { safeLocalStorageGet, safeLocalStorageSet } from "./storage.js?v=20260610_p5a13_attendance_preview";
+import { buildQuery, fmtDateTime, fmtNumber, qs } from "./utils.js?v=20260610_p5a13_attendance_preview";
 
 const PROCESS_MODULES = ["production", "transit", "transport", "collection", "delivery"];
 const MODULE_CAPABILITIES = ["production", "transit", "transport", "collection", "delivery"];
@@ -41,6 +41,8 @@ const state = {
   attendance530100History: [],
   attendance530100Labor: { rows: [], count: 0 },
   attendance530100DraftRows: [],
+  attendance530100Preview: null,
+  attendance530100PreviewError: "",
   attendance530100UiError: "",
   attendance530100Year: String(new Date().getFullYear()),
   attendance530100Month: String(new Date().getMonth() + 1),
@@ -249,6 +251,11 @@ function isAttendance530100Admin() {
 
 function currentAttendance530100MonthKey() {
   return `${state.attendance530100Year}-${String(state.attendance530100Month).padStart(2, "0")}`;
+}
+
+function clearAttendance530100Preview() {
+  state.attendance530100Preview = null;
+  state.attendance530100PreviewError = "";
 }
 
 function processLabel(module) {
@@ -1526,6 +1533,8 @@ function renderAttendance530100() {
   const lockBtn = qs("attendanceLockBtn");
   const unlockBtn = qs("attendanceUnlockBtn");
   const historyBtn = qs("attendanceHistoryBtn");
+  const previewBtn = qs("attendancePreviewBtn");
+  const previewExportBtn = qs("attendancePreviewExportBtn");
   if (!statusEl || !tableEl) return;
 
   if (!canAccessAttendance530100()) {
@@ -1533,6 +1542,7 @@ function renderAttendance530100() {
     tableEl.innerHTML = `<tr><td colspan="10" class="empty-state">Tài khoản hiện tại không có quyền sử dụng chấm công 530100.</td></tr>`;
     warningsEl.innerHTML = "";
     historyEl.innerHTML = "";
+    renderAttendance530100Preview();
     return;
   }
 
@@ -1561,6 +1571,10 @@ function renderAttendance530100() {
   lockBtn.classList.toggle("hidden", !canAdmin);
   unlockBtn.classList.toggle("hidden", !canAdmin);
   historyBtn.disabled = false;
+  if (previewBtn) previewBtn.disabled = false;
+  if (previewExportBtn) {
+    previewExportBtn.href = `/api/attendance/530100/wage-preview/export?month=${encodeURIComponent(currentAttendance530100MonthKey())}`;
+  }
 
   statusEl.innerHTML = [
     statusCard("Bưu cục", "530100", "Chỉ áp dụng cho KTC1 Huế 1.", true),
@@ -1666,6 +1680,75 @@ function renderAttendance530100() {
       renderAttendance530100();
     });
   });
+
+  renderAttendance530100Preview();
+}
+
+function renderAttendance530100Preview() {
+  const statusEl = qs("attendance530100PreviewStatus");
+  const warningsEl = qs("attendance530100PreviewWarnings");
+  const tableEl = qs("attendance530100PreviewTable");
+  if (!statusEl || !warningsEl || !tableEl) return;
+
+  if (!canAccessAttendance530100()) {
+    statusEl.innerHTML = statusCard("Preview lương", "Không có quyền", "Chỉ user 530100 hoặc admin được xem preview lương.", true);
+    warningsEl.innerHTML = "";
+    tableEl.innerHTML = `<tr><td colspan="14" class="empty-state">Không có quyền xem preview lương.</td></tr>`;
+    return;
+  }
+
+  const payload = state.attendance530100Preview;
+  if (!payload) {
+    statusEl.innerHTML = [
+      statusCard("Preview lương", "Chưa tải", "Bấm 'Xem preview lương' để đối chiếu chấm công với lương hiện có.", true),
+      statusCard("Phạm vi", "530100", "Chỉ là dữ liệu preview, chưa ghi vào lương chính."),
+      statusCard("Tháng", currentAttendance530100MonthKey(), "Chỉ dùng để kiểm tra trước khi tính chính thức."),
+    ].join("");
+    warningsEl.innerHTML = state.attendance530100PreviewError
+      ? `<div class="message-box warn"><div>${state.attendance530100PreviewError}</div></div>`
+      : `<div class="status-box compact"><div class="panel-label">Lưu ý</div><div class="muted">Preview lương ở chế độ chỉ đọc. Không ghi vào payroll, không sửa đơn giá, không sửa schema.</div></div>`;
+    tableEl.innerHTML = `<tr><td colspan="14" class="empty-state">Chưa có dữ liệu preview. Bấm "Xem preview lương" để tải.</td></tr>`;
+    return;
+  }
+
+  const summary = payload.summary || {};
+  statusEl.innerHTML = [
+    statusCard("Trạng thái tháng", payload.month_status || "DRAFT", payload.month_status === "LOCKED" ? "Có thể dùng để đối chiếu ổn định hơn." : "Dữ liệu chấm công chưa chốt, chỉ xem thử.", true),
+    statusCard("Lao động đối chiếu", fmtNumber(summary.matched_employee_count || 0), `Chấm công ${fmtNumber(summary.attendance_employee_count || 0)} • Lương ${fmtNumber(summary.payroll_employee_count || 0)}`),
+    statusCard("Lệch dữ liệu", fmtNumber((summary.attendance_only_count || 0) + (summary.payroll_only_count || 0)), `Chấm công-only ${fmtNumber(summary.attendance_only_count || 0)} • Lương-only ${fmtNumber(summary.payroll_only_count || 0)}`),
+    statusCard("Tổng lương hiện có", fmtMoney(summary.current_wage_total || 0), "Preview amount chưa tự tính nếu chưa có công thức PREVIEW được duyệt."),
+  ].join("");
+
+  const warningItems = [];
+  warningItems.push("Chỉ là dữ liệu preview, chưa ghi vào lương chính.");
+  warningItems.push(...(payload.warnings || []));
+  if (state.attendance530100PreviewError) warningItems.push(state.attendance530100PreviewError);
+  warningsEl.innerHTML = warningItems.length
+    ? `<div class="message-box warn">${warningItems.map((item) => `<div>${item}</div>`).join("")}</div>`
+    : "";
+
+  const rows = payload.rows || [];
+  tableEl.innerHTML = rows.length
+    ? rows.map((row) => `
+      <tr>
+        <td>${fmtHrmCode(row.employee_code, "-")}</td>
+        <td><div class="table-primary">${row.employee_name || "-"}</div><div class="table-secondary">${row.role_summary || "-"}</div></td>
+        <td>${row.attendance_status || "-"}</td>
+        <td>${fmtNumber(row.shift_count || 0)}</td>
+        <td>${fmtNumber(row.ca1_count || 0)}</td>
+        <td>${fmtNumber(row.ca2_count || 0)}</td>
+        <td>${fmtNumber(row.ca3_count || 0)}</td>
+        <td>${row.coefficient_min ?? "-"}</td>
+        <td>${row.coefficient_max ?? "-"}</td>
+        <td>${row.coefficient_avg ?? "-"}</td>
+        <td>${row.coefficient_sum ?? "-"}</td>
+        <td>${row.wage_current_amount == null ? "-" : fmtMoney(row.wage_current_amount)}</td>
+        <td>${row.wage_preview_amount == null ? "-" : fmtMoney(row.wage_preview_amount)}</td>
+        <td>${row.difference_amount == null ? "-" : fmtMoney(row.difference_amount)}</td>
+        <td><div class="table-secondary">${row.preview_note || "-"}</div></td>
+      </tr>
+    `).join("")
+    : `<tr><td colspan="15" class="empty-state">Không có dữ liệu preview cho tháng đang chọn.</td></tr>`;
 }
 
 function renderWages() {
@@ -2322,15 +2405,18 @@ function bindEvents() {
 
     qs("attendanceYearFilter").addEventListener("change", async (event) => {
       state.attendance530100Year = event.target.value;
+      clearAttendance530100Preview();
       await runAttendanceGuarded(refreshData);
     });
 
     qs("attendanceMonthFilter").addEventListener("change", async (event) => {
       state.attendance530100Month = event.target.value;
+      clearAttendance530100Preview();
       await runAttendanceGuarded(refreshData);
     });
 
     qs("attendanceReloadBtn").addEventListener("click", async () => {
+      clearAttendance530100Preview();
       await runAttendanceGuarded(refreshData);
     });
 
@@ -2338,6 +2424,7 @@ function bindEvents() {
       await runAttendanceGuarded(async () => {
         const payload = await api.attendance530100Template(buildQuery({ year: state.attendance530100Year, month: state.attendance530100Month }));
         state.attendance530100DraftRows = payload.rows || [];
+        clearAttendance530100Preview();
         normalizeAttendance530100DraftRows();
         renderAttendance530100();
       });
@@ -2356,6 +2443,7 @@ function bindEvents() {
         if (!window.confirm(`Khóa tháng ${currentAttendance530100MonthKey()}? Sau khi khóa sẽ không lưu/chỉnh sửa được.`)) return;
         const payload = await api.lockAttendance530100({ month: currentAttendance530100MonthKey() });
         state.attendance530100Status = payload;
+        clearAttendance530100Preview();
         await refreshData();
         showToast("Đã khóa tháng chấm công.", "success");
       });
@@ -2370,6 +2458,7 @@ function bindEvents() {
         }
         const payload = await api.unlockAttendance530100({ month: currentAttendance530100MonthKey(), reason });
         state.attendance530100Status = payload;
+        clearAttendance530100Preview();
         await refreshData();
         showToast("Đã mở khóa tháng chấm công.", "success");
       });
@@ -2397,6 +2486,7 @@ function bindEvents() {
         quality_coefficient: 1.0,
         note: "",
       });
+      clearAttendance530100Preview();
       normalizeAttendance530100DraftRows();
       renderAttendance530100();
     });
@@ -2416,6 +2506,7 @@ function bindEvents() {
           month: currentAttendance530100MonthKey(),
           rows: state.attendance530100DraftRows,
         });
+        clearAttendance530100Preview();
         state.attendance530100 = payload;
         state.attendance530100Status = payload;
         state.attendance530100DraftRows = [...(payload.rows || [])];
@@ -2423,6 +2514,28 @@ function bindEvents() {
         renderAttendance530100();
         showToast("Đã lưu bảng chấm công 530100.", "success");
       });
+    });
+
+    qs("attendancePreviewBtn").addEventListener("click", async () => {
+      state.attendance530100PreviewError = "";
+      try {
+        const payload = await api.attendance530100WagePreview(buildQuery({ month: currentAttendance530100MonthKey() }));
+        state.attendance530100Preview = payload;
+        state.attendance530100PreviewError = "";
+        renderAttendance530100();
+        showToast("Đã tải preview lương từ chấm công 530100.", "success");
+      } catch (error) {
+        const message = error?.message || "Đã xảy ra lỗi khi tải preview lương.";
+        state.attendance530100PreviewError = message;
+        state.attendance530100UiError = message;
+        renderAttendance530100();
+        showToast(message);
+        if (error?.code === 401) {
+          showLogin("Đăng nhập để tiếp tục xem preview lương.");
+          return;
+        }
+        console.error(error);
+      }
     });
 
   qs("resetFiltersBtn").addEventListener("click", async () => {

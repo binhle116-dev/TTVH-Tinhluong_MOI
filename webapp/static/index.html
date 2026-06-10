@@ -28,7 +28,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="/static/styles.css?v=20260610_hotfix_frontend_mojibake">
+  <link rel="stylesheet" href="/static/styles.css?v=20260610_p5a13_attendance_preview">
   <style type="text/tailwindcss">
     @layer base {
       :root { --app-font-family: "Times New Roman", Times, serif; }
@@ -1016,8 +1016,10 @@
                   <button id="attendanceHistoryBtn" class="button ghost" type="button">Lịch sử</button>
                   <button id="attendanceLockBtn" class="button ghost" type="button">Khóa tháng</button>
                   <button id="attendanceUnlockBtn" class="button ghost" type="button">Mở khóa</button>
+                  <button id="attendancePreviewBtn" class="button ghost" type="button">Xem preview lương</button>
                   <button id="attendanceSaveBtn" class="button primary" type="button">Lưu chấm công</button>
                   <a id="attendanceExportBtn" class="button ghost" href="#" download>Xuất Excel</a>
+                  <a id="attendancePreviewExportBtn" class="button ghost" href="#" download>Xuất Excel preview</a>
                 </div>
               </div>
               <div id="attendance530100Status" class="module-status-grid"></div>
@@ -1058,6 +1060,43 @@
               </div>
               <div class="page-actions top-gap">
                 <button id="attendanceAddRowBtn" class="button ghost" type="button">Thêm dòng</button>
+              </div>
+
+              <div class="section-head top-gap">
+                <div>
+                  <p class="section-kicker">Preview lương</p>
+                  <h3>Đối chiếu chấm công với lương hiện có của 530100</h3>
+                </div>
+              </div>
+              <div class="status-box compact">
+                <div class="panel-label">Lưu ý</div>
+                <div class="muted">Chỉ là dữ liệu preview, chưa ghi vào lương chính.</div>
+              </div>
+              <div id="attendance530100PreviewStatus" class="module-status-grid top-gap"></div>
+              <div id="attendance530100PreviewWarnings" class="top-gap"></div>
+              <div class="table-wrap top-gap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mã HRM</th>
+                      <th>Lao động / vai trò</th>
+                      <th>Trạng thái</th>
+                      <th>Tổng ca</th>
+                      <th>Ca 1</th>
+                      <th>Ca 2</th>
+                      <th>Ca 3</th>
+                      <th>HS min</th>
+                      <th>HS max</th>
+                      <th>HS avg</th>
+                      <th>HS sum</th>
+                      <th>Lương hiện có</th>
+                      <th>Lương preview</th>
+                      <th>Chênh lệch</th>
+                      <th>Ghi chú</th>
+                    </tr>
+                  </thead>
+                  <tbody id="attendance530100PreviewTable"></tbody>
+                </table>
               </div>
             </section>
 
@@ -1182,7 +1221,7 @@
     </div>
   </div>
 
-  <script type="module" src="/static/js/app.js?v=20260610_hotfix_frontend_mojibake"></script>
+  <script type="module" src="/static/js/app.js?v=20260610_p5a13_attendance_preview"></script>
 </body>
 </html>
 

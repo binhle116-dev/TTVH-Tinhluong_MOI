@@ -8,7 +8,7 @@ Luu y giao dien:
 - CSS variable chuan: `--app-font-family: "Times New Roman", Times, serif;`
 - Khong dua Google Fonts/CDN font vao `webapp/static`.
 - HTML frontend phai giu `<meta charset="UTF-8">` va luu UTF-8 de tranh loi hien thi tieng Viet.
-- Neu nguoi dung van thay chuoi kiem `Huáº¿`, `Thuáº­n HÃ³a`, `Cháº¥m cÃ´ng` tren giao dien, restart tab va `Ctrl + F5` de nhan static version `hotfix_frontend_mojibake`.
+- Neu nguoi dung van thay chuoi kiem `Huáº¿`, `Thuáº­n HÃ³a`, `Cháº¥m cÃ´ng` tren giao dien, restart tab va `Ctrl + F5` de nhan static version `p5a13_attendance_preview`.
 
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn webapp.main:app --host 0.0.0.0 --port 8501
@@ -235,6 +235,10 @@ Quy tac van hanh:
 - endpoint luu chuan: `POST /api/attendance/530100`
 - payload uu tien: `office_code=530100`, `month=YYYY-MM`, `rows=[...]`
 - he thong van giu alias `POST /api/attendance/530100/save` de tranh 404 voi client cache cu
+- preview luong read-only:
+  - `GET /api/attendance/530100/wage-preview?month=YYYY-MM`
+  - `GET /api/attendance/530100/wage-preview/export?month=YYYY-MM`
+  - chi de doi chieu cham cong voi luong hien co, khong ghi vao payroll chinh
 - quy trinh nghiem thu UI chuan: `DRAFT -> LOCKED -> UNLOCKED -> LOCKED`
 - checklist chi tiet nam tai `docs/ATTENDANCE_530100_UI_ACCEPTANCE.md`
 - backup log moi nhat
