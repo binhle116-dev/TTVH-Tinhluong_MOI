@@ -181,6 +181,20 @@ def _build_preview_row(
     }
 
 
+def _classify_payroll_only_entry(payroll_entry: dict) -> tuple[str, str]:
+    process_names = sorted((payroll_entry.get("process_summary") or {}).keys())
+    process_guess = str(payroll_entry.get("process_guess") or "").strip()
+    if process_guess in {"Thu gom", "Vận chuyển", "Phát", "Quá giang"} or any(
+        name in {"Thu gom", "Vận chuyển", "Phát", "Quá giang"} for name in process_names
+    ):
+        return "POSSIBLE_OFFICE_SUPPORT", "Có lương ở công đoạn hỗ trợ, cần xác nhận có thuộc phạm vi chấm công ca 530100 không."
+    if process_guess in {"Khai thác", "XLNV/PHBC"} or any(name in {"Khai thác", "XLNV/PHBC"} for name in process_names):
+        return "MISSING_ATTENDANCE_ENTRY", "Có lương nhưng chưa thấy trong chấm công, cần kiểm tra thiếu dòng chấm công."
+    if process_names:
+        return "POSSIBLE_NON_SHIFT_WORK", "Có lương hiện có nhưng chưa thấy ca chấm công; có thể là công việc không đi qua bảng chấm công ca."
+    return "NO_ATTENDANCE_BUT_HAS_WAGE", "Có trong bảng lương hiện có nhưng không có bản ghi chấm công tương ứng."
+
+
 def build_attendance_wage_preview(month: str) -> dict:
     year_value, month_value, month_key = _normalize_month_text(month)
     attendance_payload = get_attendance_530100(year=year_value, month=month_value)
@@ -211,6 +225,54 @@ def build_attendance_wage_preview(month: str) -> dict:
 
     attendance_only = [row for row in rows if row["attendance_status"] == "ATTENDANCE_ONLY"]
     payroll_only = [row for row in rows if row["attendance_status"] == "PAYROLL_ONLY"]
+    attendance_only_employees = [
+        {
+            "employee_key": row["employee_key"],
+            "employee_code": row["employee_code"],
+            "employee_name": row["employee_name"],
+            "shift_count": row["shift_count"],
+            "coefficient_sum": row["coefficient_sum"],
+            "note": row["preview_note"],
+        }
+        for row in attendance_only
+    ]
+    payroll_only_employees = []
+    for row in payroll_only:
+        payroll_entry = payroll_map.get(row["employee_key"], {})
+        classification, note = _classify_payroll_only_entry(payroll_entry)
+        payroll_only_employees.append(
+            {
+                "employee_key": row["employee_key"],
+                "employee_code": row["employee_code"],
+                "employee_name": row["employee_name"],
+                "wage_current_amount": row["wage_current_amount"],
+                "payroll_processes": sorted((payroll_entry.get("process_summary") or {}).keys()),
+                "classification": classification,
+                "note": note,
+            }
+        )
+    unallocated_rows = []
+    for row in unallocated_payroll_rows:
+        process_summary = row.get("process_summary") or {}
+        if process_summary:
+            for process_name, process_meta in process_summary.items():
+                unallocated_rows.append(
+                    {
+                        "process_code": str(process_name or "").upper().replace(" ", "_"),
+                        "process_name": process_name,
+                        "amount": round(float(process_meta.get("wage", 0.0) or 0.0), 2),
+                        "note": "Dòng lương tổng hợp chưa phân bổ cá nhân.",
+                    }
+                )
+        else:
+            unallocated_rows.append(
+                {
+                    "process_code": "",
+                    "process_name": row.get("process_guess") or row.get("employee_name") or "",
+                    "amount": round(float(row.get("total_wage", 0.0) or 0.0), 2),
+                    "note": "Dòng lương tổng hợp chưa phân bổ cá nhân.",
+                }
+            )
     if attendance_only:
         warnings.append(f"Co {len(attendance_only)} lao dong trong cham cong nhung chua co trong luong hien co.")
     if payroll_only:
@@ -275,7 +337,7 @@ def build_attendance_wage_preview(month: str) -> dict:
         "matched_employee_count": len([row for row in rows if row["attendance_status"] == "MATCHED"]),
         "attendance_only_count": len(attendance_only),
         "payroll_only_count": len(payroll_only),
-        "unallocated_count": len(unallocated_payroll_rows),
+        "unallocated_count": len(unallocated_rows),
         "warning_count": len(warnings),
         "error_count": error_count,
         "current_wage_total": round(sum(float(row.get("wage_current_amount") or 0.0) for row in rows), 2),
@@ -291,6 +353,9 @@ def build_attendance_wage_preview(month: str) -> dict:
         "month_status": attendance_payload.get("status") or "DRAFT",
         "summary": summary,
         "rows": rows,
+        "attendance_only_employees": attendance_only_employees,
+        "payroll_only_employees": payroll_only_employees,
+        "unallocated_rows": unallocated_rows,
         "warnings": warnings,
         "warning_items": warning_items,
         "generated_at": _now_iso(),
@@ -314,6 +379,50 @@ def export_attendance_wage_preview(month: str) -> Path:
         ]
     )
     warnings_df = pd.DataFrame(payload.get("warning_items") or [], columns=["type", "count", "description"])
+    reconciliation_df = pd.DataFrame(
+        [
+            {
+                "metric": "attendance_employee_count",
+                "value": (payload.get("summary") or {}).get("attendance_employee_count"),
+            },
+            {
+                "metric": "payroll_employee_count",
+                "value": (payload.get("summary") or {}).get("payroll_employee_count"),
+            },
+            {
+                "metric": "matched_employee_count",
+                "value": (payload.get("summary") or {}).get("matched_employee_count"),
+            },
+            {
+                "metric": "attendance_only_count",
+                "value": (payload.get("summary") or {}).get("attendance_only_count"),
+            },
+            {
+                "metric": "payroll_only_count",
+                "value": (payload.get("summary") or {}).get("payroll_only_count"),
+            },
+            {
+                "metric": "unallocated_count",
+                "value": (payload.get("summary") or {}).get("unallocated_count"),
+            },
+            {
+                "metric": "warning_count",
+                "value": (payload.get("summary") or {}).get("warning_count"),
+            },
+            {
+                "metric": "error_count",
+                "value": (payload.get("summary") or {}).get("error_count"),
+            },
+        ]
+    )
+    payroll_only_df = pd.DataFrame(
+        payload.get("payroll_only_employees") or [],
+        columns=["employee_key", "employee_code", "employee_name", "wage_current_amount", "payroll_processes", "classification", "note"],
+    )
+    unallocated_df = pd.DataFrame(
+        payload.get("unallocated_rows") or [],
+        columns=["process_code", "process_name", "amount", "note"],
+    )
     formula_note_df = pd.DataFrame(
         [
             {"section": "STATUS", "note": PREVIEW_FORMULA_PENDING_STATUS},
@@ -340,6 +449,9 @@ def export_attendance_wage_preview(month: str) -> Path:
         rows_df.to_excel(writer, sheet_name="Preview_Luong_530100", index=False)
         summary_df.to_excel(writer, sheet_name="ChamCong_Summary", index=False)
         warnings_df.to_excel(writer, sheet_name="CanhBao", index=False)
+        reconciliation_df.to_excel(writer, sheet_name="DoiSoat", index=False)
+        payroll_only_df.to_excel(writer, sheet_name="PayrollOnly", index=False)
+        unallocated_df.to_excel(writer, sheet_name="Unallocated", index=False)
         formula_note_df.to_excel(writer, sheet_name="GhiChu_CongThuc", index=False)
 
     workbook = load_workbook(temp_path)

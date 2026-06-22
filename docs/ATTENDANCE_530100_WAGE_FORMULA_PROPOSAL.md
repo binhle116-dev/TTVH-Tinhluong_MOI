@@ -1,73 +1,84 @@
-# Đề xuất công thức preview lương từ chấm công 530100
+# De xuat cong thuc preview luong tu cham cong 530100
 
-## Nguyên tắc chung
+## Nguyen tac chung
 
-- Đây là tài liệu đề xuất, chưa phải công thức chính thức
-- Chưa ghi vào lương chính
-- Không sửa đơn giá
-- Không sửa schema
-- Cần người dùng/nghiệp vụ duyệt trước khi triển khai tính tiền thật
+- day la tai lieu de xuat, chua phai cong thuc chinh thuc
+- chua ghi vao luong chinh
+- khong sua don gia
+- khong sua schema
+- can nghiep vu duyet truoc khi trien khai tinh tien that
 
-## Phương án A - Phân bổ tương đối trong nội bộ quỹ lương hiện có
+## Dieu kien truoc khi chon cong thuc
 
-### Mô tả
+- phai doi soat xong:
+  - `attendance_only_employees`
+  - `payroll_only_employees`
+  - `unallocated_rows`
+- neu con `payroll_only_count > 0` hoac `unallocated_count > 0` thi chua chot cong thuc
+- uu tien giu trang thai:
+  - `preview_formula_status = PENDING_APPROVAL`
 
-- Giữ nguyên tổng quỹ lương hiện có của nhóm 530100
-- Dùng tổng hệ số / số ca từ chấm công để phân bổ lại tương đối giữa các lao động
-- Không làm tăng tổng lương tháng
+## Phuong an A - Phan bo tuong doi trong noi bo quy luong hien co
 
-### Ưu điểm
+### Mo ta
 
-- An toàn về tổng quỹ lương
-- Không cần thay đổi đơn giá
-- Phù hợp giai đoạn chuyển tiếp
+- giu nguyen tong quy luong hien co cua nhom 530100
+- dung tong he so / so ca tu cham cong de phan bo lai tuong doi giua cac lao dong
+- khong lam tang tong luong thang
 
-### Nhược điểm
+### Uu diem
 
-- Người này tăng thì người khác giảm
-- Chỉ là cơ chế phân bổ nội bộ, không phản ánh đầy đủ bản chất từng công đoạn
+- an toan ve tong quy luong
+- khong can thay doi don gia
+- phu hop giai doan chuyen tiep
 
-## Phương án B - Nhân hệ số lên đơn giá / ca / ngày công
+### Nhuoc diem
 
-### Mô tả
+- nguoi nay tang thi nguoi khac giam
+- chi la co che phan bo noi bo
 
-- Áp hệ số chấm công như hệ số nhân trực tiếp lên đơn giá hoặc một mức tiền chuẩn theo ca
-- Có thể làm thay đổi tổng tiền preview
+## Phuong an B - Nhan he so len don gia / ca / ngay cong
 
-### Ưu điểm
+### Mo ta
 
-- Phản ánh rõ hơn trách nhiệm `Ca trưởng` và `KTV`
-- Dễ giải thích theo logic hệ số thưởng/phụ cấp
+- ap he so cham cong nhu he so nhan truc tiep len don gia hoac mot muc tien chuan theo ca
+- co the lam thay doi tong tien preview
 
-### Nhược điểm
+### Uu diem
 
-- Cần duyệt rõ công thức
-- Cần kiểm soát tổng quỹ lương
-- Dễ phát sinh chênh lệch lớn nếu dữ liệu chấm công chưa ổn định
+- de giai thich theo logic he so
+- phan anh ro hon trach nhiem ca truong / KTV
 
-## Phương án C - Chỉ preview chỉ số, chưa tính tiền
+### Nhuoc diem
 
-### Mô tả
+- can duyet ro cong thuc
+- can kiem soat tong quy luong
+- de phat sinh chenh lech lon neu doi soat chua xong
 
-- Giữ như hiện tại
-- Chỉ hiển thị số ca, hệ số, cảnh báo lệch dữ liệu và lương hiện có
-- `wage_preview_amount` để `null`
+## Phuong an C - Chi preview chi so, chua tinh tien
 
-### Ưu điểm
+### Mo ta
 
-- An toàn tuyệt đối
-- Không gây hiểu nhầm là đã có công thức chính thức
-- Phù hợp giai đoạn nghiệm thu dữ liệu
+- giu nhu hien tai
+- chi hien thi so ca, he so, canh bao doi soat va luong hien co
+- `wage_preview_amount = null`
 
-### Nhược điểm
+### Uu diem
 
-- Chưa ra được số tiền preview
-- Người dùng phải duyệt bước tiếp theo trước khi dùng để ra quyết định tiền lương
+- an toan nhat
+- khong tao cam giac da co cong thuc chinh thuc
+- phu hop giai doan nghiem thu du lieu
 
-## Khuyến nghị hiện tại
+### Nhuoc diem
 
-- Giữ hệ thống ở **Phương án C**
-- Chỉ chuyển sang A hoặc B sau khi:
-  - tháng đã `LOCKED`
-  - xử lý xong lệch dữ liệu
-  - nghiệp vụ duyệt chính thức công thức preview
+- chua co so tien preview
+- can them vong nghiep vu de quyet cong thuc
+
+## Khuyen nghi hien tai
+
+- tiep tuc giu **Phuong an C**
+- chi chuyen sang A hoac B sau khi:
+  - thang da `LOCKED`
+  - xu ly xong payroll-only
+  - xu ly xong unallocated
+  - nghiep vu duyet cong thuc chinh thuc

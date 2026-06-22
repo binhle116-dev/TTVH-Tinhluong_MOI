@@ -1,5 +1,29 @@
 # CHANGELOG
 
+## P5A.13b - Doi soat du lieu preview luong 530100
+
+* Ngay: 2026-06-22
+* Thay doi:
+  * Bo sung chi tiet doi soat trong `attendance_wage_preview_service.py`:
+    * `attendance_only_employees`
+    * `payroll_only_employees`
+    * `unallocated_rows`
+  * Bo sung phan loai payroll-only de nghiep vu soat tiep.
+  * Bo sung export Excel voi them cac sheet:
+    * `DoiSoat`
+    * `PayrollOnly`
+    * `Unallocated`
+  * Bo sung script doi soat va export CSV:
+    * `scripts/check_attendance_530100_wage_reconciliation.ps1`
+  * Bo sung tai lieu doi soat:
+    * `docs/ATTENDANCE_530100_WAGE_PREVIEW_RECONCILIATION.md`
+  * UI preview them block summary doi soat va canh bao khi con payroll-only/unallocated.
+* Nguyen tac:
+  * Khong ghi vao payroll chinh.
+  * Khong sua cong thuc tinh luong.
+  * Khong sua don gia.
+  * Khong sua schema.
+
 ## P5A.13 - Preview luong tu cham cong 530100
 
 * Ngay: 2026-06-10

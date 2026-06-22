@@ -1,0 +1,159 @@
+param(
+    [string]$Month = "2026-06",
+    [switch]$ExportCsv
+)
+
+$repoRoot = Split-Path -Parent $PSScriptRoot
+Set-Location $repoRoot
+
+$pythonExe = Join-Path $repoRoot ".venv\Scripts\python.exe"
+if (-not (Test-Path $pythonExe)) {
+    Write-Host "Khong tim thay $pythonExe"
+    exit 1
+}
+
+$logsDir = Join-Path $repoRoot "logs"
+New-Item -ItemType Directory -Force -Path $logsDir | Out-Null
+$timestamp = Get-Date -Format "yyyyMMdd_HHmmss_fff"
+$logPath = Join-Path $logsDir "attendance_530100_wage_reconciliation_$timestamp.log"
+$tempScript = Join-Path $env:TEMP "attendance_530100_wage_reconciliation_$timestamp.py"
+
+@'
+from __future__ import annotations
+
+import csv
+import json
+import sys
+from datetime import datetime
+from pathlib import Path
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+repo_root = Path(r"REPO_ROOT_PLACEHOLDER")
+if str(repo_root) not in sys.path:
+    sys.path.insert(0, str(repo_root))
+
+from webapp.services.attendance_wage_preview_service import build_attendance_wage_preview
+
+
+def write_csv(path: Path, rows: list[dict], columns: list[str]) -> None:
+    with path.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=columns)
+        writer.writeheader()
+        for row in rows:
+            normalized = {}
+            for key in columns:
+                value = row.get(key)
+                if isinstance(value, (list, tuple)):
+                    normalized[key] = ", ".join(str(item) for item in value)
+                else:
+                    normalized[key] = value
+            writer.writerow(normalized)
+
+
+month = "MONTH_PLACEHOLDER"
+export_csv = EXPORT_FLAG_PLACEHOLDER
+
+payload = build_attendance_wage_preview(month)
+summary = payload.get("summary") or {}
+rows = payload.get("rows") or []
+attendance_only = payload.get("attendance_only_employees") or []
+payroll_only = payload.get("payroll_only_employees") or []
+unallocated_rows = payload.get("unallocated_rows") or []
+warnings = payload.get("warning_items") or []
+matched_rows = [row for row in rows if row.get("attendance_status") == "MATCHED"]
+
+print(f"Month                  : {payload.get('month')}")
+print(f"OfficeCode             : {payload.get('office_code')}")
+print(f"MonthStatus            : {payload.get('month_status')}")
+print(f"MatchedEmployees       : {summary.get('matched_employee_count')}")
+print(f"AttendanceOnlyEmployees: {summary.get('attendance_only_count')}")
+print(f"PayrollOnlyEmployees   : {summary.get('payroll_only_count')}")
+print(f"UnallocatedRows        : {summary.get('unallocated_count')}")
+print(f"WarningCount           : {summary.get('warning_count')}")
+print(f"ErrorCount             : {summary.get('error_count')}")
+print(f"PreviewFormulaStatus   : {summary.get('preview_formula_status')}")
+
+if payroll_only:
+    print("PayrollOnlyDetails     :")
+    for row in payroll_only[:10]:
+        print(
+            f"  - {row.get('employee_code') or '-'} | "
+            f"{row.get('employee_name') or '-'} | "
+            f"{row.get('classification') or 'UNKNOWN'} | "
+            f"{row.get('wage_current_amount') or 0}"
+        )
+
+if unallocated_rows:
+    print("UnallocatedDetails     :")
+    for row in unallocated_rows[:10]:
+        print(
+            f"  - {row.get('process_code') or '-'} | "
+            f"{row.get('process_name') or '-'} | "
+            f"{row.get('amount') or 0}"
+        )
+
+if warnings:
+    print("Warnings               :")
+    for row in warnings:
+        print(f"  - {row.get('type')}: {row.get('description')} ({row.get('count')})")
+
+if export_csv:
+    export_root = repo_root / "exports" / "attendance_530100_reconciliation"
+    export_dir = export_root / datetime.now().strftime("%Y%m%d_%H%M%S")
+    export_dir.mkdir(parents=True, exist_ok=True)
+
+    write_csv(
+        export_dir / "matched_employees.csv",
+        matched_rows,
+        [
+            "employee_key",
+            "employee_code",
+            "employee_name",
+            "attendance_status",
+            "shift_count",
+            "coefficient_sum",
+            "wage_current_amount",
+            "preview_note",
+        ],
+    )
+    write_csv(
+        export_dir / "attendance_only_employees.csv",
+        attendance_only,
+        ["employee_key", "employee_code", "employee_name", "shift_count", "coefficient_sum", "note"],
+    )
+    write_csv(
+        export_dir / "payroll_only_employees.csv",
+        payroll_only,
+        ["employee_key", "employee_code", "employee_name", "wage_current_amount", "payroll_processes", "classification", "note"],
+    )
+    write_csv(
+        export_dir / "unallocated_rows.csv",
+        unallocated_rows,
+        ["process_code", "process_name", "amount", "note"],
+    )
+    write_csv(
+        export_dir / "warnings.csv",
+        warnings,
+        ["type", "count", "description"],
+    )
+    print(f"ExportDir              : {export_dir}")
+    print("ExportStatus           : SUCCESS")
+else:
+    print("ExportStatus           : SKIPPED")
+'@.Replace("REPO_ROOT_PLACEHOLDER", $repoRoot.Replace("\", "\\")).Replace("MONTH_PLACEHOLDER", $Month).Replace("EXPORT_FLAG_PLACEHOLDER", ($(if ($ExportCsv) { "True" } else { "False" }))) | Set-Content -LiteralPath $tempScript -Encoding UTF8
+
+$oldErrorActionPreference = $ErrorActionPreference
+try {
+    $ErrorActionPreference = "Continue"
+    & $pythonExe $tempScript 2>&1 | Tee-Object -FilePath $logPath | ForEach-Object { Write-Host $_ }
+    if ($LASTEXITCODE -ne 0) {
+        exit $LASTEXITCODE
+    }
+} finally {
+    $ErrorActionPreference = $oldErrorActionPreference
+    Remove-Item -LiteralPath $tempScript -Force -ErrorAction SilentlyContinue
+}
+
+Write-Host "Log: $logPath"

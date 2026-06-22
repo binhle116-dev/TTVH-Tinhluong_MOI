@@ -85,6 +85,10 @@ Preview luong 530100:
 - formula status hien tai: `PENDING_APPROVAL`
 - tai lieu nghiem thu: `docs/ATTENDANCE_530100_WAGE_PREVIEW_ACCEPTANCE.md`
 - tai lieu de xuat cong thuc: `docs/ATTENDANCE_530100_WAGE_FORMULA_PROPOSAL.md`
+- tai lieu doi soat preview: `docs/ATTENDANCE_530100_WAGE_PREVIEW_RECONCILIATION.md`
+- script doi soat: `scripts/check_attendance_530100_wage_reconciliation.ps1`
+- export preview Excel bo sung cac sheet: `DoiSoat`, `PayrollOnly`, `Unallocated`
+- neu con `payroll_only` hoac `unallocated`, UI se canh bao: `C?n ??i so?t d? li?u tr??c khi ch?n c?ng th?c t?nh ti?n.`
 
 Checklist nghiem thu UI:
 

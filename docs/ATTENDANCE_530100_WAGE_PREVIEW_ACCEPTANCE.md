@@ -1,47 +1,90 @@
-# Nghiệm thu preview lương từ chấm công 530100
+# Nghiem thu preview luong tu cham cong 530100
 
-## 1. Phạm vi nghiệm thu
+## 1. Pham vi nghiem thu
 
-- Chỉ áp dụng cho `office_code = 530100`
-- Chỉ là preview
-- Không ghi lương chính
-- Không sửa đơn giá
-- Không sửa schema
-- Không thay công thức lương hiện hữu
+- chi ap dung cho `office_code = 530100`
+- chi la preview
+- khong ghi luong chinh
+- khong sua don gia
+- khong sua schema
+- khong thay cong thuc luong hien huu
 
-## 2. Nguồn dữ liệu
+## 2. Nguon du lieu
 
-- Chấm công: `data/app_data/attendance_530100/attendance_530100.json`
-- Lương hiện có: đọc qua `build_payroll_v2(...)` trong `webapp/services/wages_service.py`
-- Khóa ghép: `employee_key`
-- Trạng thái tháng: `DRAFT`, `LOCKED`, `UNLOCKED`
+- cham cong: `data/app_data/attendance_530100/attendance_530100.json`
+- luong hien co: doc qua `build_payroll_v2(...)`
+- khoa ghep: `employee_key`
+- trang thai thang: `DRAFT`, `LOCKED`, `UNLOCKED`
 
-## 3. Checklist dữ liệu
+## 3. Checklist du lieu
 
-- Số lao động trong chấm công
-- Số lao động trong lương
-- Số lao động khớp hai nguồn
-- Số lao động chỉ có trong chấm công
-- Số lao động chỉ có trong lương
-- Số dòng lương `UNALLOCATED`
-- Số dòng chấm công có warning/error
-- Trạng thái tháng đã `LOCKED` chưa
+- so lao dong trong cham cong
+- so lao dong trong luong
+- so lao dong khop hai nguon
+- so lao dong chi co trong cham cong
+- so lao dong chi co trong luong
+- so dong luong `UNALLOCATED`
+- so dong cham cong co warning/error
+- trang thai thang da `LOCKED` chua
 
 ## 4. Checklist UI
 
-- Mở được màn hình `Chấm công 530100`
-- Bấm `Xem preview lương`
-- Bảng preview hiển thị
-- Có cảnh báo nếu tháng chưa `LOCKED`
-- Bấm `Xuất Excel preview`
-- File Excel có đủ 4 sheet
-- Sheet ghi chú nêu rõ đây chỉ là preview
+- mo duoc man hinh `Cham cong 530100`
+- bam `Xem preview luong`
+- bang preview hien thi
+- co canh bao neu thang chua `LOCKED`
+- co block doi soat:
+  - `Matched`
+  - `Attendance-only`
+  - `Payroll-only`
+  - `Unallocated`
+  - `Warning count`
+  - `Formula status`
+- neu `payroll_only_count > 0` hoac `unallocated_count > 0`, UI hien:
+  - `Cần đối soát dữ liệu trước khi chọn công thức tính tiền.`
+- bam `Xuat Excel preview`
+- file Excel co du sheet:
+  - `Preview_Luong_530100`
+  - `ChamCong_Summary`
+  - `CanhBao`
+  - `DoiSoat`
+  - `PayrollOnly`
+  - `Unallocated`
+  - `GhiChu_CongThuc`
 
-## 5. Kết luận nghiệm thu
+## 5. Checklist doi soat
 
-- Đạt / Chưa đạt
-- Các lỗi còn lại
-- Điều kiện để chuyển sang mốc tính lương chính thức:
-  - chốt được công thức preview
-  - xử lý hết lệch dữ liệu attendance-only / payroll-only / unallocated
-  - xác nhận tháng đã `LOCKED`
+- `attendance_only_employees` co du cot:
+  - `employee_key`
+  - `employee_code`
+  - `employee_name`
+  - `shift_count`
+  - `coefficient_sum`
+  - `note`
+- `payroll_only_employees` co du cot:
+  - `employee_key`
+  - `employee_code`
+  - `employee_name`
+  - `wage_current_amount`
+  - `payroll_processes`
+  - `classification`
+  - `note`
+- `unallocated_rows` co du cot:
+  - `process_code`
+  - `process_name`
+  - `amount`
+  - `note`
+- script doi soat chay duoc:
+
+```powershell
+.\scripts\check_attendance_530100_wage_reconciliation.ps1 -Month 2026-06
+```
+
+## 6. Ket luan nghiem thu
+
+- dat / chua dat
+- cac loi con lai
+- dieu kien de chuyen sang moc tinh luong chinh thuc:
+  - chot duoc cong thuc preview
+  - xu ly het attendance-only / payroll-only / unallocated
+  - xac nhan thang da `LOCKED`

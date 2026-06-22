@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from fastapi import FastAPI
 
 
@@ -36,8 +38,6 @@ def test_import_rebuild_warehouse_module():
 
 
 def test_rebuild_operation_scripts_exist():
-    from pathlib import Path
-
     repo_root = Path(__file__).resolve().parents[1]
     expected_scripts = [
         "scripts/run_rebuild_warehouse_logged.ps1",
@@ -52,8 +52,6 @@ def test_rebuild_operation_scripts_exist():
 
 
 def test_operational_backup_scripts_and_docs_exist():
-    from pathlib import Path
-
     repo_root = Path(__file__).resolve().parents[1]
     expected_paths = [
         "scripts/run_backup_operational_logged.ps1",
@@ -69,18 +67,21 @@ def test_operational_backup_scripts_and_docs_exist():
 
 
 def test_operations_health_cli_script_exists():
-    from pathlib import Path
-
     repo_root = Path(__file__).resolve().parents[1]
     assert (repo_root / "scripts/check_operations_health_cli.ps1").exists()
 
 
-def test_attendance_530100_check_script_exists():
-    from pathlib import Path
-
+def test_attendance_530100_scripts_and_docs_exist():
     repo_root = Path(__file__).resolve().parents[1]
-    assert (repo_root / "scripts/check_attendance_530100_data.ps1").exists()
-    assert (repo_root / "scripts/archive_legacy_attendance_530100.ps1").exists()
-    assert (repo_root / "scripts/check_attendance_530100_acceptance.ps1").exists()
-    assert (repo_root / "scripts/check_attendance_530100_wage_preview.ps1").exists()
-    assert (repo_root / "docs/ATTENDANCE_530100_UI_ACCEPTANCE.md").exists()
+    expected_paths = [
+        "scripts/check_attendance_530100_data.ps1",
+        "scripts/archive_legacy_attendance_530100.ps1",
+        "scripts/check_attendance_530100_acceptance.ps1",
+        "scripts/check_attendance_530100_wage_preview.ps1",
+        "scripts/check_attendance_530100_wage_reconciliation.ps1",
+        "docs/ATTENDANCE_530100_UI_ACCEPTANCE.md",
+        "docs/ATTENDANCE_530100_WAGE_PREVIEW_RECONCILIATION.md",
+    ]
+
+    for relative_path in expected_paths:
+        assert (repo_root / relative_path).exists(), relative_path

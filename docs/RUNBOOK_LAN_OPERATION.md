@@ -599,3 +599,11 @@ Cach xu ly:
 - Kiem tra `LastTaskResult`
 - Dang ky lai bang `.\scripts\register_webapp_lan_task.ps1 -Force`
 - Kiem tra port `8501` co dang bi process khac chiem hay khong
+
+## Attendance 530100 wage reconciliation
+
+- preview wage 530100 van la read-only, khong ghi payroll chinh.
+- script doi soat noi bo:
+  - `.\scripts\check_attendance_530100_wage_reconciliation.ps1 -Month 2026-06`
+  - them `-ExportCsv` neu can xuat file doi soat vao `exports/attendance_530100_reconciliation/`.
+- khi UI hien canh bao `C?n ??i so?t d? li?u tr??c khi ch?n c?ng th?c t?nh ti?n.` thi chua chot cong thuc preview/chinh thuc.
