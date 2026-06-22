@@ -107,6 +107,17 @@ Script se:
 - Mac dinh uu tien xem thang `LOCKED`.
 - Neu thang `DRAFT` hoac `UNLOCKED`, man hinh se canh bao: `Du lieu cham cong chua chot, chi xem thu.`
 - `wage_preview_amount` co the de `null` neu chua co cong thuc PREVIEW duoc duyet; khi do chi dung de doi chieu.
+- Formula status hien tai: `PENDING_APPROVAL`
+- Script kiem tra preview:
+
+```powershell
+.\scripts\check_attendance_530100_wage_preview.ps1 -Month 2026-06
+```
+
+- Tai lieu nghiem thu:
+  - `docs/ATTENDANCE_530100_WAGE_PREVIEW_ACCEPTANCE.md`
+- Tai lieu de xuat cong thuc:
+  - `docs/ATTENDANCE_530100_WAGE_FORMULA_PROPOSAL.md`
 
 ## Quy trình nghiệm thu UI
 

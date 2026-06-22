@@ -20,6 +20,7 @@ from ..services.wages_service import build_payroll_v2
 PREVIEW_DISABLED_NOTE = (
     "Chua ap dung cong thuc PREVIEW tien luong tu dong; chi doi chieu cham cong voi luong hien co."
 )
+PREVIEW_FORMULA_PENDING_STATUS = "PENDING_APPROVAL"
 
 
 def _now_iso() -> str:
@@ -218,11 +219,54 @@ def build_attendance_wage_preview(month: str) -> dict:
         warnings.append(f"Co {len(unallocated_payroll_rows)} dong luong tong hop chua phan bo ca nhan.")
 
     grouped_warning_counts: dict[str, int] = defaultdict(int)
+    error_count = 0
     for row in attendance_rows:
+        if row.get("valid_status") == "ERROR":
+            error_count += 1
         if row.get("valid_status") == "WARNING" and row.get("validation_message"):
             grouped_warning_counts[str(row["validation_message"])] += 1
     for message, count in grouped_warning_counts.items():
         warnings.append(f"{message} ({count} dong)")
+
+    warning_items = [
+        {
+            "type": "MONTH_NOT_LOCKED",
+            "count": 1,
+            "description": "Du lieu cham cong chua chot, chi xem thu.",
+        }
+    ] if attendance_payload.get("status") != ATTENDANCE_STATUS_LOCKED else []
+    if attendance_only:
+        warning_items.append(
+            {
+                "type": "ATTENDANCE_ONLY",
+                "count": len(attendance_only),
+                "description": "Co lao dong trong cham cong nhung chua co trong luong hien co.",
+            }
+        )
+    if payroll_only:
+        warning_items.append(
+            {
+                "type": "PAYROLL_ONLY",
+                "count": len(payroll_only),
+                "description": "Co lao dong trong luong hien co nhung khong co trong cham cong.",
+            }
+        )
+    if unallocated_payroll_rows:
+        warning_items.append(
+            {
+                "type": "UNALLOCATED",
+                "count": len(unallocated_payroll_rows),
+                "description": "Co dong luong tong hop chua phan bo ca nhan.",
+            }
+        )
+    for message, count in grouped_warning_counts.items():
+        warning_items.append(
+            {
+                "type": "ATTENDANCE_WARNING",
+                "count": count,
+                "description": message,
+            }
+        )
 
     summary = {
         "attendance_row_count": len(attendance_rows),
@@ -231,10 +275,13 @@ def build_attendance_wage_preview(month: str) -> dict:
         "matched_employee_count": len([row for row in rows if row["attendance_status"] == "MATCHED"]),
         "attendance_only_count": len(attendance_only),
         "payroll_only_count": len(payroll_only),
+        "unallocated_count": len(unallocated_payroll_rows),
         "warning_count": len(warnings),
+        "error_count": error_count,
         "current_wage_total": round(sum(float(row.get("wage_current_amount") or 0.0) for row in rows), 2),
         "preview_wage_total": None,
-        "preview_formula_mode": "DISABLED",
+        "difference_total": None,
+        "preview_formula_status": PREVIEW_FORMULA_PENDING_STATUS,
     }
 
     return {
@@ -245,6 +292,7 @@ def build_attendance_wage_preview(month: str) -> dict:
         "summary": summary,
         "rows": rows,
         "warnings": warnings,
+        "warning_items": warning_items,
         "generated_at": _now_iso(),
         "preview_mode": "READ_ONLY",
         "payroll_source_month": payroll_payload.get("selected_month"),
@@ -265,19 +313,25 @@ def export_attendance_wage_preview(month: str) -> Path:
             }
         ]
     )
-    warnings_df = pd.DataFrame(
-        [{"warning": warning} for warning in payload.get("warnings") or []],
-        columns=["warning"],
-    )
+    warnings_df = pd.DataFrame(payload.get("warning_items") or [], columns=["type", "count", "description"])
     formula_note_df = pd.DataFrame(
         [
+            {"section": "STATUS", "note": PREVIEW_FORMULA_PENDING_STATUS},
             {"note": "Day la du lieu preview, chua ghi vao luong chinh."},
             {"note": "Khong thay doi don gia va cong thuc luong chinh hien co."},
             {"note": "He so cham cong duoc tong hop de doi chieu voi luong hien co cua 530100."},
             {"note": "Chi nen dung lam can cu tinh chinh thuc khi thang cham cong da LOCKED va da xu ly het canh bao."},
             {"note": PREVIEW_DISABLED_NOTE},
+            {"section": "PHUONG_AN_A", "note": "Phan bo lai trong noi bo tong luong hien co theo tong he so/so ca, khong tang tong quy luong."},
+            {"section": "PHUONG_AN_B", "note": "Nhan he so vao don gia/ngay cong/ca neu duoc duyet ro cong thuc va kiem soat tong quy luong."},
+            {"section": "PHUONG_AN_C", "note": "Chi xuat chi so cham cong, he so, canh bao; chua tinh tien."},
         ]
     )
+    if payload.get("month_status") != ATTENDANCE_STATUS_LOCKED:
+        formula_note_df.loc[len(formula_note_df)] = {
+            "section": "MONTH_WARNING",
+            "note": "Du lieu cham cong chua chot, chi xem thu.",
+        }
 
     handle = tempfile.NamedTemporaryFile(prefix=f"attendance_wage_preview_530100_{payload['month'].replace('-', '_')}_", suffix=".xlsx", delete=False)
     handle.close()

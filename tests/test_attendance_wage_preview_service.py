@@ -100,8 +100,14 @@ def test_build_attendance_wage_preview_returns_rows(monkeypatch):
     assert payload["month"] == "2026-06"
     assert payload["summary"]["attendance_employee_count"] == 2
     assert payload["summary"]["payroll_employee_count"] == 2
+    assert payload["summary"]["matched_employee_count"] == 1
     assert len(payload["rows"]) == 3
     assert any(row["employee_key"] == "HRM::00000001" and row["wage_current_amount"] == 1200000.0 for row in payload["rows"])
+    assert payload["summary"]["preview_formula_status"] == "PENDING_APPROVAL"
+    assert payload["summary"]["preview_wage_total"] is None
+    assert payload["summary"]["difference_total"] is None
+    assert payload["summary"]["unallocated_count"] == 1
+    assert payload["summary"]["error_count"] == 0
 
 
 def test_build_attendance_wage_preview_warns_when_month_not_locked(monkeypatch):
@@ -143,6 +149,15 @@ def test_export_attendance_wage_preview_contains_expected_sheets(monkeypatch):
     try:
         workbook = load_workbook(export_path)
         assert {"Preview_Luong_530100", "ChamCong_Summary", "CanhBao", "GhiChu_CongThuc"}.issubset(set(workbook.sheetnames))
+        formula_sheet = workbook["GhiChu_CongThuc"]
+        warning_sheet = workbook["CanhBao"]
+        formula_values = [cell for row in formula_sheet.iter_rows(values_only=True) for cell in row if cell]
+        warning_values = [cell for row in warning_sheet.iter_rows(values_only=True) for cell in row if cell]
+        assert any("PENDING_APPROVAL" in str(value) for value in formula_values)
+        assert any("PHUONG_AN_A" in str(value) for value in formula_values)
+        assert any("PHUONG_AN_B" in str(value) for value in formula_values)
+        assert any("PHUONG_AN_C" in str(value) for value in formula_values)
+        assert any("ATTENDANCE_ONLY" in str(value) or "PAYROLL_ONLY" in str(value) or "UNALLOCATED" in str(value) for value in warning_values)
     finally:
         Path(export_path).unlink(missing_ok=True)
 
@@ -155,3 +170,8 @@ def test_wage_preview_api_exists_and_requires_auth():
         response = client.get(path)
         assert response.status_code == 401
         assert response.status_code != 404
+
+
+def test_wage_preview_check_script_exists():
+    repo_root = Path(__file__).resolve().parents[1]
+    assert (repo_root / "scripts" / "check_attendance_530100_wage_preview.ps1").exists()

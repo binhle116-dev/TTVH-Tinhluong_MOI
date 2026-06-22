@@ -1717,10 +1717,14 @@ function renderAttendance530100Preview() {
     statusCard("Lao động đối chiếu", fmtNumber(summary.matched_employee_count || 0), `Chấm công ${fmtNumber(summary.attendance_employee_count || 0)} • Lương ${fmtNumber(summary.payroll_employee_count || 0)}`),
     statusCard("Lệch dữ liệu", fmtNumber((summary.attendance_only_count || 0) + (summary.payroll_only_count || 0)), `Chấm công-only ${fmtNumber(summary.attendance_only_count || 0)} • Lương-only ${fmtNumber(summary.payroll_only_count || 0)}`),
     statusCard("Tổng lương hiện có", fmtMoney(summary.current_wage_total || 0), "Preview amount chưa tự tính nếu chưa có công thức PREVIEW được duyệt."),
+    statusCard("Công thức preview", summary.preview_formula_status || "PENDING_APPROVAL", "Chưa có công thức tính tiền preview được duyệt. Hiện chỉ đối chiếu dữ liệu chấm công và lương hiện có."),
   ].join("");
 
   const warningItems = [];
   warningItems.push("Chỉ là dữ liệu preview, chưa ghi vào lương chính.");
+  if ((summary.preview_formula_status || "") === "PENDING_APPROVAL") {
+    warningItems.push("Chưa có công thức tính tiền preview được duyệt. Hiện chỉ đối chiếu dữ liệu chấm công và lương hiện có.");
+  }
   warningItems.push(...(payload.warnings || []));
   if (state.attendance530100PreviewError) warningItems.push(state.attendance530100PreviewError);
   warningsEl.innerHTML = warningItems.length

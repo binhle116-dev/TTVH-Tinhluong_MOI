@@ -20,6 +20,35 @@
   * Chi ap dung cho buu cuc `530100`.
   * Khi thang chua `LOCKED`, he thong canh bao chi xem thu.
   * Neu chua co cong thuc PREVIEW duoc duyet, `wage_preview_amount` va `difference_amount` co the de `null`.
+
+## P5A.13a - Nghiem thu preview luong va de xuat cong thuc
+
+* Ngay: 2026-06-22
+* Thay doi:
+  * Bo sung checklist nghiem thu preview:
+    * `docs/ATTENDANCE_530100_WAGE_PREVIEW_ACCEPTANCE.md`
+  * Bo sung script kiem tra preview:
+    * `scripts/check_attendance_530100_wage_preview.ps1`
+  * Bo sung tai lieu de xuat cong thuc:
+    * `docs/ATTENDANCE_530100_WAGE_FORMULA_PROPOSAL.md`
+  * Bo sung summary ro hon trong service preview:
+    * `attendance_employee_count`
+    * `payroll_employee_count`
+    * `matched_employee_count`
+    * `attendance_only_count`
+    * `payroll_only_count`
+    * `unallocated_count`
+    * `warning_count`
+    * `error_count`
+    * `current_wage_total`
+    * `preview_wage_total`
+    * `difference_total`
+    * `preview_formula_status`
+* Nguyen tac:
+  * Chua chon cong thuc chinh thuc.
+  * Chua ghi luong chinh.
+  * Khong sua don gia.
+  * Khong sua schema.
 Lich su thay doi chinh cua du an VNPost Dieu hanh san luong / TTVH-Tinhluong_MOI.
 
 Ghi chu an toan: changelog nay khong ghi mat khau, server that, user SQL that, IP noi bo, Google Sheet ID that hoac du lieu nghiep vu that.

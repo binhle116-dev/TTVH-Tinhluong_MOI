@@ -82,6 +82,9 @@ Preview luong 530100:
 - khong ghi vao payroll chinh
 - khong sua cong thuc luong, don gia hay schema
 - neu thang chua `LOCKED`, UI se hien canh bao chi xem thu
+- formula status hien tai: `PENDING_APPROVAL`
+- tai lieu nghiem thu: `docs/ATTENDANCE_530100_WAGE_PREVIEW_ACCEPTANCE.md`
+- tai lieu de xuat cong thuc: `docs/ATTENDANCE_530100_WAGE_FORMULA_PROPOSAL.md`
 
 Checklist nghiem thu UI:
 

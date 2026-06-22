@@ -239,6 +239,8 @@ Quy tac van hanh:
   - `GET /api/attendance/530100/wage-preview?month=YYYY-MM`
   - `GET /api/attendance/530100/wage-preview/export?month=YYYY-MM`
   - chi de doi chieu cham cong voi luong hien co, khong ghi vao payroll chinh
+  - formula status hien tai: `PENDING_APPROVAL`
+  - script kiem tra: `.\scripts\check_attendance_530100_wage_preview.ps1 -Month 2026-06`
 - quy trinh nghiem thu UI chuan: `DRAFT -> LOCKED -> UNLOCKED -> LOCKED`
 - checklist chi tiet nam tai `docs/ATTENDANCE_530100_UI_ACCEPTANCE.md`
 - backup log moi nhat
