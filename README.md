@@ -303,3 +303,7 @@ Khong commit cac file/thong tin sau:
 - Rule file mau: `config/attendance_530100_reconciliation_rules.json`
 - Script tao file nhap: `scripts/init_attendance_530100_reconciliation_rules.ps1`
 - Preview 530100 bo sung `reconciliation_ready`; khi false he thong chi cho doi soat, chua chon cong thuc chinh thuc.
+
+- Reconciliation rule sample: `config/attendance_530100_reconciliation_rules.sample.json`
+- Reconciliation rule runtime: `config/attendance_530100_reconciliation_rules.json`
+- Export/import/validate tooling: `scripts/export_attendance_530100_reconciliation_template.ps1`, `scripts/import_attendance_530100_reconciliation_rules.ps1`, `scripts/validate_attendance_530100_reconciliation_rules.ps1`

@@ -117,3 +117,10 @@ Tai lieu lien quan:
 - File mau: `config/attendance_530100_reconciliation_rules.json`
 - Script tao nhap: `./scripts/init_attendance_530100_reconciliation_rules.ps1 -Month 2026-06`
 - Script check se hien them excluded / needs review / reconciliation ready va ly do neu chua ready.
+
+## Export / import / validate rule
+
+- Export template: `./scripts/export_attendance_530100_reconciliation_template.ps1 -Month 2026-06`
+- Import dry-run: `./scripts/import_attendance_530100_reconciliation_rules.ps1 -PayrollOnlyCsv <...> -UnallocatedCsv <...> -DryRun`
+- Import that: them `-Force` neu can ghi de file runtime.
+- Validate rule: `./scripts/validate_attendance_530100_reconciliation_rules.ps1`

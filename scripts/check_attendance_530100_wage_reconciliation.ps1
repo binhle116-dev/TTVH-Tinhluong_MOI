@@ -109,6 +109,13 @@ if not summary.get("reconciliation_ready"):
     print("ReconciliationReasons  :")
     for reason in payload.get("reconciliation_reasons") or []:
         print(f"  - {reason}")
+    print("NextSteps             :")
+    print("  - Chay .\\scripts\\export_attendance_530100_reconciliation_template.ps1 -Month 2026-06")
+    print("  - Dien manual classification trong cac file CSV xuat ra")
+    print("  - Chay .\\scripts\\import_attendance_530100_reconciliation_rules.ps1 -DryRun ...")
+    print("  - Chay import that voi -Force neu can ghi de file rule")
+    print("  - Chay .\\scripts\\validate_attendance_530100_reconciliation_rules.ps1")
+    print("  - Chay lai .\\scripts\\check_attendance_530100_wage_reconciliation.ps1 -Month 2026-06")
 
 if export_csv:
     export_root = repo_root / "exports" / "attendance_530100_reconciliation"

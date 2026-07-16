@@ -1,0 +1,16 @@
+{
+  "payroll_only_classification": {
+    "employee_key_here": {
+      "classification": "UNKNOWN",
+      "note": "",
+      "exclude_from_formula_preview": false
+    }
+  },
+  "unallocated_classification": {
+    "process_key_here": {
+      "classification": "UNKNOWN",
+      "note": "",
+      "exclude_from_formula_preview": false
+    }
+  }
+}

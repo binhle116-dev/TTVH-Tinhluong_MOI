@@ -88,3 +88,8 @@
 - Khong xem xet chon cong thuc A/B khi `reconciliation_ready = false`.
 - Payroll-only va unallocated phai duoc phan loai thu cong bang rule file truoc.
 - Cac dong duoc danh dau `exclude_from_formula_preview = true` chi loai tru o preview, khong ghi vao payroll chinh.
+
+## P5A.13d note
+
+- Truoc khi nghiep vu duyet cong thuc A/B, can hoan tat workflow export/import/validate reconciliation rule.
+- File `.sample.json` dung de commit; file runtime `.json` uu tien khong commit neu chua duoc redact.

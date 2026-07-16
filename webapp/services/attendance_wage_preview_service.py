@@ -5,6 +5,7 @@ import tempfile
 from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 from openpyxl import load_workbook
@@ -33,10 +34,19 @@ ALLOWED_RECONCILIATION_CLASSIFICATIONS = {
     "UNKNOWN",
 }
 RECONCILIATION_RULES_PATH = Path(__file__).resolve().parents[2] / "config" / "attendance_530100_reconciliation_rules.json"
+RECONCILIATION_RULES_SAMPLE_PATH = Path(__file__).resolve().parents[2] / "config" / "attendance_530100_reconciliation_rules.sample.json"
 
 
 def _now_iso() -> str:
     return datetime.now(UTC).isoformat()
+
+
+def get_reconciliation_rules_path() -> Path:
+    return RECONCILIATION_RULES_PATH
+
+
+def get_reconciliation_rules_sample_path() -> Path:
+    return RECONCILIATION_RULES_SAMPLE_PATH
 
 
 def _normalize_month_text(month: str) -> tuple[int, int, str]:
@@ -56,17 +66,93 @@ def _normalize_warning_text(text: str | None) -> str | None:
     return value or None
 
 
-def _load_reconciliation_rules() -> dict:
-    empty_rules = {
+def _parse_bool(value: Any) -> bool:
+    if isinstance(value, bool):
+        return value
+    text = str(value or "").strip().lower()
+    return text in {"1", "true", "yes", "y", "x"}
+
+
+def _normalize_classification(value: Any) -> str:
+    classification = str(value or "").strip().upper() or "UNKNOWN"
+    return classification if classification in ALLOWED_RECONCILIATION_CLASSIFICATIONS else "UNKNOWN"
+
+
+def _empty_rules() -> dict:
+    return {
         "payroll_only_classification": {},
         "unallocated_classification": {},
     }
+
+
+def validate_reconciliation_rules_payload(payload: dict | None) -> dict:
+    data = payload or {}
+    errors: list[str] = []
+    payroll_only_rules = data.get("payroll_only_classification")
+    unallocated_rules = data.get("unallocated_classification")
+
+    if payroll_only_rules is None:
+        payroll_only_rules = {}
+    if unallocated_rules is None:
+        unallocated_rules = {}
+    if not isinstance(payroll_only_rules, dict):
+        errors.append("payroll_only_classification phai la object.")
+        payroll_only_rules = {}
+    if not isinstance(unallocated_rules, dict):
+        errors.append("unallocated_classification phai la object.")
+        unallocated_rules = {}
+
+    unknown_count = 0
+    exclude_count = 0
+    missing_note_count = 0
+
+    def validate_entry(section: str, key: str, rule: Any) -> None:
+        nonlocal unknown_count, exclude_count, missing_note_count
+        if not isinstance(rule, dict):
+            errors.append(f"{section}.{key} phai la object.")
+            return
+        classification = str(rule.get("classification") or "").strip().upper()
+        if classification not in ALLOWED_RECONCILIATION_CLASSIFICATIONS:
+            errors.append(f"{section}.{key}.classification khong hop le: {classification or '<empty>'}.")
+        if classification == "UNKNOWN":
+            unknown_count += 1
+        exclude_value = rule.get("exclude_from_formula_preview", False)
+        if not isinstance(exclude_value, bool):
+            errors.append(f"{section}.{key}.exclude_from_formula_preview phai la true/false.")
+        elif exclude_value:
+            exclude_count += 1
+        note = str(rule.get("note") or "").strip()
+        if not note:
+            missing_note_count += 1
+
+    for key, rule in payroll_only_rules.items():
+        validate_entry("payroll_only_classification", str(key), rule)
+    for key, rule in unallocated_rules.items():
+        validate_entry("unallocated_classification", str(key), rule)
+
+    return {
+        "valid": not errors,
+        "errors": errors,
+        "stats": {
+            "payroll_only_rule_count": len(payroll_only_rules),
+            "unallocated_rule_count": len(unallocated_rules),
+            "unknown_count": unknown_count,
+            "exclude_from_formula_preview_count": exclude_count,
+            "missing_note_count": missing_note_count,
+        },
+    }
+
+
+def load_reconciliation_rules() -> dict:
     if not RECONCILIATION_RULES_PATH.exists():
-        return empty_rules
+        return _empty_rules()
     try:
         payload = json.loads(RECONCILIATION_RULES_PATH.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
-        return empty_rules
+        return _empty_rules()
+    validation = validate_reconciliation_rules_payload(payload)
+    if not validation["valid"]:
+        return _empty_rules()
     return {
         "payroll_only_classification": payload.get("payroll_only_classification") or {},
         "unallocated_classification": payload.get("unallocated_classification") or {},
@@ -75,13 +161,10 @@ def _load_reconciliation_rules() -> dict:
 
 def _normalize_manual_rule(rule: dict | None) -> dict:
     payload = dict(rule or {})
-    classification = str(payload.get("classification") or "").strip().upper() or "UNKNOWN"
-    if classification not in ALLOWED_RECONCILIATION_CLASSIFICATIONS:
-        classification = "UNKNOWN"
     return {
-        "classification": classification,
+        "classification": _normalize_classification(payload.get("classification")),
         "note": str(payload.get("note") or "").strip(),
-        "exclude_from_formula_preview": bool(payload.get("exclude_from_formula_preview", False)),
+        "exclude_from_formula_preview": _parse_bool(payload.get("exclude_from_formula_preview", False)),
     }
 
 
@@ -308,7 +391,7 @@ def build_attendance_wage_preview(month: str) -> dict:
     year_value, month_value, month_key = _normalize_month_text(month)
     attendance_payload = get_attendance_530100(year=year_value, month=month_value)
     payroll_payload = build_payroll_v2(ATTENDANCE_OFFICE_CODE, month_value)
-    reconciliation_rules = _load_reconciliation_rules()
+    reconciliation_rules = load_reconciliation_rules()
     payroll_only_rules = reconciliation_rules.get("payroll_only_classification") or {}
     unallocated_rules = reconciliation_rules.get("unallocated_classification") or {}
 
@@ -365,6 +448,7 @@ def build_attendance_wage_preview(month: str) -> dict:
                 "employee_name": row["employee_name"],
                 "wage_current_amount": row["wage_current_amount"],
                 "payroll_processes": sorted((payroll_entry.get("process_summary") or {}).keys()),
+                "auto_classification": auto_classification,
                 "classification": classification,
                 "manual_classification": classification if classification_source == "MANUAL" else "",
                 "manual_note": manual_note,
@@ -380,16 +464,19 @@ def build_attendance_wage_preview(month: str) -> dict:
         if process_summary:
             for process_name, process_meta in process_summary.items():
                 process_code = str(process_name or "").upper().replace(" ", "_")
+                auto_classification = "AGGREGATE_PROCESS"
                 classification, note, exclude_from_formula_preview, classification_source, manual_note = _apply_manual_rule(
-                    "AGGREGATE_PROCESS",
+                    auto_classification,
                     "Dong luong tong hop chua phan bo ca nhan.",
                     unallocated_rules.get(process_code),
                 )
                 unallocated_rows.append(
                     {
+                        "process_key": process_code,
                         "process_code": process_code,
                         "process_name": process_name,
                         "amount": round(float(process_meta.get("wage", 0.0) or 0.0), 2),
+                        "auto_classification": auto_classification,
                         "classification": classification,
                         "manual_classification": classification if classification_source == "MANUAL" else "",
                         "manual_note": manual_note,
@@ -400,16 +487,19 @@ def build_attendance_wage_preview(month: str) -> dict:
                 )
         else:
             process_code = str(row.get("process_guess") or row.get("employee_name") or "").upper().replace(" ", "_")
+            auto_classification = "UNALLOCATED_NEEDS_MAPPING"
             classification, note, exclude_from_formula_preview, classification_source, manual_note = _apply_manual_rule(
-                "UNALLOCATED_NEEDS_MAPPING",
+                auto_classification,
                 "Dong luong tong hop chua phan bo ca nhan.",
                 unallocated_rules.get(process_code),
             )
             unallocated_rows.append(
                 {
+                    "process_key": process_code,
                     "process_code": process_code,
                     "process_name": row.get("process_guess") or row.get("employee_name") or "",
                     "amount": round(float(row.get("total_wage", 0.0) or 0.0), 2),
+                    "auto_classification": auto_classification,
                     "classification": classification,
                     "manual_classification": classification if classification_source == "MANUAL" else "",
                     "manual_note": manual_note,
@@ -537,6 +627,65 @@ def build_attendance_wage_preview(month: str) -> dict:
     }
 
 
+def build_reconciliation_template(month: str) -> dict:
+    payload = build_attendance_wage_preview(month)
+    payroll_only_rows = [
+        {
+            "employee_key": row.get("employee_key"),
+            "employee_code": row.get("employee_code"),
+            "employee_name": row.get("employee_name"),
+            "wage_current_amount": row.get("wage_current_amount"),
+            "auto_classification": row.get("auto_classification") or row.get("classification"),
+            "manual_classification": row.get("manual_classification") or "",
+            "manual_note": row.get("manual_note") or "",
+            "exclude_from_formula_preview": row.get("exclude_from_formula_preview", False),
+        }
+        for row in payload.get("payroll_only_employees") or []
+    ]
+    unallocated_rows = [
+        {
+            "process_key": row.get("process_key") or row.get("process_code"),
+            "process_code": row.get("process_code"),
+            "process_name": row.get("process_name"),
+            "amount": row.get("amount"),
+            "auto_classification": row.get("auto_classification") or row.get("classification"),
+            "manual_classification": row.get("manual_classification") or "",
+            "manual_note": row.get("manual_note") or "",
+            "exclude_from_formula_preview": row.get("exclude_from_formula_preview", False),
+        }
+        for row in payload.get("unallocated_rows") or []
+    ]
+    return {
+        "month": payload.get("month"),
+        "rules_path": payload.get("reconciliation_rules_path"),
+        "payroll_only_rows": payroll_only_rows,
+        "unallocated_rows": unallocated_rows,
+    }
+
+
+def build_rules_payload_from_template_rows(payroll_rows: list[dict], unallocated_rows: list[dict]) -> dict:
+    rules = _empty_rules()
+    for row in payroll_rows:
+        employee_key = str(row.get("employee_key") or "").strip()
+        if not employee_key:
+            continue
+        rules["payroll_only_classification"][employee_key] = {
+            "classification": _normalize_classification(row.get("manual_classification")),
+            "note": str(row.get("manual_note") or "").strip(),
+            "exclude_from_formula_preview": _parse_bool(row.get("exclude_from_formula_preview")),
+        }
+    for row in unallocated_rows:
+        process_key = str(row.get("process_key") or row.get("process_code") or "").strip()
+        if not process_key:
+            continue
+        rules["unallocated_classification"][process_key] = {
+            "classification": _normalize_classification(row.get("manual_classification")),
+            "note": str(row.get("manual_note") or "").strip(),
+            "exclude_from_formula_preview": _parse_bool(row.get("exclude_from_formula_preview")),
+        }
+    return rules
+
+
 def export_attendance_wage_preview(month: str) -> Path:
     payload = build_attendance_wage_preview(month)
     rows_df = pd.DataFrame(payload.get("rows") or [])
@@ -577,6 +726,7 @@ def export_attendance_wage_preview(month: str) -> Path:
             "employee_name",
             "wage_current_amount",
             "payroll_processes",
+            "auto_classification",
             "classification",
             "manual_classification",
             "manual_note",
@@ -588,9 +738,11 @@ def export_attendance_wage_preview(month: str) -> Path:
     unallocated_df = pd.DataFrame(
         payload.get("unallocated_rows") or [],
         columns=[
+            "process_key",
             "process_code",
             "process_name",
             "amount",
+            "auto_classification",
             "classification",
             "manual_classification",
             "manual_note",

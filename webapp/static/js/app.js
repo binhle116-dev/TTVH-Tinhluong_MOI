@@ -1,6 +1,6 @@
-import { api } from "./api.js?v=20260622_p5a13b_attendance_reconciliation";
-import { safeLocalStorageGet, safeLocalStorageSet } from "./storage.js?v=20260622_p5a13b_attendance_reconciliation";
-import { buildQuery, fmtDateTime, fmtNumber, qs } from "./utils.js?v=20260622_p5a13b_attendance_reconciliation";
+import { api } from "./api.js?v=20260716_p5a13d_reconciliation_rule_tools";
+import { safeLocalStorageGet, safeLocalStorageSet } from "./storage.js?v=20260716_p5a13d_reconciliation_rule_tools";
+import { buildQuery, fmtDateTime, fmtNumber, qs } from "./utils.js?v=20260716_p5a13d_reconciliation_rule_tools";
 
 const PROCESS_MODULES = ["production", "transit", "transport", "collection", "delivery"];
 const MODULE_CAPABILITIES = ["production", "transit", "transport", "collection", "delivery"];
@@ -1737,6 +1737,7 @@ function renderAttendance530100Preview() {
   }
   if (!summary.reconciliation_ready) {
     warningItems.push("Ch\u01b0a s\u1eb5n s\u00e0ng ch\u1ecdn c\u00f4ng th\u1ee9c t\u00ednh ti\u1ec1n. C\u1ea7n ph\u00e2n lo\u1ea1i h\u1ebft payroll-only/unallocated v\u00e0 kh\u00f3a th\u00e1ng ch\u1ea5m c\u00f4ng.");
+    warningItems.push("Xu\u1ea5t template \u0111\u1ed1i so\u00e1t, ph\u00e2n lo\u1ea1i payroll-only/unallocated, import rule r\u1ed3i ki\u1ec3m tra l\u1ea1i.");
   }
   warningItems.push(...(payload.warnings || []));
   warningItems.push(...(payload.reconciliation_reasons || []));

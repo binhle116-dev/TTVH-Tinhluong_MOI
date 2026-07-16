@@ -613,3 +613,9 @@ Cach xu ly:
 - Khoi tao file nhap rule: `./scripts/init_attendance_530100_reconciliation_rules.ps1 -Month 2026-06`
 - Check doi soat: `./scripts/check_attendance_530100_wage_reconciliation.ps1 -Month 2026-06`
 - `reconciliation_ready = false` nghia la chua du dieu kien chon cong thuc preview/chinh thuc.
+
+## Attendance 530100 reconciliation tooling
+
+- Export template CSV cho nghiep vu: `./scripts/export_attendance_530100_reconciliation_template.ps1 -Month 2026-06`
+- Import rule tu CSV: `./scripts/import_attendance_530100_reconciliation_rules.ps1 ... -DryRun`
+- Validate rule JSON: `./scripts/validate_attendance_530100_reconciliation_rules.ps1`

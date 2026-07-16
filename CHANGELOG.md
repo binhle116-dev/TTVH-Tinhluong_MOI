@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## P5A.13d - Ho tro nhap va kiem tra rule doi soat luong 530100
+
+* Ngay: 2026-07-16
+* Thay doi:
+  * Tach file sample/runtime cho reconciliation rule.
+  * Them script export template CSV cho payroll-only va unallocated.
+  * Them script import rule tu CSV voi `-DryRun`, backup file cu va validate truoc khi ghi.
+  * Them script validate rule JSON.
+  * Cap nhat preview UI de huong dan quy trinh export -> import -> validate -> check.
+* Nguyen tac:
+  * Chua ghi luong chinh.
+  * Chua cap nhat payroll.
+  * Khong sua cong thuc luong hien huu.
+  * Khong sua don gia.
+  * Khong sua schema.
+
 ## P5A.13c - Phan loai du lieu lech preview luong 530100
 
 * Ngay: 2026-06-22

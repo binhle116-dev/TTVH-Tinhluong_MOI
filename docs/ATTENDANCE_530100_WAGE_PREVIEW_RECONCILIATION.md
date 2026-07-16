@@ -103,3 +103,16 @@ Va cac file:
   - `unallocated_needs_review_count`
   - `reconciliation_ready`
 - Chua duoc phep chon cong thuc A/B khi `reconciliation_ready = false`.
+
+## P5A.13d workflow
+
+1. Export template doi soat
+2. Nghiep vu dien classification
+3. Import rule bang DryRun
+4. Import that
+5. Validate rule
+6. Check reconciliation
+7. Chi khi `ReconciliationReady = true` moi chon cong thuc A/B
+
+Rule file commit-safe: `config/attendance_530100_reconciliation_rules.sample.json`
+Rule file runtime: `config/attendance_530100_reconciliation_rules.json`

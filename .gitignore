@@ -47,6 +47,8 @@ build/
 
 # Local/private app config
 webapp/config.json
+config/attendance_530100_reconciliation_rules.json
+config/backups/
 
 # Secrets
 .env
