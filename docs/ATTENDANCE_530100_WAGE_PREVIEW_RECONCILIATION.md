@@ -169,3 +169,14 @@ Rule file runtime: `config/attendance_530100_reconciliation_rules.json`
   - amount co khac 0 khong
   - payload mat do filter month/year, do office mapping, hay do pricing/source pipeline
 - Ket qua chan doan hien tai can nhin cung voi `payroll_source_status` va `component_breakdown`.
+
+## P5A.13g pricing gate
+
+- Neu `check_payroll_source_530100.ps1` bao `NO_ACTIVE_AMOUNT`, can chay them:
+  - `.\scripts\check_pricing_khaithac.ps1 -OfficeCode 530100`
+- Muc tieu:
+  - xac dinh `meta.pricing_khaithac` co du lieu hay dang rong
+  - xac dinh warehouse dang doc pricing that hay dang fallback tu `PRICING_FILE`
+  - xac dinh pricing cho 530100 co don gia khac 0 hay chua
+- Sau khi pricing duoc phuc hoi, payroll source 530100 co the chuyen sang `ONLY_UNALLOCATED`.
+- Khi da o trang thai `ONLY_UNALLOCATED`, bai toan chinh la doi soat va phan bo ca nhan; khong tiep tuc quy toan bo loi cho attendance hoac cho pricing metadata.

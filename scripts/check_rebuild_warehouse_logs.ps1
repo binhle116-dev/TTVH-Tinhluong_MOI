@@ -30,6 +30,11 @@ function Get-LogStatus {
     $content = Get-Content $Path -ErrorAction SilentlyContinue
     $joined = $content -join "`n"
 
+    if ($joined -match "audit_write_failed" -or $joined -match "load_audit status:\s*WARNING") {
+        if ($joined -match "ExitCode\s*:\s*0" -or $joined -match "Done\.") {
+            return "WARNING"
+        }
+    }
     if ($joined -match "ExitCode\s*:\s*[1-9]" -or $joined -match "Traceback" -or $joined -match "POWERSHELL ERROR" -or $joined -match "(^|[^A-Z])ERROR([^A-Z]|$)") {
         return "FAILED"
     }

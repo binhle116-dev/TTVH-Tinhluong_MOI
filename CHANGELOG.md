@@ -1,5 +1,55 @@
 # CHANGELOG
 
+## P5A.13g1-hotfix - Sua loi ghi meta.load_audit khi rebuild warehouse
+
+* Ngay: 2026-07-16
+* Thay doi:
+  * Sua `scripts/rebuild_warehouse.py` de ghi `meta.load_audit` an toan hon.
+  * Nguyen nhan loi cu:
+    * warning/error text dai, co quote/newline/Unicode
+    * script dung string interpolation SQL va dồn nhieu `INSERT` vao mot lenh `sqlcmd -Q` rat dai
+    * `meta.load_audit.note` chi co `nvarchar(500)`, de phat sinh loi khi note vuot gioi han
+  * Cach xu ly:
+    * chuan hoa va truncate note audit ve muc an toan cho `nvarchar(500)`
+    * escape quote an toan
+    * chuyen ghi audit sang SQL file tam thay vi dồn vao mot command line dai
+    * neu chi ghi audit loi, rebuild se ghi `audit_write_failed` / `load_audit status: WARNING` thay vi lam hong ket qua nap du lieu chinh
+  * Them test cho warning co:
+    * dau nhay don
+    * dau nhay kep
+    * newline
+    * Unicode tieng Viet
+    * SQL text dai
+* Nguyen tac:
+  * Khong sua pricing nghiep vu.
+  * Khong sua luong chinh.
+  * Khong sua don gia.
+  * Khong sua schema neu khong can.
+
+## P5A.13g - Chan doan va khoi phuc pricing metadata khai thac
+
+* Ngay: 2026-07-16
+* Thay doi:
+  * Them service diagnostics:
+    * `webapp/services/pricing_diagnostics_service.py`
+  * Them script:
+    * `scripts/check_pricing_khaithac.ps1`
+  * `cached_pricing()` bo sung metadata nguon va fallback an toan tu `PRICING_FILE` khi `meta.pricing_khaithac` ton tai nhung dang rong.
+  * `pricing_for_office(...)` khong con fail im lang khi pricing rows rong; payload se co warning.
+  * Xac nhan nguyen nhan payroll 530100 amount = 0 truoc do la:
+    * `cached_pricing()` doc `meta.pricing_khaithac` trong warehouse
+    * bang nay ton tai nhung rong
+    * vi vay `pricing_for_office(...)` tra `{}` va nhanh SQL payroll tinh ra `UnitPrice = 0`
+  * Xac nhan da co nguon don gia chinh thuc tu `PRICING_FILE`, khong tu che don gia.
+  * Sau khi rebuild warehouse, `meta.pricing_khaithac` da duoc nap lai `2` dong va diagnostics pricing chuyen ve `OK`.
+  * Sau khi pricing phuc hoi, payroll source 530100 thang `2026-06` chuyen tu `NO_ACTIVE_AMOUNT` sang `ONLY_UNALLOCATED`; nghia la da co amount nhung chua phan bo den tung ca nhan.
+* Nguyen tac:
+  * Khong tua sua cong thuc luong.
+  * Khong tua sua don gia nghiep vu.
+  * Khong ghi luong chinh.
+  * Khong chon cong thuc A/B.
+  * Khong sua schema.
+
 ## P5A.13f - Chan doan nguon payroll 530100 thang 2026-06
 
 * Ngay: 2026-07-16

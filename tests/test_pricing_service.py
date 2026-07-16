@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pandas as pd
+
 from webapp.offices import OFFICES
 from webapp.services import pricing_service
 
@@ -52,3 +54,55 @@ def test_cached_pricing_warehouse_payload(monkeypatch):
     assert payload["source"] == "warehouse"
     assert payload["rows"][0]["E"] == 1.0
     assert payload["transport_rows"][0]["rate"] == 100.0
+
+
+def test_cached_pricing_warehouse_fallback_to_file(monkeypatch, tmp_path):
+    monkeypatch.setattr(pricing_service, "warehouse_ready", lambda: True)
+    monkeypatch.setattr(pricing_service, "PRICING_CACHE", {})
+    pricing_file = tmp_path / "pricing.xlsx"
+    monkeypatch.setattr(pricing_service, "PRICING_FILE", pricing_file)
+
+    def fake_run_local_sql(database, query, columns, timeout=60):
+        if "meta.pricing_khaithac" in query:
+            return pd.DataFrame(columns=columns)
+        if "meta.pricing_transport" in query:
+            return pd.DataFrame(columns=columns)
+        if "meta.pricing_xlnv" in query:
+            return pd.DataFrame(columns=columns)
+        if "meta.pricing_collection" in query:
+            return pd.DataFrame(columns=columns)
+        raise AssertionError(query)
+
+    monkeypatch.setattr(pricing_service, "run_local_sql", fake_run_local_sql)
+    monkeypatch.setattr(
+        pricing_service,
+        "_file_pricing_payload",
+        lambda file_mtime: {
+            "_mtime": file_mtime,
+            "file": str(pricing_file),
+            "rows": [{"unit_code": "530100", "unit_name": "KTC Hue", "E": 2.5, "R": 0.0, "C": 0.0, "U": 0.0, "KT1": 0.0, "PHBC": 0.0, "TRANSIT": 1.0}],
+            "collection_rows": [],
+            "transport_rows": [],
+            "xlnv_rows": [],
+            "source": "file",
+            "warnings": [],
+            "pricing_source_status": "OK",
+        },
+    )
+    pricing_file.write_text("placeholder", encoding="utf-8")
+
+    payload = pricing_service.cached_pricing()
+
+    assert payload["source"] == "warehouse+file_fallback"
+    assert payload["rows"][0]["E"] == 2.5
+    assert any("fallback" in item.lower() for item in payload["warnings"])
+
+
+def test_pricing_for_office_appends_warning_when_rows_missing():
+    office = OFFICES["530100"]
+    payload = {"rows": [], "warnings": []}
+
+    result = pricing_service.pricing_for_office(office, payload)
+
+    assert result == {}
+    assert any("pricing_for_office" in item for item in payload["warnings"])

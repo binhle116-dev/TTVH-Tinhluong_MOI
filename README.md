@@ -90,6 +90,7 @@ Preview luong 530100:
 - script chan doan khoa ghep: `scripts/check_attendance_530100_employee_matching.ps1`
 - script chan doan nguon payroll: `scripts/check_payroll_source_530100.ps1`
 - script so sanh nhanh 2026-05/06/07: `scripts/check_payroll_source_530100_range.ps1`
+- script chan doan pricing khai thac: `scripts/check_pricing_khaithac.ps1`
 - diagnostics moi:
   - `attendance_keys`
   - `payroll_keys`
@@ -109,6 +110,8 @@ Preview luong 530100:
 - neu con `payroll_only` hoac `unallocated`, UI se canh bao: `C?n ??i so?t d? li?u tr??c khi ch?n c?ng th?c t?nh ti?n.`
 - neu payroll co tien nhung khong co dong ca nhan, UI se canh bao ro day la van de nguon payroll/unallocated, khong tu dong quy loi cho cham cong.
 - neu payroll source status la `NO_ACTIVE_AMOUNT`, can kiem tra them pricing metadata va nhanh SQL payroll thay vi tiep tuc soat employee_key.
+- neu pricing diagnostics bao `meta.pricing_khaithac` rong thi can kiem tra va rebuild warehouse de nap lai pricing metadata truoc khi tiep tuc soat preview.
+- sau khi pricing da phuc hoi, payroll 530100 co the chuyen sang `ONLY_UNALLOCATED`; khi do bai toan con lai la phan bo ca nhan, khong con la thieu don gia.
 
 Checklist nghiem thu UI:
 
@@ -288,6 +291,12 @@ Them script CLI noi bo:
 
 - `.\scripts\check_operations_health_cli.ps1`: kiem tra Operations Health tu PowerShell ma khong can HTTP login.
 - Health parser da doc dung log rebuild/backup moi nhat, bao gom ca log UTF-16 va format `ExitCode  : 0` / `Status    : SUCCESS`.
+- `.\scripts\check_pricing_khaithac.ps1 -OfficeCode 530100`: kiem tra nhanh source pricing khai thac, row count, office count, non-zero unit price count va warning fallback.
+- `scripts/rebuild_warehouse.py` da duoc sua phan ghi `meta.load_audit`:
+  - note audit duoc sanitize/truncate an toan theo gioi han cot
+  - quote/newline/Unicode khong con de lam vo lenh ghi audit
+  - audit duoc ghi qua SQL file tam thay vi nhet vao mot `sqlcmd -Q` qua dai
+  - neu chi audit warning thi khong lam mat ket qua nap du lieu chinh
 
 ## Tai lieu
 

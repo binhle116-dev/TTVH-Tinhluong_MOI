@@ -198,6 +198,25 @@ Chan doan nguon payroll 530100:
 
 Dung script nay khi preview luong 530100 bao `MatchedEmployees = 0` va `PayrollSourceStatus = NO_ACTIVE_AMOUNT`.
 
+Chan doan pricing khai thac cho payroll SQL 530100:
+
+```powershell
+.\scripts\check_pricing_khaithac.ps1 -OfficeCode 530100
+.\scripts\check_pricing_khaithac.ps1 -OfficeCode 530100 -ExportCsv
+```
+
+Dung script nay khi:
+
+- `check_payroll_source_530100.ps1` bao `NO_ACTIVE_AMOUNT`
+- `component_breakdown.sql_totals` co san luong nhung `items_wage = 0` hoac `transit_wage = 0`
+- can phan biet `meta.pricing_khaithac` rong, warehouse chua nap pricing, hay pricing khong map duoc cho office
+
+Neu script bao:
+
+- `PricingTableExists = True`, `WarehousePricingRows = 0`, `PricingSource = warehouse+file_fallback`: warehouse rong nhung source pricing chinh thuc van ton tai
+- `PricingSourceStatus = OK` va `NonZeroUnitPriceCount > 0`: pricing da san sang
+- payroll da co amount nhung `EmployeeRows = 0`: van de con lai la `ONLY_UNALLOCATED`, khong con la thieu pricing
+
 ## 7b. Kiem tra runtime LAN tong hop
 
 ```powershell
@@ -372,6 +391,12 @@ Luu y:
 - wrapper rebuild da duoc dieu chinh de khong coi warning stderr nhu `DeprecationWarning` la loi PowerShell
 - trang thai rebuild duoc quyet dinh theo `ExitCode` thuc te va noi dung log loi that
 - rebuild da duoc sua de khi ghi `meta.office` luon ep ten buu cuc ve mapping Unicode chuan theo `office_code`
+- neu can khoi phuc pricing metadata khai thac, co the dung `.\scripts\check_pricing_khaithac.ps1` truoc va sau rebuild de xac nhan `WarehousePricingRows`
+- hotfix `P5A.13g1` da sua phan ghi `meta.load_audit`:
+  - note audit duoc sanitize/truncate de khong vuot gioi han cot
+  - quote/newline/Unicode trong warning khong con lam vo lenh ghi audit
+  - audit duoc ghi qua SQL file tam, tranh command line `sqlcmd -Q` qua dai
+  - neu chi audit gap van de, log se hien `audit_write_failed` / `load_audit status: WARNING`
 
 Dang ky task rebuild hang ngay:
 

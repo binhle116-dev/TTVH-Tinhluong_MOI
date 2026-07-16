@@ -62,6 +62,7 @@ SCHEMA_FILE = ROOT_DIR / "database" / "init_warehouse.sql"
 LOAD_WARNINGS: list[str] = []
 DELIVERY_SLP_DIR = ROOT_DIR / "database" / "delivery_slp_sync"
 DELIVERY_SLP_PATTERN = "SanLuongChiTiet_*.xlsx"
+LOAD_AUDIT_NOTE_LIMIT = 500
 
 def warning_message(message: str) -> str:
     secrets = [DEFAULT_SQL_PASSWORD, DEFAULT_SQL_USERNAME, WAREHOUSE_SQL_PASSWORD, WAREHOUSE_SQL_USERNAME]
@@ -74,6 +75,63 @@ def warn(message: str) -> None:
     safe_message = warning_message(message)
     LOAD_WARNINGS.append(safe_message)
     print(safe_message)
+
+
+def sanitize_load_audit_note(message: str, limit: int = LOAD_AUDIT_NOTE_LIMIT) -> str:
+    safe_message = warning_message(message)
+    safe_message = safe_message.replace("\r\n", "\n").replace("\r", "\n")
+    safe_message = safe_message.replace("\t", " ")
+    safe_message = " | ".join(part.strip() for part in safe_message.split("\n") if part.strip())
+    safe_message = re.sub(r"\s+", " ", safe_message).strip()
+    if len(safe_message) <= limit:
+        return safe_message
+    suffix = "... [truncated]"
+    truncated = safe_message[: max(0, limit - len(suffix))].rstrip()
+    return f"{truncated}{suffix}"
+
+
+def sql_nvarchar_literal(value: str) -> str:
+    escaped = str(value or "").replace("'", "''")
+    return f"N'{escaped}'"
+
+
+def build_load_audit_statements(table_map: dict[str, pd.DataFrame], warnings: list[str]) -> list[str]:
+    statements = ["TRUNCATE TABLE meta.load_audit;"]
+    for table_name, frame in table_map.items():
+        dataset_name_literal = sql_nvarchar_literal(table_name)
+        note_literal = sql_nvarchar_literal("rebuild_warehouse.py")
+        statements.append(
+            f"INSERT INTO meta.load_audit(dataset_name, row_count, note) VALUES ({dataset_name_literal}, {len(frame)}, {note_literal});"
+        )
+    for warning in warnings:
+        dataset_name_literal = sql_nvarchar_literal("warning")
+        note_literal = sql_nvarchar_literal(sanitize_load_audit_note(warning))
+        statements.append(
+            f"INSERT INTO meta.load_audit(dataset_name, row_count, note) VALUES ({dataset_name_literal}, 0, {note_literal});"
+        )
+    return statements
+
+
+def run_sql_statements_via_file(statements: list[str]) -> None:
+    sql_body = "SET NOCOUNT ON;\n" + "\n".join(statements) + "\n"
+    temp_dir = Path(tempfile.mkdtemp(prefix="warehouse_sql_"))
+    try:
+        sql_file = temp_dir / "load_audit.sql"
+        sql_file.write_text(sql_body, encoding="utf-8")
+        run_sql_file(sql_file)
+    finally:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+def write_load_audit(table_map: dict[str, pd.DataFrame], warnings: list[str]) -> tuple[bool, str]:
+    try:
+        statements = build_load_audit_statements(table_map, warnings)
+        run_sql_statements_via_file(statements)
+        return True, ""
+    except Exception as exc:
+        safe_message = sanitize_load_audit_note(f"audit_write_failed: {exc}")
+        print(safe_message)
+        return False, safe_message
 
 
 def safe_call(label: str, fallback, func, *args, **kwargs):
@@ -988,14 +1046,11 @@ def main() -> None:
     for table_name, frame in table_map.items():
         load_table(table_name, frame)
 
-    run_sqlcmd("TRUNCATE TABLE meta.load_audit;", DB_NAME)
-    audit_rows = []
-    for table_name, frame in table_map.items():
-        audit_rows.append(f"INSERT INTO meta.load_audit(dataset_name, row_count, note) VALUES (N'{table_name}', {len(frame)}, N'rebuild_warehouse.py');")
-    for warning in LOAD_WARNINGS:
-        safe_warning = warning.replace("'", "''")
-        audit_rows.append(f"INSERT INTO meta.load_audit(dataset_name, row_count, note) VALUES (N'warning', 0, N'{safe_warning}');")
-    run_sqlcmd("\n".join(audit_rows), DB_NAME)
+    audit_ok, _audit_message = write_load_audit(table_map, LOAD_WARNINGS)
+    if not audit_ok:
+        print("load_audit status: WARNING")
+    else:
+        print("load_audit status: SUCCESS")
     print("Done.")
 
 

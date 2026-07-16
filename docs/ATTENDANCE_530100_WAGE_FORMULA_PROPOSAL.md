@@ -114,3 +114,17 @@
   - nhanh SQL co san luong nhung wage = 0 hay khong
   - month filter hien tai co dang dung nam mong doi hay khong
 - Muc nay chi chan doan nguon payroll, khong sua cong thuc luong.
+
+## P5A.13g gate
+
+- Truoc khi nghiep vu xem xet cong thuc A/B, can chay them:
+  - `.\scripts\check_pricing_khaithac.ps1 -OfficeCode 530100`
+- Chi khi pricing diagnostics bao:
+  - `PricingSourceStatus = OK`
+  - `NonZeroUnitPriceCount > 0`
+  - va payroll source khong con `NO_ACTIVE_AMOUNT`
+  thi moi du dieu kien noi den cong thuc A/B.
+- Neu payroll source da chuyen sang `ONLY_UNALLOCATED`, ket luan hien tai la:
+  - pricing metadata da phuc hoi
+  - bai toan con lai nam o phan bo xuong tung lao dong
+  - tai lieu nay van giu nguyen: chua chon cong thuc A/B, chua ghi luong chinh, khong sua don gia/schema

@@ -102,6 +102,7 @@ Script doi soat:
 .\scripts\check_payroll_source_530100.ps1 -Year 2026 -Month 6 -OfficeCode 530100
 .\scripts\check_payroll_source_530100.ps1 -Year 2026 -Month 6 -OfficeCode 530100 -ExportCsv
 .\scripts\check_payroll_source_530100_range.ps1 -OfficeCode 530100
+.\scripts\check_pricing_khaithac.ps1 -OfficeCode 530100
 ```
 
 Tai lieu lien quan:
@@ -140,6 +141,11 @@ Tai lieu lien quan:
   - `ONLY_UNALLOCATED`
 - Neu script bao `NO_ACTIVE_AMOUNT`, khong duoc ket luan la loi attendance.
 - Can doc them `component_breakdown.sql_totals` va `pricing_row_count` de biet co san luong nhung wage = 0 hay khong.
+- Tu P5A.13g, can chay them `.\scripts\check_pricing_khaithac.ps1 -OfficeCode 530100` de biet:
+  - `meta.pricing_khaithac` co rong khong
+  - warehouse dang doc pricing that hay dang fallback tu file
+  - office 530100 co pricing va don gia khac 0 hay chua
+- Neu payroll da chuyen tu `NO_ACTIVE_AMOUNT` sang `ONLY_UNALLOCATED`, pricing da phuc hoi va bai toan con lai la phan bo xuong tung ca nhan.
 
 ## Export / import / validate rule
 
