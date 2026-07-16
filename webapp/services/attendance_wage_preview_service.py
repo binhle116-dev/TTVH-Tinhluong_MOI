@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import tempfile
+import unicodedata
 from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -23,6 +24,7 @@ PREVIEW_DISABLED_NOTE = (
     "Chua ap dung cong thuc PREVIEW tien luong tu dong; chi doi chieu cham cong voi luong hien co."
 )
 PREVIEW_FORMULA_PENDING_STATUS = "PENDING_APPROVAL"
+PAYROLL_WARNING_NO_EMPLOYEE_ROWS = "PAYROLL_HAS_AMOUNT_BUT_NO_EMPLOYEE_ROWS"
 ALLOWED_RECONCILIATION_CLASSIFICATIONS = {
     "NO_ATTENDANCE_BUT_HAS_WAGE",
     "POSSIBLE_OFFICE_SUPPORT",
@@ -35,6 +37,8 @@ ALLOWED_RECONCILIATION_CLASSIFICATIONS = {
 }
 RECONCILIATION_RULES_PATH = Path(__file__).resolve().parents[2] / "config" / "attendance_530100_reconciliation_rules.json"
 RECONCILIATION_RULES_SAMPLE_PATH = Path(__file__).resolve().parents[2] / "config" / "attendance_530100_reconciliation_rules.sample.json"
+EMPLOYEE_MATCH_RULES_PATH = Path(__file__).resolve().parents[2] / "config" / "attendance_530100_employee_match_rules.json"
+EMPLOYEE_MATCH_RULES_SAMPLE_PATH = Path(__file__).resolve().parents[2] / "config" / "attendance_530100_employee_match_rules.sample.json"
 
 
 def _now_iso() -> str:
@@ -47,6 +51,14 @@ def get_reconciliation_rules_path() -> Path:
 
 def get_reconciliation_rules_sample_path() -> Path:
     return RECONCILIATION_RULES_SAMPLE_PATH
+
+
+def get_employee_match_rules_path() -> Path:
+    return EMPLOYEE_MATCH_RULES_PATH
+
+
+def get_employee_match_rules_sample_path() -> Path:
+    return EMPLOYEE_MATCH_RULES_SAMPLE_PATH
 
 
 def _normalize_month_text(month: str) -> tuple[int, int, str]:
@@ -78,10 +90,49 @@ def _normalize_classification(value: Any) -> str:
     return classification if classification in ALLOWED_RECONCILIATION_CLASSIFICATIONS else "UNKNOWN"
 
 
+def normalize_employee_code(value: Any) -> str:
+    text = unicodedata.normalize("NFKC", str(value or ""))
+    text = "".join(text.split()).upper()
+    return text
+
+
+def normalize_employee_name(value: Any) -> str:
+    text = unicodedata.normalize("NFKC", str(value or ""))
+    text = " ".join(text.split())
+    return text.casefold()
+
+
+def _strip_accents(text: str) -> str:
+    normalized = unicodedata.normalize("NFKD", text)
+    return "".join(char for char in normalized if not unicodedata.combining(char))
+
+
+def _comparable_employee_name(value: Any) -> str:
+    normalized = _strip_accents(normalize_employee_name(value))
+    return "".join(char for char in normalized if char.isalnum())
+
+
+def build_employee_key(employee_code: Any, employee_name: Any, office_code: Any) -> str:
+    normalized_code = normalize_employee_code(employee_code)
+    if normalized_code:
+        return f"HRM::{normalized_code}"
+    normalized_name = normalize_employee_name(employee_name)
+    office_text = str(office_code or "").strip()
+    if normalized_name:
+        return f"NAME::{office_text}::{normalized_name}"
+    return f"UNKNOWN::{office_text}"
+
+
 def _empty_rules() -> dict:
     return {
         "payroll_only_classification": {},
         "unallocated_classification": {},
+    }
+
+
+def _empty_employee_match_rules() -> dict:
+    return {
+        "manual_employee_matches": {},
     }
 
 
@@ -159,6 +210,32 @@ def load_reconciliation_rules() -> dict:
     }
 
 
+def load_employee_match_rules() -> dict:
+    if not EMPLOYEE_MATCH_RULES_PATH.exists():
+        return _empty_employee_match_rules()
+    try:
+        payload = json.loads(EMPLOYEE_MATCH_RULES_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return _empty_employee_match_rules()
+    manual_matches = payload.get("manual_employee_matches")
+    if not isinstance(manual_matches, dict):
+        return _empty_employee_match_rules()
+    normalized_rules: dict[str, dict[str, str]] = {}
+    for attendance_key, item in manual_matches.items():
+        if not isinstance(item, dict):
+            continue
+        payroll_employee_key = str(item.get("payroll_employee_key") or "").strip()
+        if not payroll_employee_key:
+            continue
+        normalized_rules[str(attendance_key).strip()] = {
+            "payroll_employee_key": payroll_employee_key,
+            "note": str(item.get("note") or "").strip(),
+        }
+    return {
+        "manual_employee_matches": normalized_rules,
+    }
+
+
 def _normalize_manual_rule(rule: dict | None) -> dict:
     payload = dict(rule or {})
     return {
@@ -187,18 +264,34 @@ def _needs_review(item: dict) -> bool:
     return item.get("classification_source") != "MANUAL"
 
 
+def _base_identity_entry(source: str, employee_key: str, employee_code: Any, employee_name: Any, office_code: Any) -> dict[str, Any]:
+    return {
+        "source": source,
+        "employee_key": employee_key,
+        "employee_code": str(employee_code or "").strip(),
+        "employee_name": str(employee_name or "").strip(),
+        "normalized_employee_code": normalize_employee_code(employee_code),
+        "normalized_employee_name": normalize_employee_name(employee_name),
+        "comparable_employee_name": _comparable_employee_name(employee_name),
+        "office_code": str(office_code or "").strip(),
+    }
+
+
 def _group_attendance_rows(rows: list[dict]) -> dict[str, dict]:
     grouped: dict[str, dict] = {}
     for row in rows:
-        employee_key = str(row.get("employee_key") or "").strip()
-        if not employee_key:
-            continue
+        employee_key = build_employee_key(row.get("employee_code"), row.get("employee_name"), ATTENDANCE_OFFICE_CODE)
+        base = _base_identity_entry(
+            "ATTENDANCE",
+            employee_key,
+            row.get("employee_code"),
+            row.get("employee_name"),
+            ATTENDANCE_OFFICE_CODE,
+        )
         item = grouped.setdefault(
             employee_key,
             {
-                "employee_key": employee_key,
-                "employee_code": str(row.get("employee_code") or "").strip(),
-                "employee_name": str(row.get("employee_name") or "").strip(),
+                **base,
                 "roles": set(),
                 "shift_count": 0,
                 "ca1_count": 0,
@@ -206,12 +299,12 @@ def _group_attendance_rows(rows: list[dict]) -> dict[str, dict]:
                 "ca3_count": 0,
                 "coefficients": [],
                 "warning_texts": [],
+                "source_employee_keys": set(),
             },
         )
-        if not item["employee_code"]:
-            item["employee_code"] = str(row.get("employee_code") or "").strip()
-        if not item["employee_name"]:
-            item["employee_name"] = str(row.get("employee_name") or "").strip()
+        source_key = str(row.get("employee_key") or "").strip()
+        if source_key:
+            item["source_employee_keys"].add(source_key)
 
         role_label = str(row.get("role_label") or row.get("role") or "").strip()
         if role_label:
@@ -239,15 +332,77 @@ def _group_attendance_rows(rows: list[dict]) -> dict[str, dict]:
     return grouped
 
 
+def _merge_process_summary(target: dict[str, dict], source: dict[str, dict] | None) -> dict[str, dict]:
+    for process_name, meta in (source or {}).items():
+        current = target.setdefault(
+            process_name,
+            {
+                "output_count": 0,
+                "total_weight_kg": 0.0,
+                "total_trips": 0,
+                "wage": 0.0,
+            },
+        )
+        current["output_count"] += int(meta.get("output_count", 0) or 0)
+        current["total_weight_kg"] = round(float(current["total_weight_kg"]) + float(meta.get("total_weight_kg", 0.0) or 0.0), 3)
+        current["total_trips"] += int(meta.get("total_trips", 0) or 0)
+        current["wage"] = round(float(current["wage"]) + float(meta.get("wage", 0.0) or 0.0), 2)
+    return target
+
+
+def _group_payroll_rows(rows: list[dict]) -> dict[str, dict]:
+    grouped: dict[str, dict] = {}
+    for row in rows:
+        office_code = str(row.get("office_code") or ATTENDANCE_OFFICE_CODE).strip()
+        employee_key = build_employee_key(row.get("employee_code"), row.get("employee_name"), office_code)
+        base = _base_identity_entry(
+            "PAYROLL",
+            employee_key,
+            row.get("employee_code"),
+            row.get("employee_name"),
+            office_code,
+        )
+        item = grouped.setdefault(
+            employee_key,
+            {
+                **base,
+                "office_name": str(row.get("office_name") or "").strip(),
+                "phone": str(row.get("phone") or "").strip(),
+                "job_title": str(row.get("job_title") or "").strip(),
+                "contract_type": str(row.get("contract_type") or "").strip(),
+                "process_guess": str(row.get("process_guess") or "").strip(),
+                "process_summary": {},
+                "total_wage": 0.0,
+                "previous_total_wage": 0.0,
+                "delta_wage": 0.0,
+                "delta_pct": 0.0,
+                "explanation": "",
+                "source_employee_keys": set(),
+            },
+        )
+        source_key = str(row.get("employee_key") or "").strip()
+        if source_key:
+            item["source_employee_keys"].add(source_key)
+        item["total_wage"] = round(float(item["total_wage"]) + float(row.get("total_wage", 0.0) or 0.0), 2)
+        item["previous_total_wage"] = round(
+            float(item["previous_total_wage"]) + float(row.get("previous_total_wage", 0.0) or 0.0),
+            2,
+        )
+        item["delta_wage"] = round(float(item["delta_wage"]) + float(row.get("delta_wage", 0.0) or 0.0), 2)
+        item["delta_pct"] = float(row.get("delta_pct", item["delta_pct"]) or 0.0)
+        item["explanation"] = item["explanation"] or str(row.get("explanation") or "").strip()
+        item["process_summary"] = _merge_process_summary(item["process_summary"], row.get("process_summary") or {})
+    return grouped
+
+
 def _build_preview_row(
     month_key: str,
-    attendance_map: dict[str, dict],
-    payroll_map: dict[str, dict],
     employee_key: str,
+    attendance_entry: dict | None,
+    payroll_entry: dict | None,
+    attendance_status: str,
+    match_reason: str,
 ) -> dict:
-    attendance_entry = attendance_map.get(employee_key)
-    payroll_entry = payroll_map.get(employee_key)
-
     employee_code = ""
     employee_name = ""
     if attendance_entry:
@@ -270,12 +425,9 @@ def _build_preview_row(
         coefficient_sum = None
 
     warnings: list[str] = []
-    attendance_status = "MATCHED"
-    if attendance_entry and not payroll_entry:
-        attendance_status = "ATTENDANCE_ONLY"
+    if attendance_status == "ATTENDANCE_ONLY":
         warnings.append("Co trong cham cong nhung chua co trong bang luong hien co.")
-    elif payroll_entry and not attendance_entry:
-        attendance_status = "PAYROLL_ONLY"
+    elif attendance_status == "PAYROLL_ONLY":
         warnings.append("Co trong bang luong hien co nhung khong co trong cham cong.")
 
     if attendance_entry:
@@ -297,8 +449,10 @@ def _build_preview_row(
     wage_current_amount = round(float(payroll_entry.get("total_wage", 0.0) or 0.0), 2) if payroll_entry else None
     preview_notes = list(warnings)
     preview_notes.append(PREVIEW_DISABLED_NOTE)
-    if payroll_entry and payroll_entry.get("is_unallocated"):
-        preview_notes.append("Co dong luong tong hop chua phan bo ca nhan, can kiem tra them.")
+    if payroll_entry and attendance_status == "MATCHED_MANUAL":
+        preview_notes.append("Da ghep theo manual employee match rule.")
+    if match_reason and match_reason not in {"MATCHED_BY_NORMALIZED_EMPLOYEE_KEY", "MATCHED_BY_MANUAL_RULE"}:
+        preview_notes.append(match_reason)
 
     return {
         "office_code": ATTENDANCE_OFFICE_CODE,
@@ -316,19 +470,22 @@ def _build_preview_row(
         "coefficient_max": coefficient_max,
         "coefficient_avg": coefficient_avg,
         "coefficient_sum": coefficient_sum,
-        "attendance_status": attendance_status,
+        "attendance_status": "MATCHED" if attendance_status == "MATCHED_MANUAL" else attendance_status,
+        "match_status": attendance_status,
+        "match_reason": match_reason,
         "wage_current_amount": wage_current_amount,
         "wage_preview_amount": None,
         "difference_amount": None,
         "preview_note": " ".join(dict.fromkeys(note for note in preview_notes if note)).strip(),
+        "payroll_employee_key": payroll_entry.get("employee_key", "") if payroll_entry else "",
     }
 
 
 def _classify_payroll_only_entry(payroll_entry: dict) -> tuple[str, str]:
     process_names = sorted((payroll_entry.get("process_summary") or {}).keys())
     process_guess = str(payroll_entry.get("process_guess") or "").strip()
-    support_processes = {"Thu gom", "Van chuyen", "Phat", "Qua giang", "Vận chuyển", "Phát", "Quá giang"}
-    attendance_processes = {"Khai thac", "Khai thác", "XLNV/PHBC"}
+    support_processes = {"Thu gom", "Van chuyen", "Phat", "Qua giang", "Váº­n chuyá»ƒn", "PhÃ¡t", "QuÃ¡ giang"}
+    attendance_processes = {"Khai thac", "Khai thÃ¡c", "XLNV/PHBC"}
 
     if process_guess in support_processes or any(name in support_processes for name in process_names):
         return (
@@ -387,29 +544,241 @@ def _build_reconciliation_summary(
     )
 
 
+def _build_payroll_source_status(
+    payroll_raw_row_count: int,
+    payroll_employee_row_count: int,
+    payroll_unallocated_row_count: int,
+    payroll_total_amount: float,
+) -> str:
+    if payroll_total_amount <= 0 and payroll_raw_row_count == 0:
+        return "EMPTY"
+    if payroll_total_amount <= 0 and payroll_raw_row_count > 0:
+        return "NO_ACTIVE_AMOUNT"
+    if payroll_total_amount > 0 and payroll_employee_row_count == 0 and payroll_unallocated_row_count > 0:
+        return "UNALLOCATED_ONLY"
+    if payroll_total_amount > 0 and payroll_employee_row_count > 0 and payroll_unallocated_row_count > 0:
+        return "PERSONAL_AND_UNALLOCATED"
+    if payroll_total_amount > 0 and payroll_employee_row_count > 0:
+        return "PERSONAL_ONLY"
+    return "UNKNOWN"
+
+
+def _build_key_diagnostic(
+    source: str,
+    entry: dict,
+    reason: str,
+    *,
+    payroll_employee_key: str = "",
+    manual_match_note: str = "",
+) -> dict[str, Any]:
+    return {
+        "source": source,
+        "employee_key": entry.get("employee_key", ""),
+        "employee_code": entry.get("employee_code", ""),
+        "employee_name": entry.get("employee_name", ""),
+        "normalized_employee_code": entry.get("normalized_employee_code", ""),
+        "normalized_employee_name": entry.get("normalized_employee_name", ""),
+        "office_code": entry.get("office_code", ATTENDANCE_OFFICE_CODE),
+        "reason": reason,
+        "payroll_employee_key": payroll_employee_key,
+        "manual_match_note": manual_match_note,
+        "source_employee_keys": sorted(entry.get("source_employee_keys", set())),
+    }
+
+
+def _find_possible_matches(
+    attendance_only_entries: dict[str, dict],
+    payroll_only_entries: dict[str, dict],
+    manual_rule_map: dict[str, dict],
+) -> list[dict[str, Any]]:
+    payroll_name_index: dict[str, list[dict]] = defaultdict(list)
+    for entry in payroll_only_entries.values():
+        name_key = entry.get("comparable_employee_name", "")
+        if name_key:
+            payroll_name_index[name_key].append(entry)
+
+    possible_matches: list[dict[str, Any]] = []
+    for attendance_entry in attendance_only_entries.values():
+        name_key = attendance_entry.get("comparable_employee_name", "")
+        if not name_key:
+            continue
+        candidates = payroll_name_index.get(name_key, [])
+        for payroll_entry in candidates:
+            if attendance_entry["employee_key"] == payroll_entry["employee_key"]:
+                continue
+            if attendance_entry["employee_key"] in manual_rule_map:
+                continue
+            possible_matches.append(
+                {
+                    "attendance_employee_key": attendance_entry["employee_key"],
+                    "attendance_employee_code": attendance_entry.get("employee_code", ""),
+                    "attendance_employee_name": attendance_entry.get("employee_name", ""),
+                    "payroll_employee_key": payroll_entry["employee_key"],
+                    "payroll_employee_code": payroll_entry.get("employee_code", ""),
+                    "payroll_employee_name": payroll_entry.get("employee_name", ""),
+                    "normalized_attendance_code": attendance_entry.get("normalized_employee_code", ""),
+                    "normalized_payroll_code": payroll_entry.get("normalized_employee_code", ""),
+                    "normalized_employee_name": attendance_entry.get("normalized_employee_name", ""),
+                    "office_code": ATTENDANCE_OFFICE_CODE,
+                    "reason": "SAME_NORMALIZED_NAME_DIFFERENT_KEY",
+                }
+            )
+    return possible_matches
+
+
+def _apply_manual_employee_matches(
+    attendance_map: dict[str, dict],
+    payroll_map: dict[str, dict],
+    manual_rule_map: dict[str, dict],
+) -> tuple[list[tuple[str, str, str]], list[str]]:
+    pairs: list[tuple[str, str, str]] = []
+    errors: list[str] = []
+    used_payroll_keys: set[str] = set()
+    for attendance_key, rule in manual_rule_map.items():
+        payroll_key = str(rule.get("payroll_employee_key") or "").strip()
+        if not attendance_key or not payroll_key:
+            continue
+        if attendance_key not in attendance_map:
+            errors.append(f"Manual match bo qua: attendance key {attendance_key} khong ton tai trong preview.")
+            continue
+        if payroll_key not in payroll_map:
+            errors.append(f"Manual match bo qua: payroll key {payroll_key} khong ton tai trong preview.")
+            continue
+        if payroll_key in used_payroll_keys:
+            errors.append(f"Manual match bo qua: payroll key {payroll_key} da duoc gan cho key khac.")
+            continue
+        used_payroll_keys.add(payroll_key)
+        pairs.append((attendance_key, payroll_key, str(rule.get("note") or "").strip()))
+    return pairs, errors
+
+
 def build_attendance_wage_preview(month: str) -> dict:
     year_value, month_value, month_key = _normalize_month_text(month)
     attendance_payload = get_attendance_530100(year=year_value, month=month_value)
     payroll_payload = build_payroll_v2(ATTENDANCE_OFFICE_CODE, month_value)
     reconciliation_rules = load_reconciliation_rules()
+    employee_match_rules = load_employee_match_rules()
     payroll_only_rules = reconciliation_rules.get("payroll_only_classification") or {}
     unallocated_rules = reconciliation_rules.get("unallocated_classification") or {}
+    manual_rule_map = employee_match_rules.get("manual_employee_matches") or {}
 
     attendance_rows = list(attendance_payload.get("rows") or [])
-    payroll_rows = [row for row in (payroll_payload.get("payroll_rows") or []) if not row.get("is_unallocated")]
-    unallocated_payroll_rows = [row for row in (payroll_payload.get("payroll_rows") or []) if row.get("is_unallocated")]
+    payroll_all_rows = list(payroll_payload.get("payroll_rows") or [])
+    payroll_active_employee_rows = [
+        row for row in payroll_all_rows if not row.get("is_unallocated") and float(row.get("total_wage", 0.0) or 0.0) > 0
+    ]
+    unallocated_payroll_rows = [
+        row for row in payroll_all_rows if row.get("is_unallocated") and float(row.get("total_wage", 0.0) or 0.0) > 0
+    ]
 
     attendance_map = _group_attendance_rows(attendance_rows)
-    payroll_map = {str(row.get("employee_key") or ""): row for row in payroll_rows if str(row.get("employee_key") or "").strip()}
+    payroll_map = _group_payroll_rows(payroll_active_employee_rows)
 
-    all_keys = sorted(
-        set(attendance_map) | set(payroll_map),
+    manual_matches, manual_match_errors = _apply_manual_employee_matches(attendance_map, payroll_map, manual_rule_map)
+    manual_attendance_keys = {attendance_key for attendance_key, _, _ in manual_matches}
+    manual_payroll_keys = {payroll_key for _, payroll_key, _ in manual_matches}
+    auto_matched_keys = sorted(set(attendance_map) & set(payroll_map))
+
+    rows: list[dict] = []
+    matched_keys: list[dict] = []
+    attendance_only_keys: list[dict] = []
+    payroll_only_keys: list[dict] = []
+    key_diagnostics: list[dict] = []
+
+    for employee_key in sorted(
+        auto_matched_keys,
         key=lambda key: (
             str(attendance_map.get(key, {}).get("employee_name") or payroll_map.get(key, {}).get("employee_name") or ""),
             str(attendance_map.get(key, {}).get("employee_code") or payroll_map.get(key, {}).get("employee_code") or ""),
         ),
-    )
-    rows = [_build_preview_row(month_key, attendance_map, payroll_map, employee_key) for employee_key in all_keys]
+    ):
+        preview_row = _build_preview_row(
+            month_key,
+            employee_key,
+            attendance_map.get(employee_key),
+            payroll_map.get(employee_key),
+            "MATCHED",
+            "MATCHED_BY_NORMALIZED_EMPLOYEE_KEY",
+        )
+        rows.append(preview_row)
+        matched_diagnostic = _build_key_diagnostic(
+            "BOTH",
+            attendance_map[employee_key],
+            "MATCHED_BY_NORMALIZED_EMPLOYEE_KEY",
+            payroll_employee_key=payroll_map[employee_key]["employee_key"],
+        )
+        matched_keys.append(matched_diagnostic)
+        key_diagnostics.append(matched_diagnostic)
+
+    for attendance_key, payroll_key, note in manual_matches:
+        preview_row = _build_preview_row(
+            month_key,
+            attendance_key,
+            attendance_map.get(attendance_key),
+            payroll_map.get(payroll_key),
+            "MATCHED_MANUAL",
+            "MATCHED_BY_MANUAL_RULE",
+        )
+        rows.append(preview_row)
+        matched_diagnostic = _build_key_diagnostic(
+            "BOTH",
+            attendance_map[attendance_key],
+            "MATCHED_BY_MANUAL_RULE",
+            payroll_employee_key=payroll_key,
+            manual_match_note=note,
+        )
+        matched_keys.append(matched_diagnostic)
+        key_diagnostics.append(matched_diagnostic)
+
+    attendance_only_entries = {
+        key: entry
+        for key, entry in attendance_map.items()
+        if key not in auto_matched_keys and key not in manual_attendance_keys
+    }
+    payroll_only_entries = {
+        key: entry
+        for key, entry in payroll_map.items()
+        if key not in auto_matched_keys and key not in manual_payroll_keys
+    }
+
+    for employee_key, entry in sorted(
+        attendance_only_entries.items(),
+        key=lambda item: (str(item[1].get("employee_name") or ""), str(item[1].get("employee_code") or "")),
+    ):
+        rows.append(_build_preview_row(month_key, employee_key, entry, None, "ATTENDANCE_ONLY", "ATTENDANCE_KEY_NOT_FOUND_IN_PAYROLL"))
+        diagnostic = _build_key_diagnostic("ATTENDANCE", entry, "ATTENDANCE_KEY_NOT_FOUND_IN_PAYROLL")
+        attendance_only_keys.append(diagnostic)
+        key_diagnostics.append(diagnostic)
+
+    for employee_key, entry in sorted(
+        payroll_only_entries.items(),
+        key=lambda item: (str(item[1].get("employee_name") or ""), str(item[1].get("employee_code") or "")),
+    ):
+        rows.append(_build_preview_row(month_key, employee_key, None, entry, "PAYROLL_ONLY", "PAYROLL_KEY_NOT_FOUND_IN_ATTENDANCE"))
+        diagnostic = _build_key_diagnostic("PAYROLL", entry, "PAYROLL_KEY_NOT_FOUND_IN_ATTENDANCE")
+        payroll_only_keys.append(diagnostic)
+        key_diagnostics.append(diagnostic)
+
+    attendance_keys = [
+        _build_key_diagnostic("ATTENDANCE", entry, "ATTENDANCE_NORMALIZED_KEY")
+        for _, entry in sorted(attendance_map.items(), key=lambda item: (str(item[1].get("employee_name") or ""), item[0]))
+    ]
+    payroll_keys = [
+        _build_key_diagnostic("PAYROLL", entry, "PAYROLL_NORMALIZED_KEY")
+        for _, entry in sorted(payroll_map.items(), key=lambda item: (str(item[1].get("employee_name") or ""), item[0]))
+    ]
+    for row in unallocated_payroll_rows:
+        diagnostic_entry = _base_identity_entry(
+            "UNALLOCATED",
+            str(row.get("employee_key") or "").strip(),
+            row.get("employee_code"),
+            row.get("employee_name"),
+            row.get("office_code") or ATTENDANCE_OFFICE_CODE,
+        )
+        diagnostic_entry["source_employee_keys"] = {str(row.get("employee_key") or "").strip()} if row.get("employee_key") else set()
+        key_diagnostics.append(_build_key_diagnostic("UNALLOCATED", diagnostic_entry, "PAYROLL_UNALLOCATED_ROW"))
+
+    possible_matches = _find_possible_matches(attendance_only_entries, payroll_only_entries, manual_rule_map)
 
     warnings: list[str] = []
     if attendance_payload.get("status") != ATTENDANCE_STATUS_LOCKED:
@@ -417,6 +786,9 @@ def build_attendance_wage_preview(month: str) -> dict:
     for warning in attendance_payload.get("warnings") or []:
         if warning and warning not in warnings:
             warnings.append(str(warning))
+    for error in manual_match_errors:
+        if error not in warnings:
+            warnings.append(error)
 
     attendance_only = [row for row in rows if row["attendance_status"] == "ATTENDANCE_ONLY"]
     payroll_only = [row for row in rows if row["attendance_status"] == "PAYROLL_ONLY"]
@@ -515,6 +887,8 @@ def build_attendance_wage_preview(month: str) -> dict:
         warnings.append(f"Co {len(payroll_only)} lao dong trong luong hien co nhung khong co trong cham cong.")
     if unallocated_payroll_rows:
         warnings.append(f"Co {len(unallocated_payroll_rows)} dong luong tong hop chua phan bo ca nhan.")
+    if possible_matches:
+        warnings.append(f"Co {len(possible_matches)} cap possible match can nghiep vu xac nhan.")
 
     grouped_warning_counts: dict[str, int] = defaultdict(int)
     error_count = 0
@@ -525,6 +899,19 @@ def build_attendance_wage_preview(month: str) -> dict:
             grouped_warning_counts[str(row["validation_message"])] += 1
     for message, count in grouped_warning_counts.items():
         warnings.append(f"{message} ({count} dong)")
+
+    payroll_raw_row_count = len(payroll_all_rows)
+    payroll_employee_row_count = len(payroll_active_employee_rows)
+    payroll_unallocated_row_count = len(unallocated_payroll_rows)
+    payroll_total_amount = round(sum(float(row.get("total_wage", 0.0) or 0.0) for row in payroll_all_rows), 2)
+    payroll_personal_amount = round(sum(float(row.get("total_wage", 0.0) or 0.0) for row in payroll_active_employee_rows), 2)
+    payroll_unallocated_amount = round(sum(float(row.get("total_wage", 0.0) or 0.0) for row in unallocated_payroll_rows), 2)
+    payroll_source_status = _build_payroll_source_status(
+        payroll_raw_row_count,
+        payroll_employee_row_count,
+        payroll_unallocated_row_count,
+        payroll_total_amount,
+    )
 
     warning_items = [
         {
@@ -555,6 +942,23 @@ def build_attendance_wage_preview(month: str) -> dict:
                 "type": "UNALLOCATED",
                 "count": len(unallocated_payroll_rows),
                 "description": "Co dong luong tong hop chua phan bo ca nhan.",
+            }
+        )
+    if payroll_total_amount > 0 and payroll_employee_row_count == 0:
+        warning_items.append(
+            {
+                "type": PAYROLL_WARNING_NO_EMPLOYEE_ROWS,
+                "count": payroll_unallocated_row_count,
+                "description": "Payroll co tien nhung khong co dong ca nhan; matched=0 khong duoc xem la loi cham cong.",
+            }
+        )
+        warnings.append("Payroll co tong tien nhung chua co dong ca nhan; can kiem tra nguon payroll/unallocated.")
+    if possible_matches:
+        warning_items.append(
+            {
+                "type": "POSSIBLE_MATCHES",
+                "count": len(possible_matches),
+                "description": "Co cap ten gan giong nhau nhung chua du dieu kien auto-match.",
             }
         )
     for message, count in grouped_warning_counts.items():
@@ -593,8 +997,8 @@ def build_attendance_wage_preview(month: str) -> dict:
     summary = {
         "attendance_row_count": len(attendance_rows),
         "attendance_employee_count": len(attendance_map),
-        "payroll_employee_count": len(payroll_rows),
-        "matched_employee_count": len([row for row in rows if row["attendance_status"] == "MATCHED"]),
+        "payroll_employee_count": len(payroll_map),
+        "matched_employee_count": len(matched_keys),
         "attendance_only_count": len(attendance_only),
         "payroll_only_count": len(payroll_only),
         "unallocated_count": len(unallocated_rows),
@@ -604,6 +1008,15 @@ def build_attendance_wage_preview(month: str) -> dict:
         "preview_wage_total": None,
         "difference_total": None,
         "preview_formula_status": PREVIEW_FORMULA_PENDING_STATUS,
+        "payroll_raw_row_count": payroll_raw_row_count,
+        "payroll_employee_row_count": payroll_employee_row_count,
+        "payroll_unallocated_row_count": payroll_unallocated_row_count,
+        "payroll_total_amount": payroll_total_amount,
+        "payroll_personal_amount": payroll_personal_amount,
+        "payroll_unallocated_amount": payroll_unallocated_amount,
+        "payroll_source_status": payroll_source_status,
+        "possible_match_count": len(possible_matches),
+        "manual_matches_applied_count": len(manual_matches),
         **reconciliation_summary,
     }
 
@@ -621,9 +1034,25 @@ def build_attendance_wage_preview(month: str) -> dict:
         "warning_items": warning_items,
         "reconciliation_reasons": reconciliation_reasons,
         "reconciliation_rules_path": str(RECONCILIATION_RULES_PATH),
+        "employee_match_rules_path": str(EMPLOYEE_MATCH_RULES_PATH),
         "generated_at": _now_iso(),
         "preview_mode": "READ_ONLY",
         "payroll_source_month": payroll_payload.get("selected_month"),
+        "attendance_keys": attendance_keys,
+        "payroll_keys": payroll_keys,
+        "matched_keys": matched_keys,
+        "attendance_only_keys": attendance_only_keys,
+        "payroll_only_keys": payroll_only_keys,
+        "key_diagnostics": key_diagnostics,
+        "possible_matches": possible_matches,
+        "manual_matches_applied": [
+            {
+                "attendance_employee_key": attendance_key,
+                "payroll_employee_key": payroll_key,
+                "note": note,
+            }
+            for attendance_key, payroll_key, note in manual_matches
+        ],
     }
 
 
@@ -711,6 +1140,15 @@ def export_attendance_wage_preview(month: str) -> Path:
             {"metric": "unallocated_count", "value": (payload.get("summary") or {}).get("unallocated_count")},
             {"metric": "warning_count", "value": (payload.get("summary") or {}).get("warning_count")},
             {"metric": "error_count", "value": (payload.get("summary") or {}).get("error_count")},
+            {"metric": "payroll_raw_row_count", "value": (payload.get("summary") or {}).get("payroll_raw_row_count")},
+            {"metric": "payroll_employee_row_count", "value": (payload.get("summary") or {}).get("payroll_employee_row_count")},
+            {"metric": "payroll_unallocated_row_count", "value": (payload.get("summary") or {}).get("payroll_unallocated_row_count")},
+            {"metric": "payroll_total_amount", "value": (payload.get("summary") or {}).get("payroll_total_amount")},
+            {"metric": "payroll_personal_amount", "value": (payload.get("summary") or {}).get("payroll_personal_amount")},
+            {"metric": "payroll_unallocated_amount", "value": (payload.get("summary") or {}).get("payroll_unallocated_amount")},
+            {"metric": "payroll_source_status", "value": (payload.get("summary") or {}).get("payroll_source_status")},
+            {"metric": "possible_match_count", "value": (payload.get("summary") or {}).get("possible_match_count")},
+            {"metric": "manual_matches_applied_count", "value": (payload.get("summary") or {}).get("manual_matches_applied_count")},
             {"metric": "payroll_only_excluded_count", "value": (payload.get("summary") or {}).get("payroll_only_excluded_count")},
             {"metric": "payroll_only_needs_review_count", "value": (payload.get("summary") or {}).get("payroll_only_needs_review_count")},
             {"metric": "unallocated_excluded_count", "value": (payload.get("summary") or {}).get("unallocated_excluded_count")},
@@ -751,6 +1189,38 @@ def export_attendance_wage_preview(month: str) -> Path:
             "note",
         ],
     )
+    key_diagnostics_df = pd.DataFrame(
+        payload.get("key_diagnostics") or [],
+        columns=[
+            "source",
+            "employee_key",
+            "employee_code",
+            "employee_name",
+            "normalized_employee_code",
+            "normalized_employee_name",
+            "office_code",
+            "reason",
+            "payroll_employee_key",
+            "manual_match_note",
+            "source_employee_keys",
+        ],
+    )
+    possible_matches_df = pd.DataFrame(
+        payload.get("possible_matches") or [],
+        columns=[
+            "attendance_employee_key",
+            "attendance_employee_code",
+            "attendance_employee_name",
+            "payroll_employee_key",
+            "payroll_employee_code",
+            "payroll_employee_name",
+            "normalized_attendance_code",
+            "normalized_payroll_code",
+            "normalized_employee_name",
+            "office_code",
+            "reason",
+        ],
+    )
     formula_note_df = pd.DataFrame(
         [
             {"section": "STATUS", "note": PREVIEW_FORMULA_PENDING_STATUS},
@@ -789,6 +1259,8 @@ def export_attendance_wage_preview(month: str) -> Path:
         reconciliation_df.to_excel(writer, sheet_name="DoiSoat", index=False)
         payroll_only_df.to_excel(writer, sheet_name="PayrollOnly", index=False)
         unallocated_df.to_excel(writer, sheet_name="Unallocated", index=False)
+        key_diagnostics_df.to_excel(writer, sheet_name="KeyDiagnostics", index=False)
+        possible_matches_df.to_excel(writer, sheet_name="PossibleMatches", index=False)
         formula_note_df.to_excel(writer, sheet_name="GhiChu_CongThuc", index=False)
 
     workbook = load_workbook(temp_path)

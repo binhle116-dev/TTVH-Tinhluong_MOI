@@ -1,0 +1,8 @@
+{
+  "manual_employee_matches": {
+    "attendance_employee_key_here": {
+      "payroll_employee_key": "payroll_employee_key_here",
+      "note": "Nghiep vu xac nhan cung mot nguoi"
+    }
+  }
+}

@@ -43,9 +43,21 @@ Day la phan loai chuan doan de nghiep vu soat tiep, chua phai ket luan tinh luon
 - `summary.attendance_only_count`
 - `summary.payroll_only_count`
 - `summary.unallocated_count`
+- `summary.payroll_source_status`
+- `summary.payroll_employee_row_count`
+- `summary.payroll_unallocated_row_count`
+- `summary.possible_match_count`
+- `summary.manual_matches_applied_count`
 - `attendance_only_employees`
 - `payroll_only_employees`
 - `unallocated_rows`
+- `attendance_keys`
+- `payroll_keys`
+- `matched_keys`
+- `attendance_only_keys`
+- `payroll_only_keys`
+- `key_diagnostics`
+- `possible_matches`
 
 ## Script doi soat
 
@@ -70,6 +82,23 @@ Va cac file:
 - `payroll_only_employees.csv`
 - `unallocated_rows.csv`
 - `warnings.csv`
+
+Script chan doan khoa ghep:
+
+```powershell
+.\scripts\check_attendance_530100_employee_matching.ps1 -Month 2026-06
+.\scripts\check_attendance_530100_employee_matching.ps1 -Month 2026-06 -ExportCsv
+```
+
+Neu `-ExportCsv`, script tao them:
+
+- `exports/attendance_530100_employee_matching/YYYYMMDD_HHMMSS/`
+- `attendance_keys.csv`
+- `payroll_keys.csv`
+- `matched_keys.csv`
+- `attendance_only_keys.csv`
+- `payroll_only_keys.csv`
+- `possible_matches.csv`
 
 ## Khuyen nghi nghiep vu hien tai
 
@@ -116,3 +145,14 @@ Va cac file:
 
 Rule file commit-safe: `config/attendance_530100_reconciliation_rules.sample.json`
 Rule file runtime: `config/attendance_530100_reconciliation_rules.json`
+
+## P5A.13e key diagnostics
+
+- Preview service da bo sung diagnostics employee_key de giai thich ro matched/attendance-only/payroll-only.
+- Service chi auto-match khi key suy dien trung nhau theo uu tien `employee_code`, fallback `employee_name` da normalize.
+- Khong auto-match theo fuzzy name.
+- Neu ten normalize giong nhau nhung key khac nhau, service dua vao `possible_matches`.
+- Neu nghiep vu xac nhan cung mot nguoi, co the tao runtime rule:
+  - sample: `config/attendance_530100_employee_match_rules.sample.json`
+  - runtime: `config/attendance_530100_employee_match_rules.json`
+- Neu payroll co tong tien nhung khong co dong ca nhan, `payroll_source_status` se bao ro `UNALLOCATED_ONLY` thay vi chi hien `matched = 0`.

@@ -93,3 +93,15 @@
 
 - Truoc khi nghiep vu duyet cong thuc A/B, can hoan tat workflow export/import/validate reconciliation rule.
 - File `.sample.json` dung de commit; file runtime `.json` uu tien khong commit neu chua duoc redact.
+
+## P5A.13e gate
+
+- Truoc khi nghiep vu duyet cong thuc A/B, can doc them:
+  - `summary.payroll_source_status`
+  - `summary.possible_match_count`
+  - `summary.manual_matches_applied_count`
+  - `key_diagnostics`
+  - `possible_matches`
+- Neu `payroll_source_status = UNALLOCATED_ONLY`, khong duoc ket luan cham cong sai chi dua tren `matched = 0`.
+- Neu con `possible_matches`, can xac nhan nghiep vu va chi tao manual employee match rule khi da ro cung mot nguoi.
+- Muc nay van giu nguyen: chua chon cong thuc A/B, chua ghi luong chinh, khong sua don gia/schema.

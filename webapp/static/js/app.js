@@ -1,6 +1,6 @@
-import { api } from "./api.js?v=20260716_p5a13d_reconciliation_rule_tools";
-import { safeLocalStorageGet, safeLocalStorageSet } from "./storage.js?v=20260716_p5a13d_reconciliation_rule_tools";
-import { buildQuery, fmtDateTime, fmtNumber, qs } from "./utils.js?v=20260716_p5a13d_reconciliation_rule_tools";
+import { api } from "./api.js?v=20260716_p5a13e_employee_key_diagnostics";
+import { safeLocalStorageGet, safeLocalStorageSet } from "./storage.js?v=20260716_p5a13e_employee_key_diagnostics";
+import { buildQuery, fmtDateTime, fmtNumber, qs } from "./utils.js?v=20260716_p5a13e_employee_key_diagnostics";
 
 const PROCESS_MODULES = ["production", "transit", "transport", "collection", "delivery"];
 const MODULE_CAPABILITIES = ["production", "transit", "transport", "collection", "delivery"];
@@ -1713,16 +1713,20 @@ function renderAttendance530100Preview() {
 
   const summary = payload.summary || {};
   const reconciliationMismatchCount = (summary.payroll_only_count || 0) + (summary.unallocated_count || 0);
+  const payrollSourceStatus = summary.payroll_source_status || "UNKNOWN";
+  const possibleMatchCount = summary.possible_match_count || 0;
   statusEl.innerHTML = [
     statusCard("Tr\u1ea1ng th\u00e1i th\u00e1ng", payload.month_status || "DRAFT", payload.month_status === "LOCKED" ? "C\u00f3 th\u1ec3 d\u00f9ng \u0111\u1ec3 \u0111\u1ed1i chi\u1ebfu \u1ed5n \u0111\u1ecbnh h\u01a1n." : "D\u1eef li\u1ec7u ch\u1ea5m c\u00f4ng ch\u01b0a ch\u1ed1t, ch\u1ec9 xem th\u1eed.", true),
     statusCard("Matched", fmtNumber(summary.matched_employee_count || 0), `Ch\u1ea5m c\u00f4ng ${fmtNumber(summary.attendance_employee_count || 0)} \u2022 L\u01b0\u01a1ng ${fmtNumber(summary.payroll_employee_count || 0)}`),
     statusCard("Attendance-only", fmtNumber(summary.attendance_only_count || 0), "C\u00f3 trong ch\u1ea5m c\u00f4ng nh\u01b0ng ch\u01b0a th\u1ea5y trong l\u01b0\u01a1ng hi\u1ec7n c\u00f3."),
     statusCard("Payroll-only", fmtNumber(summary.payroll_only_count || 0), "C\u00f3 trong l\u01b0\u01a1ng hi\u1ec7n c\u00f3 nh\u01b0ng ch\u01b0a th\u1ea5y trong ch\u1ea5m c\u00f4ng."),
+    statusCard("Payroll source status", payrollSourceStatus, `Raw ${fmtNumber(summary.payroll_raw_row_count || 0)} \u2022 Ca nhan ${fmtNumber(summary.payroll_employee_row_count || 0)} \u2022 Unallocated ${fmtNumber(summary.payroll_unallocated_row_count || 0)}`),
     statusCard("Payroll-only \u0111\u00e3 lo\u1ea1i tr\u1eeb", fmtNumber(summary.payroll_only_excluded_count || 0), `C\u1ea7n r\u00e0 so\u00e1t ${fmtNumber(summary.payroll_only_needs_review_count || 0)} lao \u0111\u1ed9ng payroll-only.`),
     statusCard("Unallocated", fmtNumber(summary.unallocated_count || 0), "D\u00f2ng l\u01b0\u01a1ng t\u1ed5ng h\u1ee3p ch\u01b0a ph\u00e2n b\u1ed5 c\u00e1 nh\u00e2n."),
     statusCard("Unallocated \u0111\u00e3 lo\u1ea1i tr\u1eeb", fmtNumber(summary.unallocated_excluded_count || 0), `C\u1ea7n r\u00e0 so\u00e1t ${fmtNumber(summary.unallocated_needs_review_count || 0)} d\u00f2ng unallocated.`),
+    statusCard("Possible matches", fmtNumber(possibleMatchCount), `Manual match da ap dung ${fmtNumber(summary.manual_matches_applied_count || 0)} cap.`),
     statusCard("Warning count", fmtNumber(summary.warning_count || 0), `Error ${fmtNumber(summary.error_count || 0)} \u2022 L\u1ec7ch c\u1ea7n \u0111\u1ed1i so\u00e1t ${fmtNumber(reconciliationMismatchCount)}`),
-    statusCard("T\u1ed5ng l\u01b0\u01a1ng hi\u1ec7n c\u00f3", fmtMoney(summary.current_wage_total || 0), "Preview amount ch\u01b0a t\u1ef1 t\u00ednh n\u1ebfu ch\u01b0a c\u00f3 c\u00f4ng th\u1ee9c PREVIEW \u0111\u01b0\u1ee3c duy\u1ec7t."),
+    statusCard("T\u1ed5ng l\u01b0\u01a1ng hi\u1ec7n c\u00f3", fmtMoney(summary.current_wage_total || 0), `Payroll ca nhan ${fmtMoney(summary.payroll_personal_amount || 0)} \u2022 Unallocated ${fmtMoney(summary.payroll_unallocated_amount || 0)}`),
     statusCard("Formula status", summary.preview_formula_status || "PENDING_APPROVAL", "Ch\u01b0a c\u00f3 c\u00f4ng th\u1ee9c t\u00ednh ti\u1ec1n preview \u0111\u01b0\u1ee3c duy\u1ec7t. Hi\u1ec7n ch\u1ec9 \u0111\u1ed1i chi\u1ebfu d\u1eef li\u1ec7u ch\u1ea5m c\u00f4ng v\u00e0 l\u01b0\u01a1ng hi\u1ec7n c\u00f3."),
     statusCard("Reconciliation ready", summary.reconciliation_ready ? "C\u00f3" : "Kh\u00f4ng", summary.reconciliation_ready ? "\u0110\u00e3 s\u1eb5n s\u00e0ng b\u01b0\u1edbc \u0111\u1ed1i chi\u1ebfu ti\u1ebfp theo." : "Ch\u01b0a \u0111\u1ee7 \u0111i\u1ec1u ki\u1ec7n ch\u1ecdn c\u00f4ng th\u1ee9c t\u00ednh ti\u1ec1n."),
   ].join("");
@@ -1734,6 +1738,12 @@ function renderAttendance530100Preview() {
   }
   if ((summary.payroll_only_count || 0) > 0 || (summary.unallocated_count || 0) > 0) {
     warningItems.push("C\u1ea7n \u0111\u1ed1i so\u00e1t d\u1eef li\u1ec7u tr\u01b0\u1edbc khi ch\u1ecdn c\u00f4ng th\u1ee9c t\u00ednh ti\u1ec1n.");
+  }
+  if ((summary.payroll_total_amount || 0) > 0 && (summary.payroll_employee_row_count || 0) === 0) {
+    warningItems.push("Payroll co tien nhung khong co dong ca nhan; matched = 0 trong truong hop nay khong duoc xem la loi cham cong.");
+  }
+  if (possibleMatchCount > 0) {
+    warningItems.push(`Co ${fmtNumber(possibleMatchCount)} possible match. Khong auto-match; can xac nhan nghiep vu hoac tao manual employee match rule.`);
   }
   if (!summary.reconciliation_ready) {
     warningItems.push("Ch\u01b0a s\u1eb5n s\u00e0ng ch\u1ecdn c\u00f4ng th\u1ee9c t\u00ednh ti\u1ec1n. C\u1ea7n ph\u00e2n lo\u1ea1i h\u1ebft payroll-only/unallocated v\u00e0 kh\u00f3a th\u00e1ng ch\u1ea5m c\u00f4ng.");

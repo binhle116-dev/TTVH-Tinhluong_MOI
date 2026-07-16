@@ -87,8 +87,25 @@ Preview luong 530100:
 - tai lieu de xuat cong thuc: `docs/ATTENDANCE_530100_WAGE_FORMULA_PROPOSAL.md`
 - tai lieu doi soat preview: `docs/ATTENDANCE_530100_WAGE_PREVIEW_RECONCILIATION.md`
 - script doi soat: `scripts/check_attendance_530100_wage_reconciliation.ps1`
+- script chan doan khoa ghep: `scripts/check_attendance_530100_employee_matching.ps1`
+- diagnostics moi:
+  - `attendance_keys`
+  - `payroll_keys`
+  - `matched_keys`
+  - `attendance_only_keys`
+  - `payroll_only_keys`
+  - `key_diagnostics`
+  - `possible_matches`
+- summary moi:
+  - `payroll_source_status`
+  - `payroll_employee_row_count`
+  - `payroll_unallocated_row_count`
+  - `possible_match_count`
+  - `manual_matches_applied_count`
 - export preview Excel bo sung cac sheet: `DoiSoat`, `PayrollOnly`, `Unallocated`
+- export preview Excel bo sung them: `KeyDiagnostics`, `PossibleMatches`
 - neu con `payroll_only` hoac `unallocated`, UI se canh bao: `C?n ??i so?t d? li?u tr??c khi ch?n c?ng th?c t?nh ti?n.`
+- neu payroll co tien nhung khong co dong ca nhan, UI se canh bao ro day la van de nguon payroll/unallocated, khong tu dong quy loi cho cham cong.
 
 Checklist nghiem thu UI:
 

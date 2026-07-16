@@ -79,6 +79,7 @@ def test_attendance_530100_scripts_and_docs_exist():
         "scripts/check_attendance_530100_acceptance.ps1",
         "scripts/check_attendance_530100_wage_preview.ps1",
         "scripts/check_attendance_530100_wage_reconciliation.ps1",
+        "scripts/check_attendance_530100_employee_matching.ps1",
         "scripts/init_attendance_530100_reconciliation_rules.ps1",
         "scripts/export_attendance_530100_reconciliation_template.ps1",
         "scripts/import_attendance_530100_reconciliation_rules.ps1",
@@ -86,6 +87,7 @@ def test_attendance_530100_scripts_and_docs_exist():
         "docs/ATTENDANCE_530100_UI_ACCEPTANCE.md",
         "docs/ATTENDANCE_530100_WAGE_PREVIEW_RECONCILIATION.md",
         "config/attendance_530100_reconciliation_rules.sample.json",
+        "config/attendance_530100_employee_match_rules.sample.json",
         "config/attendance_530100_reconciliation_rules.json",
     ]
 

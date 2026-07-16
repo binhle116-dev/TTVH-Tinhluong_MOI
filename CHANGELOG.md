@@ -1,5 +1,41 @@
 # CHANGELOG
 
+## P5A.13e - Chan doan va on dinh khoa ghep preview luong 530100
+
+* Ngay: 2026-07-16
+* Thay doi:
+  * Bo sung diagnostics employee key trong preview:
+    * `attendance_keys`
+    * `payroll_keys`
+    * `matched_keys`
+    * `attendance_only_keys`
+    * `payroll_only_keys`
+    * `key_diagnostics`
+    * `possible_matches`
+  * Bo sung summary kiem tra nguon payroll:
+    * `payroll_raw_row_count`
+    * `payroll_employee_row_count`
+    * `payroll_unallocated_row_count`
+    * `payroll_total_amount`
+    * `payroll_personal_amount`
+    * `payroll_unallocated_amount`
+    * `payroll_source_status`
+  * Bo sung canh bao `PAYROLL_HAS_AMOUNT_BUT_NO_EMPLOYEE_ROWS` khi payroll co tien nhung chi con dong unallocated.
+  * Them rule file sample cho manual employee match:
+    * `config/attendance_530100_employee_match_rules.sample.json`
+  * Them script:
+    * `scripts/check_attendance_530100_employee_matching.ps1`
+  * Export Excel preview bo sung sheet:
+    * `KeyDiagnostics`
+    * `PossibleMatches`
+  * UI preview hien them payroll source status, payroll row counts va possible matches.
+* Nguyen tac:
+  * Chua chon cong thuc A/B.
+  * Chua ghi luong chinh.
+  * Chua cap nhat payroll.
+  * Khong sua don gia.
+  * Khong sua schema.
+
 ## P5A.13d - Ho tro nhap va kiem tra rule doi soat luong 530100
 
 * Ngay: 2026-07-16

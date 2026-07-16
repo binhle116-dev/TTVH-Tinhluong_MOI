@@ -169,6 +169,25 @@ http://10.47.33.10:8501/api/system/operations-health
 - warehouse va row count bang chinh
 - rebuild log moi nhat
 
+Chan doan preview luong 530100 khong can login HTTP:
+
+```powershell
+.\scripts\check_attendance_530100_employee_matching.ps1 -Month 2026-06
+.\scripts\check_attendance_530100_employee_matching.ps1 -Month 2026-06 -ExportCsv
+```
+
+Script in:
+
+- `AttendanceEmployeeCount`
+- `PayrollEmployeeCount`
+- `MatchedEmployees`
+- `AttendanceOnlyEmployees`
+- `PayrollOnlyEmployees`
+- `UnallocatedRows`
+- `PayrollSourceStatus`
+- `PossibleMatches`
+- `ManualMatchesApplied`
+
 ## 7b. Kiem tra runtime LAN tong hop
 
 ```powershell

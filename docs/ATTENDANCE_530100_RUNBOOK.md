@@ -97,6 +97,8 @@ Script doi soat:
 ```powershell
 .\scripts\check_attendance_530100_wage_reconciliation.ps1 -Month 2026-06
 .\scripts\check_attendance_530100_wage_reconciliation.ps1 -Month 2026-06 -ExportCsv
+.\scripts\check_attendance_530100_employee_matching.ps1 -Month 2026-06
+.\scripts\check_attendance_530100_employee_matching.ps1 -Month 2026-06 -ExportCsv
 ```
 
 Tai lieu lien quan:
@@ -117,6 +119,14 @@ Tai lieu lien quan:
 - File mau: `config/attendance_530100_reconciliation_rules.json`
 - Script tao nhap: `./scripts/init_attendance_530100_reconciliation_rules.ps1 -Month 2026-06`
 - Script check se hien them excluded / needs review / reconciliation ready va ly do neu chua ready.
+
+## Manual employee match rule
+
+- Sample file: `config/attendance_530100_employee_match_rules.sample.json`
+- Runtime file: `config/attendance_530100_employee_match_rules.json`
+- Runtime file khong nen commit neu chua redact du lieu that.
+- Chi dung manual match khi nghiep vu da xac nhan cung mot nguoi.
+- Preview service khong auto-match fuzzy theo ten.
 
 ## Export / import / validate rule
 
