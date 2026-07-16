@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## P5A.13c - Phan loai du lieu lech preview luong 530100
+
+* Ngay: 2026-06-22
+* Thay doi:
+  * Them rule file doi soat: `config/attendance_530100_reconciliation_rules.json`.
+  * Them script tao rule nhap: `scripts/init_attendance_530100_reconciliation_rules.ps1`.
+  * Preview service doc rule file va bo sung field manual classification / exclude flag cho payroll-only va unallocated.
+  * Summary bo sung excluded count, needs review count va `reconciliation_ready`.
+  * Script check doi soat in them excluded / needs review / ready / reasons.
+  * UI preview hien them trang thai doi soat san sang hay chua.
+* Nguyen tac:
+  * Chua chon cong thuc chinh thuc.
+  * Chua ghi luong chinh.
+  * Khong sua don gia.
+  * Khong sua schema.
+
 ## P5A.13b - Doi soat du lieu preview luong 530100
 
 * Ngay: 2026-06-22

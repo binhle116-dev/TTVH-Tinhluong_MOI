@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -96,7 +97,14 @@ def _payroll_payload() -> dict:
     }
 
 
-def test_build_attendance_wage_preview_returns_rows(monkeypatch):
+def _write_rules(path: Path, payload: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def test_build_attendance_wage_preview_returns_rows(monkeypatch, tmp_path):
+    rules_path = tmp_path / "attendance_530100_reconciliation_rules.json"
+    monkeypatch.setattr(attendance_wage_preview_service, "RECONCILIATION_RULES_PATH", rules_path)
     monkeypatch.setattr(attendance_wage_preview_service, "get_attendance_530100", lambda **_: _attendance_payload("DRAFT"))
     monkeypatch.setattr(attendance_wage_preview_service, "build_payroll_v2", lambda office_code, month: _payroll_payload())
 
@@ -114,20 +122,17 @@ def test_build_attendance_wage_preview_returns_rows(monkeypatch):
     assert payload["summary"]["difference_total"] is None
     assert payload["summary"]["unallocated_count"] == 1
     assert payload["summary"]["error_count"] == 0
+    assert payload["summary"]["reconciliation_ready"] is False
     assert len(payload["attendance_only_employees"]) == 1
     assert len(payload["payroll_only_employees"]) == 1
     assert len(payload["unallocated_rows"]) == 1
     assert payload["unallocated_rows"][0]["process_name"] == "Khai thac"
-    assert payload["payroll_only_employees"][0]["classification"] in {
-        "NO_ATTENDANCE_BUT_HAS_WAGE",
-        "POSSIBLE_OFFICE_SUPPORT",
-        "POSSIBLE_NON_SHIFT_WORK",
-        "MISSING_ATTENDANCE_ENTRY",
-        "UNKNOWN",
-    }
+    assert payload["payroll_only_employees"][0]["classification_source"] == "AUTO"
 
 
-def test_build_attendance_wage_preview_summary_matches_detail_lists(monkeypatch):
+def test_build_attendance_wage_preview_summary_matches_detail_lists(monkeypatch, tmp_path):
+    rules_path = tmp_path / "attendance_530100_reconciliation_rules.json"
+    monkeypatch.setattr(attendance_wage_preview_service, "RECONCILIATION_RULES_PATH", rules_path)
     monkeypatch.setattr(attendance_wage_preview_service, "get_attendance_530100", lambda **_: _attendance_payload("LOCKED"))
     monkeypatch.setattr(attendance_wage_preview_service, "build_payroll_v2", lambda office_code, month: _payroll_payload())
 
@@ -137,18 +142,25 @@ def test_build_attendance_wage_preview_summary_matches_detail_lists(monkeypatch)
     assert summary["attendance_only_count"] == len(payload["attendance_only_employees"])
     assert summary["payroll_only_count"] == len(payload["payroll_only_employees"])
     assert summary["unallocated_count"] == len(payload["unallocated_rows"])
+    assert summary["payroll_only_needs_review_count"] == 1
+    assert summary["unallocated_needs_review_count"] == 1
 
 
-def test_build_attendance_wage_preview_warns_when_month_not_locked(monkeypatch):
+def test_build_attendance_wage_preview_warns_when_month_not_locked(monkeypatch, tmp_path):
+    rules_path = tmp_path / "attendance_530100_reconciliation_rules.json"
+    monkeypatch.setattr(attendance_wage_preview_service, "RECONCILIATION_RULES_PATH", rules_path)
     monkeypatch.setattr(attendance_wage_preview_service, "get_attendance_530100", lambda **_: _attendance_payload("DRAFT"))
     monkeypatch.setattr(attendance_wage_preview_service, "build_payroll_v2", lambda office_code, month: _payroll_payload())
 
     payload = attendance_wage_preview_service.build_attendance_wage_preview("2026-06")
 
     assert any("chua chot" in warning.lower() for warning in payload["warnings"])
+    assert payload["summary"]["reconciliation_ready"] is False
 
 
-def test_build_attendance_wage_preview_no_unlocked_warning_when_locked(monkeypatch):
+def test_build_attendance_wage_preview_no_unlocked_warning_when_locked(monkeypatch, tmp_path):
+    rules_path = tmp_path / "attendance_530100_reconciliation_rules.json"
+    monkeypatch.setattr(attendance_wage_preview_service, "RECONCILIATION_RULES_PATH", rules_path)
     monkeypatch.setattr(attendance_wage_preview_service, "get_attendance_530100", lambda **_: _attendance_payload("LOCKED"))
     monkeypatch.setattr(attendance_wage_preview_service, "build_payroll_v2", lambda office_code, month: _payroll_payload())
 
@@ -158,19 +170,122 @@ def test_build_attendance_wage_preview_no_unlocked_warning_when_locked(monkeypat
     assert not any("chua chot" in warning.lower() for warning in payload["warnings"])
 
 
-def test_build_attendance_wage_preview_warns_for_mismatched_labor(monkeypatch):
+def test_build_attendance_wage_preview_applies_manual_payroll_only_rule(monkeypatch, tmp_path):
+    rules_path = tmp_path / "attendance_530100_reconciliation_rules.json"
+    _write_rules(
+        rules_path,
+        {
+            "payroll_only_classification": {
+                "HRM::00000003": {
+                    "classification": "POSSIBLE_NON_SHIFT_WORK",
+                    "note": "Manual payroll note",
+                    "exclude_from_formula_preview": True,
+                }
+            },
+            "unallocated_classification": {},
+        },
+    )
+    monkeypatch.setattr(attendance_wage_preview_service, "RECONCILIATION_RULES_PATH", rules_path)
+    monkeypatch.setattr(attendance_wage_preview_service, "get_attendance_530100", lambda **_: _attendance_payload("LOCKED"))
+    monkeypatch.setattr(attendance_wage_preview_service, "build_payroll_v2", lambda office_code, month: _payroll_payload())
+
+    payload = attendance_wage_preview_service.build_attendance_wage_preview("2026-06")
+    row = payload["payroll_only_employees"][0]
+
+    assert row["classification"] == "POSSIBLE_NON_SHIFT_WORK"
+    assert row["manual_classification"] == "POSSIBLE_NON_SHIFT_WORK"
+    assert row["manual_note"] == "Manual payroll note"
+    assert row["exclude_from_formula_preview"] is True
+    assert row["classification_source"] == "MANUAL"
+    assert payload["summary"]["payroll_only_excluded_count"] == 1
+    assert payload["summary"]["payroll_only_needs_review_count"] == 0
+
+
+def test_build_attendance_wage_preview_applies_manual_unallocated_rule(monkeypatch, tmp_path):
+    rules_path = tmp_path / "attendance_530100_reconciliation_rules.json"
+    _write_rules(
+        rules_path,
+        {
+            "payroll_only_classification": {},
+            "unallocated_classification": {
+                "KHAI_THAC": {
+                    "classification": "AGGREGATE_PROCESS",
+                    "note": "Manual unallocated note",
+                    "exclude_from_formula_preview": True,
+                }
+            },
+        },
+    )
+    monkeypatch.setattr(attendance_wage_preview_service, "RECONCILIATION_RULES_PATH", rules_path)
+    monkeypatch.setattr(attendance_wage_preview_service, "get_attendance_530100", lambda **_: _attendance_payload("LOCKED"))
+    monkeypatch.setattr(attendance_wage_preview_service, "build_payroll_v2", lambda office_code, month: _payroll_payload())
+
+    payload = attendance_wage_preview_service.build_attendance_wage_preview("2026-06")
+    row = payload["unallocated_rows"][0]
+
+    assert row["classification"] == "AGGREGATE_PROCESS"
+    assert row["manual_classification"] == "AGGREGATE_PROCESS"
+    assert row["manual_note"] == "Manual unallocated note"
+    assert row["exclude_from_formula_preview"] is True
+    assert row["classification_source"] == "MANUAL"
+    assert payload["summary"]["unallocated_excluded_count"] == 1
+    assert payload["summary"]["unallocated_needs_review_count"] == 0
+
+
+def test_build_attendance_wage_preview_reconciliation_ready_false_when_unknown(monkeypatch, tmp_path):
+    rules_path = tmp_path / "attendance_530100_reconciliation_rules.json"
+    _write_rules(
+        rules_path,
+        {
+            "payroll_only_classification": {
+                "HRM::00000003": {
+                    "classification": "UNKNOWN",
+                    "note": "",
+                    "exclude_from_formula_preview": False,
+                }
+            },
+            "unallocated_classification": {
+                "KHAI_THAC": {
+                    "classification": "UNKNOWN",
+                    "note": "",
+                    "exclude_from_formula_preview": False,
+                }
+            },
+        },
+    )
+    monkeypatch.setattr(attendance_wage_preview_service, "RECONCILIATION_RULES_PATH", rules_path)
     monkeypatch.setattr(attendance_wage_preview_service, "get_attendance_530100", lambda **_: _attendance_payload("LOCKED"))
     monkeypatch.setattr(attendance_wage_preview_service, "build_payroll_v2", lambda office_code, month: _payroll_payload())
 
     payload = attendance_wage_preview_service.build_attendance_wage_preview("2026-06")
 
-    assert payload["summary"]["attendance_only_count"] == 1
-    assert payload["summary"]["payroll_only_count"] == 1
-    assert any("cham cong nhung chua co trong luong" in warning.lower() for warning in payload["warnings"])
-    assert any("luong hien co nhung khong co trong cham cong" in warning.lower() for warning in payload["warnings"])
+    assert payload["summary"]["reconciliation_ready"] is False
+    assert payload["summary"]["payroll_only_needs_review_count"] == 1
+    assert payload["summary"]["unallocated_needs_review_count"] == 1
 
 
-def test_export_attendance_wage_preview_contains_expected_sheets(monkeypatch):
+def test_export_attendance_wage_preview_contains_expected_sheets_and_columns(monkeypatch, tmp_path):
+    rules_path = tmp_path / "attendance_530100_reconciliation_rules.json"
+    _write_rules(
+        rules_path,
+        {
+            "payroll_only_classification": {
+                "HRM::00000003": {
+                    "classification": "POSSIBLE_NON_SHIFT_WORK",
+                    "note": "Manual payroll note",
+                    "exclude_from_formula_preview": True,
+                }
+            },
+            "unallocated_classification": {
+                "KHAI_THAC": {
+                    "classification": "AGGREGATE_PROCESS",
+                    "note": "Manual unallocated note",
+                    "exclude_from_formula_preview": True,
+                }
+            },
+        },
+    )
+    monkeypatch.setattr(attendance_wage_preview_service, "RECONCILIATION_RULES_PATH", rules_path)
     monkeypatch.setattr(attendance_wage_preview_service, "get_attendance_530100", lambda **_: _attendance_payload("LOCKED"))
     monkeypatch.setattr(attendance_wage_preview_service, "build_payroll_v2", lambda office_code, month: _payroll_payload())
 
@@ -186,19 +301,27 @@ def test_export_attendance_wage_preview_contains_expected_sheets(monkeypatch):
             "PayrollOnly",
             "Unallocated",
         }.issubset(set(workbook.sheetnames))
-        formula_sheet = workbook["GhiChu_CongThuc"]
+
+        payroll_sheet = workbook["PayrollOnly"]
+        unallocated_sheet = workbook["Unallocated"]
         warning_sheet = workbook["CanhBao"]
         reconciliation_sheet = workbook["DoiSoat"]
-        formula_values = [cell for row in formula_sheet.iter_rows(values_only=True) for cell in row if cell]
+
+        payroll_headers = [cell.value for cell in payroll_sheet[1]]
+        unallocated_headers = [cell.value for cell in unallocated_sheet[1]]
         warning_values = [cell for row in warning_sheet.iter_rows(values_only=True) for cell in row if cell]
         reconciliation_values = [cell for row in reconciliation_sheet.iter_rows(values_only=True) for cell in row if cell]
-        assert any("PENDING_APPROVAL" in str(value) for value in formula_values)
-        assert any("PHUONG_AN_A" in str(value) for value in formula_values)
-        assert any("PHUONG_AN_B" in str(value) for value in formula_values)
-        assert any("PHUONG_AN_C" in str(value) for value in formula_values)
-        assert any("ATTENDANCE_ONLY" in str(value) or "PAYROLL_ONLY" in str(value) or "UNALLOCATED" in str(value) for value in warning_values)
-        assert any("payroll_only_count" in str(value) for value in reconciliation_values)
-        assert any("unallocated_count" in str(value) for value in reconciliation_values)
+
+        assert "manual_classification" in payroll_headers
+        assert "manual_note" in payroll_headers
+        assert "exclude_from_formula_preview" in payroll_headers
+        assert "classification_source" in payroll_headers
+        assert "manual_classification" in unallocated_headers
+        assert "manual_note" in unallocated_headers
+        assert "exclude_from_formula_preview" in unallocated_headers
+        assert "classification_source" in unallocated_headers
+        assert any("PAYROLL_ONLY_NEEDS_REVIEW" in str(value) or "UNALLOCATED_NEEDS_REVIEW" in str(value) for value in warning_values) is False
+        assert any("reconciliation_ready" in str(value) for value in reconciliation_values)
     finally:
         Path(export_path).unlink(missing_ok=True)
 
@@ -213,7 +336,8 @@ def test_wage_preview_api_exists_and_requires_auth():
         assert response.status_code != 404
 
 
-def test_wage_preview_check_scripts_exist():
+def test_wage_preview_scripts_exist():
     repo_root = Path(__file__).resolve().parents[1]
     assert (repo_root / "scripts" / "check_attendance_530100_wage_preview.ps1").exists()
     assert (repo_root / "scripts" / "check_attendance_530100_wage_reconciliation.ps1").exists()
+    assert (repo_root / "scripts" / "init_attendance_530100_reconciliation_rules.ps1").exists()

@@ -86,3 +86,20 @@ Va cac file:
 - khong thay doi payroll chinh
 - khong thay doi schema
 - khong xuat secret hay duong dan nhay cam
+
+## P5A.13c update
+
+- Co them rule file doi soat: `config/attendance_530100_reconciliation_rules.json`.
+- Service preview doc rule file neu ton tai, neu khong co thi van chay voi default rong.
+- Payroll-only va unallocated nay co them:
+  - `manual_classification`
+  - `manual_note`
+  - `exclude_from_formula_preview`
+  - `classification_source` (`AUTO` / `MANUAL`)
+- Summary bo sung:
+  - `payroll_only_excluded_count`
+  - `payroll_only_needs_review_count`
+  - `unallocated_excluded_count`
+  - `unallocated_needs_review_count`
+  - `reconciliation_ready`
+- Chua duoc phep chon cong thuc A/B khi `reconciliation_ready = false`.

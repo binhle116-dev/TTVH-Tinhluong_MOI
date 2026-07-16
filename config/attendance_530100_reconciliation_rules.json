@@ -1,0 +1,16 @@
+{
+  "payroll_only_classification": {
+    "employee_key_here": {
+      "classification": "POSSIBLE_NON_SHIFT_WORK",
+      "note": "Lao dong co luong nhung khong truc ca trong bang cham cong 530100",
+      "exclude_from_formula_preview": true
+    }
+  },
+  "unallocated_classification": {
+    "process_key_here": {
+      "classification": "AGGREGATE_PROCESS",
+      "note": "Dong luong tong hop chua phan bo ca nhan",
+      "exclude_from_formula_preview": true
+    }
+  }
+}

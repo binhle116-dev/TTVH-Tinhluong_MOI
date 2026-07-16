@@ -297,3 +297,9 @@ Khong commit cac file/thong tin sau:
 - du lieu luong, du lieu nhan su, so dien thoai
 - mat khau, token, SQL Server noi bo, Google Sheet ID that
 - thu muc `data/`, `backup/`, `exports/`, `logs/`, `temp/`
+
+## Attendance 530100 reconciliation rules
+
+- Rule file mau: `config/attendance_530100_reconciliation_rules.json`
+- Script tao file nhap: `scripts/init_attendance_530100_reconciliation_rules.ps1`
+- Preview 530100 bo sung `reconciliation_ready`; khi false he thong chi cho doi soat, chua chon cong thuc chinh thuc.

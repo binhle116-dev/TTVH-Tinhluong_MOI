@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import tempfile
 from collections import defaultdict
 from datetime import UTC, datetime
@@ -21,6 +22,17 @@ PREVIEW_DISABLED_NOTE = (
     "Chua ap dung cong thuc PREVIEW tien luong tu dong; chi doi chieu cham cong voi luong hien co."
 )
 PREVIEW_FORMULA_PENDING_STATUS = "PENDING_APPROVAL"
+ALLOWED_RECONCILIATION_CLASSIFICATIONS = {
+    "NO_ATTENDANCE_BUT_HAS_WAGE",
+    "POSSIBLE_OFFICE_SUPPORT",
+    "POSSIBLE_NON_SHIFT_WORK",
+    "MISSING_ATTENDANCE_ENTRY",
+    "AGGREGATE_PROCESS",
+    "UNALLOCATED_NEEDS_MAPPING",
+    "EXCLUDE_FROM_ATTENDANCE_PREVIEW",
+    "UNKNOWN",
+}
+RECONCILIATION_RULES_PATH = Path(__file__).resolve().parents[2] / "config" / "attendance_530100_reconciliation_rules.json"
 
 
 def _now_iso() -> str:
@@ -42,6 +54,54 @@ def _normalize_month_text(month: str) -> tuple[int, int, str]:
 def _normalize_warning_text(text: str | None) -> str | None:
     value = str(text or "").strip()
     return value or None
+
+
+def _load_reconciliation_rules() -> dict:
+    empty_rules = {
+        "payroll_only_classification": {},
+        "unallocated_classification": {},
+    }
+    if not RECONCILIATION_RULES_PATH.exists():
+        return empty_rules
+    try:
+        payload = json.loads(RECONCILIATION_RULES_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return empty_rules
+    return {
+        "payroll_only_classification": payload.get("payroll_only_classification") or {},
+        "unallocated_classification": payload.get("unallocated_classification") or {},
+    }
+
+
+def _normalize_manual_rule(rule: dict | None) -> dict:
+    payload = dict(rule or {})
+    classification = str(payload.get("classification") or "").strip().upper() or "UNKNOWN"
+    if classification not in ALLOWED_RECONCILIATION_CLASSIFICATIONS:
+        classification = "UNKNOWN"
+    return {
+        "classification": classification,
+        "note": str(payload.get("note") or "").strip(),
+        "exclude_from_formula_preview": bool(payload.get("exclude_from_formula_preview", False)),
+    }
+
+
+def _apply_manual_rule(auto_classification: str, auto_note: str, rule: dict | None) -> tuple[str, str, bool, str, str]:
+    if not rule:
+        return auto_classification, auto_note, False, "AUTO", ""
+    manual_rule = _normalize_manual_rule(rule)
+    return (
+        manual_rule["classification"],
+        manual_rule["note"] or auto_note,
+        manual_rule["exclude_from_formula_preview"],
+        "MANUAL",
+        manual_rule["note"],
+    )
+
+
+def _needs_review(item: dict) -> bool:
+    if item.get("classification") in {"", "UNKNOWN"}:
+        return True
+    return item.get("classification_source") != "MANUAL"
 
 
 def _group_attendance_rows(rows: list[dict]) -> dict[str, dict]:
@@ -184,21 +244,73 @@ def _build_preview_row(
 def _classify_payroll_only_entry(payroll_entry: dict) -> tuple[str, str]:
     process_names = sorted((payroll_entry.get("process_summary") or {}).keys())
     process_guess = str(payroll_entry.get("process_guess") or "").strip()
-    if process_guess in {"Thu gom", "Vận chuyển", "Phát", "Quá giang"} or any(
-        name in {"Thu gom", "Vận chuyển", "Phát", "Quá giang"} for name in process_names
-    ):
-        return "POSSIBLE_OFFICE_SUPPORT", "Có lương ở công đoạn hỗ trợ, cần xác nhận có thuộc phạm vi chấm công ca 530100 không."
-    if process_guess in {"Khai thác", "XLNV/PHBC"} or any(name in {"Khai thác", "XLNV/PHBC"} for name in process_names):
-        return "MISSING_ATTENDANCE_ENTRY", "Có lương nhưng chưa thấy trong chấm công, cần kiểm tra thiếu dòng chấm công."
+    support_processes = {"Thu gom", "Van chuyen", "Phat", "Qua giang", "Vận chuyển", "Phát", "Quá giang"}
+    attendance_processes = {"Khai thac", "Khai thác", "XLNV/PHBC"}
+
+    if process_guess in support_processes or any(name in support_processes for name in process_names):
+        return (
+            "POSSIBLE_OFFICE_SUPPORT",
+            "Co luong o cong doan ho tro, can xac nhan co thuoc pham vi cham cong ca 530100 khong.",
+        )
+    if process_guess in attendance_processes or any(name in attendance_processes for name in process_names):
+        return (
+            "MISSING_ATTENDANCE_ENTRY",
+            "Co luong nhung chua thay trong cham cong, can kiem tra thieu dong cham cong.",
+        )
     if process_names:
-        return "POSSIBLE_NON_SHIFT_WORK", "Có lương hiện có nhưng chưa thấy ca chấm công; có thể là công việc không đi qua bảng chấm công ca."
-    return "NO_ATTENDANCE_BUT_HAS_WAGE", "Có trong bảng lương hiện có nhưng không có bản ghi chấm công tương ứng."
+        return (
+            "POSSIBLE_NON_SHIFT_WORK",
+            "Co luong hien co nhung chua thay ca cham cong; co the la cong viec khong di qua bang cham cong ca.",
+        )
+    return (
+        "NO_ATTENDANCE_BUT_HAS_WAGE",
+        "Co trong bang luong hien co nhung khong co ban ghi cham cong tuong ung.",
+    )
+
+
+def _build_reconciliation_summary(
+    month_status: str,
+    attendance_only_count: int,
+    payroll_only_employees: list[dict],
+    unallocated_rows: list[dict],
+    error_count: int,
+) -> tuple[dict, list[str]]:
+    payroll_only_excluded_count = sum(1 for row in payroll_only_employees if row.get("exclude_from_formula_preview"))
+    payroll_only_needs_review_count = sum(1 for row in payroll_only_employees if _needs_review(row))
+    unallocated_excluded_count = sum(1 for row in unallocated_rows if row.get("exclude_from_formula_preview"))
+    unallocated_needs_review_count = sum(1 for row in unallocated_rows if _needs_review(row))
+
+    reasons: list[str] = []
+    if month_status != ATTENDANCE_STATUS_LOCKED:
+        reasons.append("Thang cham cong chua LOCKED.")
+    if attendance_only_count:
+        reasons.append("Con lao dong attendance-only chua doi soat.")
+    if payroll_only_needs_review_count:
+        reasons.append("Con payroll-only chua phan loai day du.")
+    if unallocated_needs_review_count:
+        reasons.append("Con unallocated chua phan loai day du.")
+    if error_count:
+        reasons.append("Con loi validation trong cham cong.")
+
+    return (
+        {
+            "payroll_only_excluded_count": payroll_only_excluded_count,
+            "payroll_only_needs_review_count": payroll_only_needs_review_count,
+            "unallocated_excluded_count": unallocated_excluded_count,
+            "unallocated_needs_review_count": unallocated_needs_review_count,
+            "reconciliation_ready": not reasons,
+        },
+        reasons,
+    )
 
 
 def build_attendance_wage_preview(month: str) -> dict:
     year_value, month_value, month_key = _normalize_month_text(month)
     attendance_payload = get_attendance_530100(year=year_value, month=month_value)
     payroll_payload = build_payroll_v2(ATTENDANCE_OFFICE_CODE, month_value)
+    reconciliation_rules = _load_reconciliation_rules()
+    payroll_only_rules = reconciliation_rules.get("payroll_only_classification") or {}
+    unallocated_rules = reconciliation_rules.get("unallocated_classification") or {}
 
     attendance_rows = list(attendance_payload.get("rows") or [])
     payroll_rows = [row for row in (payroll_payload.get("payroll_rows") or []) if not row.get("is_unallocated")]
@@ -236,10 +348,16 @@ def build_attendance_wage_preview(month: str) -> dict:
         }
         for row in attendance_only
     ]
+
     payroll_only_employees = []
     for row in payroll_only:
         payroll_entry = payroll_map.get(row["employee_key"], {})
-        classification, note = _classify_payroll_only_entry(payroll_entry)
+        auto_classification, auto_note = _classify_payroll_only_entry(payroll_entry)
+        classification, note, exclude_from_formula_preview, classification_source, manual_note = _apply_manual_rule(
+            auto_classification,
+            auto_note,
+            payroll_only_rules.get(row["employee_key"]),
+        )
         payroll_only_employees.append(
             {
                 "employee_key": row["employee_key"],
@@ -248,31 +366,59 @@ def build_attendance_wage_preview(month: str) -> dict:
                 "wage_current_amount": row["wage_current_amount"],
                 "payroll_processes": sorted((payroll_entry.get("process_summary") or {}).keys()),
                 "classification": classification,
+                "manual_classification": classification if classification_source == "MANUAL" else "",
+                "manual_note": manual_note,
+                "exclude_from_formula_preview": exclude_from_formula_preview,
+                "classification_source": classification_source,
                 "note": note,
             }
         )
+
     unallocated_rows = []
     for row in unallocated_payroll_rows:
         process_summary = row.get("process_summary") or {}
         if process_summary:
             for process_name, process_meta in process_summary.items():
+                process_code = str(process_name or "").upper().replace(" ", "_")
+                classification, note, exclude_from_formula_preview, classification_source, manual_note = _apply_manual_rule(
+                    "AGGREGATE_PROCESS",
+                    "Dong luong tong hop chua phan bo ca nhan.",
+                    unallocated_rules.get(process_code),
+                )
                 unallocated_rows.append(
                     {
-                        "process_code": str(process_name or "").upper().replace(" ", "_"),
+                        "process_code": process_code,
                         "process_name": process_name,
                         "amount": round(float(process_meta.get("wage", 0.0) or 0.0), 2),
-                        "note": "Dòng lương tổng hợp chưa phân bổ cá nhân.",
+                        "classification": classification,
+                        "manual_classification": classification if classification_source == "MANUAL" else "",
+                        "manual_note": manual_note,
+                        "exclude_from_formula_preview": exclude_from_formula_preview,
+                        "classification_source": classification_source,
+                        "note": note,
                     }
                 )
         else:
+            process_code = str(row.get("process_guess") or row.get("employee_name") or "").upper().replace(" ", "_")
+            classification, note, exclude_from_formula_preview, classification_source, manual_note = _apply_manual_rule(
+                "UNALLOCATED_NEEDS_MAPPING",
+                "Dong luong tong hop chua phan bo ca nhan.",
+                unallocated_rules.get(process_code),
+            )
             unallocated_rows.append(
                 {
-                    "process_code": "",
+                    "process_code": process_code,
                     "process_name": row.get("process_guess") or row.get("employee_name") or "",
                     "amount": round(float(row.get("total_wage", 0.0) or 0.0), 2),
-                    "note": "Dòng lương tổng hợp chưa phân bổ cá nhân.",
+                    "classification": classification,
+                    "manual_classification": classification if classification_source == "MANUAL" else "",
+                    "manual_note": manual_note,
+                    "exclude_from_formula_preview": exclude_from_formula_preview,
+                    "classification_source": classification_source,
+                    "note": note,
                 }
             )
+
     if attendance_only:
         warnings.append(f"Co {len(attendance_only)} lao dong trong cham cong nhung chua co trong luong hien co.")
     if payroll_only:
@@ -330,6 +476,30 @@ def build_attendance_wage_preview(month: str) -> dict:
             }
         )
 
+    reconciliation_summary, reconciliation_reasons = _build_reconciliation_summary(
+        attendance_payload.get("status") or "DRAFT",
+        len(attendance_only),
+        payroll_only_employees,
+        unallocated_rows,
+        error_count,
+    )
+    if reconciliation_summary["payroll_only_needs_review_count"]:
+        warning_items.append(
+            {
+                "type": "PAYROLL_ONLY_NEEDS_REVIEW",
+                "count": reconciliation_summary["payroll_only_needs_review_count"],
+                "description": "Con payroll-only chua duoc phan loai thu cong.",
+            }
+        )
+    if reconciliation_summary["unallocated_needs_review_count"]:
+        warning_items.append(
+            {
+                "type": "UNALLOCATED_NEEDS_REVIEW",
+                "count": reconciliation_summary["unallocated_needs_review_count"],
+                "description": "Con unallocated chua duoc phan loai thu cong.",
+            }
+        )
+
     summary = {
         "attendance_row_count": len(attendance_rows),
         "attendance_employee_count": len(attendance_map),
@@ -344,6 +514,7 @@ def build_attendance_wage_preview(month: str) -> dict:
         "preview_wage_total": None,
         "difference_total": None,
         "preview_formula_status": PREVIEW_FORMULA_PENDING_STATUS,
+        **reconciliation_summary,
     }
 
     return {
@@ -358,6 +529,8 @@ def build_attendance_wage_preview(month: str) -> dict:
         "unallocated_rows": unallocated_rows,
         "warnings": warnings,
         "warning_items": warning_items,
+        "reconciliation_reasons": reconciliation_reasons,
+        "reconciliation_rules_path": str(RECONCILIATION_RULES_PATH),
         "generated_at": _now_iso(),
         "preview_mode": "READ_ONLY",
         "payroll_source_month": payroll_payload.get("selected_month"),
@@ -381,47 +554,50 @@ def export_attendance_wage_preview(month: str) -> Path:
     warnings_df = pd.DataFrame(payload.get("warning_items") or [], columns=["type", "count", "description"])
     reconciliation_df = pd.DataFrame(
         [
-            {
-                "metric": "attendance_employee_count",
-                "value": (payload.get("summary") or {}).get("attendance_employee_count"),
-            },
-            {
-                "metric": "payroll_employee_count",
-                "value": (payload.get("summary") or {}).get("payroll_employee_count"),
-            },
-            {
-                "metric": "matched_employee_count",
-                "value": (payload.get("summary") or {}).get("matched_employee_count"),
-            },
-            {
-                "metric": "attendance_only_count",
-                "value": (payload.get("summary") or {}).get("attendance_only_count"),
-            },
-            {
-                "metric": "payroll_only_count",
-                "value": (payload.get("summary") or {}).get("payroll_only_count"),
-            },
-            {
-                "metric": "unallocated_count",
-                "value": (payload.get("summary") or {}).get("unallocated_count"),
-            },
-            {
-                "metric": "warning_count",
-                "value": (payload.get("summary") or {}).get("warning_count"),
-            },
-            {
-                "metric": "error_count",
-                "value": (payload.get("summary") or {}).get("error_count"),
-            },
+            {"metric": "attendance_employee_count", "value": (payload.get("summary") or {}).get("attendance_employee_count")},
+            {"metric": "payroll_employee_count", "value": (payload.get("summary") or {}).get("payroll_employee_count")},
+            {"metric": "matched_employee_count", "value": (payload.get("summary") or {}).get("matched_employee_count")},
+            {"metric": "attendance_only_count", "value": (payload.get("summary") or {}).get("attendance_only_count")},
+            {"metric": "payroll_only_count", "value": (payload.get("summary") or {}).get("payroll_only_count")},
+            {"metric": "unallocated_count", "value": (payload.get("summary") or {}).get("unallocated_count")},
+            {"metric": "warning_count", "value": (payload.get("summary") or {}).get("warning_count")},
+            {"metric": "error_count", "value": (payload.get("summary") or {}).get("error_count")},
+            {"metric": "payroll_only_excluded_count", "value": (payload.get("summary") or {}).get("payroll_only_excluded_count")},
+            {"metric": "payroll_only_needs_review_count", "value": (payload.get("summary") or {}).get("payroll_only_needs_review_count")},
+            {"metric": "unallocated_excluded_count", "value": (payload.get("summary") or {}).get("unallocated_excluded_count")},
+            {"metric": "unallocated_needs_review_count", "value": (payload.get("summary") or {}).get("unallocated_needs_review_count")},
+            {"metric": "reconciliation_ready", "value": (payload.get("summary") or {}).get("reconciliation_ready")},
         ]
     )
     payroll_only_df = pd.DataFrame(
         payload.get("payroll_only_employees") or [],
-        columns=["employee_key", "employee_code", "employee_name", "wage_current_amount", "payroll_processes", "classification", "note"],
+        columns=[
+            "employee_key",
+            "employee_code",
+            "employee_name",
+            "wage_current_amount",
+            "payroll_processes",
+            "classification",
+            "manual_classification",
+            "manual_note",
+            "exclude_from_formula_preview",
+            "classification_source",
+            "note",
+        ],
     )
     unallocated_df = pd.DataFrame(
         payload.get("unallocated_rows") or [],
-        columns=["process_code", "process_name", "amount", "note"],
+        columns=[
+            "process_code",
+            "process_name",
+            "amount",
+            "classification",
+            "manual_classification",
+            "manual_note",
+            "exclude_from_formula_preview",
+            "classification_source",
+            "note",
+        ],
     )
     formula_note_df = pd.DataFrame(
         [
@@ -441,8 +617,17 @@ def export_attendance_wage_preview(month: str) -> Path:
             "section": "MONTH_WARNING",
             "note": "Du lieu cham cong chua chot, chi xem thu.",
         }
+    for reason in payload.get("reconciliation_reasons") or []:
+        formula_note_df.loc[len(formula_note_df)] = {
+            "section": "RECONCILIATION_BLOCKER",
+            "note": reason,
+        }
 
-    handle = tempfile.NamedTemporaryFile(prefix=f"attendance_wage_preview_530100_{payload['month'].replace('-', '_')}_", suffix=".xlsx", delete=False)
+    handle = tempfile.NamedTemporaryFile(
+        prefix=f"attendance_wage_preview_530100_{payload['month'].replace('-', '_')}_",
+        suffix=".xlsx",
+        delete=False,
+    )
     handle.close()
     temp_path = Path(handle.name)
     with pd.ExcelWriter(temp_path, engine="openpyxl") as writer:

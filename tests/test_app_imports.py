@@ -79,8 +79,10 @@ def test_attendance_530100_scripts_and_docs_exist():
         "scripts/check_attendance_530100_acceptance.ps1",
         "scripts/check_attendance_530100_wage_preview.ps1",
         "scripts/check_attendance_530100_wage_reconciliation.ps1",
+        "scripts/init_attendance_530100_reconciliation_rules.ps1",
         "docs/ATTENDANCE_530100_UI_ACCEPTANCE.md",
         "docs/ATTENDANCE_530100_WAGE_PREVIEW_RECONCILIATION.md",
+        "config/attendance_530100_reconciliation_rules.json",
     ]
 
     for relative_path in expected_paths:

@@ -111,3 +111,9 @@ Tai lieu lien quan:
 - khong dung `temp/attendance_530100` lam storage chinh nua
 - module nay khong thay doi cong thuc luong, don gia, schema warehouse
 - khong commit du lieu cham cong that, backup, log, export CSV
+
+## Rule file doi soat
+
+- File mau: `config/attendance_530100_reconciliation_rules.json`
+- Script tao nhap: `./scripts/init_attendance_530100_reconciliation_rules.ps1 -Month 2026-06`
+- Script check se hien them excluded / needs review / reconciliation ready va ly do neu chua ready.

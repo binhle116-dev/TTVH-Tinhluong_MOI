@@ -607,3 +607,9 @@ Cach xu ly:
   - `.\scripts\check_attendance_530100_wage_reconciliation.ps1 -Month 2026-06`
   - them `-ExportCsv` neu can xuat file doi soat vao `exports/attendance_530100_reconciliation/`.
 - khi UI hien canh bao `C?n ??i so?t d? li?u tr??c khi ch?n c?ng th?c t?nh ti?n.` thi chua chot cong thuc preview/chinh thuc.
+
+## Attendance 530100 reconciliation rules
+
+- Khoi tao file nhap rule: `./scripts/init_attendance_530100_reconciliation_rules.ps1 -Month 2026-06`
+- Check doi soat: `./scripts/check_attendance_530100_wage_reconciliation.ps1 -Month 2026-06`
+- `reconciliation_ready = false` nghia la chua du dieu kien chon cong thuc preview/chinh thuc.

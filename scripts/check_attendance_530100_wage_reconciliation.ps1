@@ -71,9 +71,15 @@ print(f"MatchedEmployees       : {summary.get('matched_employee_count')}")
 print(f"AttendanceOnlyEmployees: {summary.get('attendance_only_count')}")
 print(f"PayrollOnlyEmployees   : {summary.get('payroll_only_count')}")
 print(f"UnallocatedRows        : {summary.get('unallocated_count')}")
+print(f"PayrollOnlyExcluded    : {summary.get('payroll_only_excluded_count')}")
+print(f"PayrollOnlyNeedsReview : {summary.get('payroll_only_needs_review_count')}")
+print(f"UnallocatedExcluded    : {summary.get('unallocated_excluded_count')}")
+print(f"UnallocatedNeedsReview : {summary.get('unallocated_needs_review_count')}")
+print(f"ReconciliationReady    : {summary.get('reconciliation_ready')}")
 print(f"WarningCount           : {summary.get('warning_count')}")
 print(f"ErrorCount             : {summary.get('error_count')}")
 print(f"PreviewFormulaStatus   : {summary.get('preview_formula_status')}")
+print(f"RulesPath              : {payload.get('reconciliation_rules_path')}")
 
 if payroll_only:
     print("PayrollOnlyDetails     :")
@@ -98,6 +104,11 @@ if warnings:
     print("Warnings               :")
     for row in warnings:
         print(f"  - {row.get('type')}: {row.get('description')} ({row.get('count')})")
+
+if not summary.get("reconciliation_ready"):
+    print("ReconciliationReasons  :")
+    for reason in payload.get("reconciliation_reasons") or []:
+        print(f"  - {reason}")
 
 if export_csv:
     export_root = repo_root / "exports" / "attendance_530100_reconciliation"
@@ -126,12 +137,34 @@ if export_csv:
     write_csv(
         export_dir / "payroll_only_employees.csv",
         payroll_only,
-        ["employee_key", "employee_code", "employee_name", "wage_current_amount", "payroll_processes", "classification", "note"],
+        [
+            "employee_key",
+            "employee_code",
+            "employee_name",
+            "wage_current_amount",
+            "payroll_processes",
+            "classification",
+            "manual_classification",
+            "manual_note",
+            "exclude_from_formula_preview",
+            "classification_source",
+            "note",
+        ],
     )
     write_csv(
         export_dir / "unallocated_rows.csv",
         unallocated_rows,
-        ["process_code", "process_name", "amount", "note"],
+        [
+            "process_code",
+            "process_name",
+            "amount",
+            "classification",
+            "manual_classification",
+            "manual_note",
+            "exclude_from_formula_preview",
+            "classification_source",
+            "note",
+        ],
     )
     write_csv(
         export_dir / "warnings.csv",
