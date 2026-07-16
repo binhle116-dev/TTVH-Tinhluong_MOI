@@ -188,6 +188,16 @@ Script in:
 - `PossibleMatches`
 - `ManualMatchesApplied`
 
+Chan doan nguon payroll 530100:
+
+```powershell
+.\scripts\check_payroll_source_530100.ps1 -Year 2026 -Month 6 -OfficeCode 530100
+.\scripts\check_payroll_source_530100.ps1 -Year 2026 -Month 6 -OfficeCode 530100 -ExportCsv
+.\scripts\check_payroll_source_530100_range.ps1 -OfficeCode 530100
+```
+
+Dung script nay khi preview luong 530100 bao `MatchedEmployees = 0` va `PayrollSourceStatus = NO_ACTIVE_AMOUNT`.
+
 ## 7b. Kiem tra runtime LAN tong hop
 
 ```powershell

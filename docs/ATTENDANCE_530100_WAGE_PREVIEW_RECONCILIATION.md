@@ -156,3 +156,16 @@ Rule file runtime: `config/attendance_530100_reconciliation_rules.json`
   - sample: `config/attendance_530100_employee_match_rules.sample.json`
   - runtime: `config/attendance_530100_employee_match_rules.json`
 - Neu payroll co tong tien nhung khong co dong ca nhan, `payroll_source_status` se bao ro `UNALLOCATED_ONLY` thay vi chi hien `matched = 0`.
+
+## P5A.13f payroll source diagnostics
+
+- Co them script:
+  - `.\scripts\check_payroll_source_530100.ps1 -Year 2026 -Month 6 -OfficeCode 530100`
+  - `.\scripts\check_payroll_source_530100.ps1 -Year 2026 -Month 6 -OfficeCode 530100 -ExportCsv`
+  - `.\scripts\check_payroll_source_530100_range.ps1 -OfficeCode 530100`
+- Muc tieu cua script nay la xac dinh:
+  - raw payroll rows co ton tai khong
+  - employee rows co ton tai khong
+  - amount co khac 0 khong
+  - payload mat do filter month/year, do office mapping, hay do pricing/source pipeline
+- Ket qua chan doan hien tai can nhin cung voi `payroll_source_status` va `component_breakdown`.

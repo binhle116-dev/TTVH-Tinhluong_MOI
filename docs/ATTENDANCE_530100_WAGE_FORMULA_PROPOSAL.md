@@ -105,3 +105,12 @@
 - Neu `payroll_source_status = UNALLOCATED_ONLY`, khong duoc ket luan cham cong sai chi dua tren `matched = 0`.
 - Neu con `possible_matches`, can xac nhan nghiep vu va chi tao manual employee match rule khi da ro cung mot nguoi.
 - Muc nay van giu nguyen: chua chon cong thuc A/B, chua ghi luong chinh, khong sua don gia/schema.
+
+## P5A.13f gate
+
+- Neu `check_payroll_source_530100.ps1` bao `NO_ACTIVE_AMOUNT`, chua duoc ban den cong thuc A/B.
+- Truoc khi nghiep vu xem xet cong thuc, can xac dinh ro:
+  - pricing metadata co rong khong
+  - nhanh SQL co san luong nhung wage = 0 hay khong
+  - month filter hien tai co dang dung nam mong doi hay khong
+- Muc nay chi chan doan nguon payroll, khong sua cong thuc luong.

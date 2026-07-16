@@ -1,5 +1,38 @@
 # CHANGELOG
 
+## P5A.13f - Chan doan nguon payroll 530100 thang 2026-06
+
+* Ngay: 2026-07-16
+* Thay doi:
+  * Them service diagnostics:
+    * `webapp/services/payroll_source_diagnostics_service.py`
+  * Them script:
+    * `scripts/check_payroll_source_530100.ps1`
+    * `scripts/check_payroll_source_530100_range.ps1`
+  * Diagnostics bo sung:
+    * `raw_row_count`
+    * `employee_row_count`
+    * `unallocated_row_count`
+    * `zero_amount_row_count`
+    * `nonzero_amount_row_count`
+    * `total_amount`
+    * `employee_total_amount`
+    * `unallocated_total_amount`
+    * `date_range_used`
+    * `office_mapping_used`
+    * `component_breakdown`
+  * Muc tieu la chan doan nguon payroll, chua chon cong thuc A/B, chua ghi luong chinh.
+  * Ket qua thuc te can lam ro:
+    * payroll co raw rows nhung amount = 0
+    * co san luong SQL nhung pricing metadata `meta.pricing_khaithac` dang rong
+    * nhanh SQL payroll vi vay khong tinh duoc wage cho 530100 thang 2026-06
+* Nguyen tac:
+  * Khong ghi luong chinh.
+  * Khong cap nhat payroll.
+  * Khong sua cong thuc luong hien huu.
+  * Khong sua don gia.
+  * Khong sua schema.
+
 ## P5A.13e - Chan doan va on dinh khoa ghep preview luong 530100
 
 * Ngay: 2026-07-16

@@ -99,6 +99,9 @@ Script doi soat:
 .\scripts\check_attendance_530100_wage_reconciliation.ps1 -Month 2026-06 -ExportCsv
 .\scripts\check_attendance_530100_employee_matching.ps1 -Month 2026-06
 .\scripts\check_attendance_530100_employee_matching.ps1 -Month 2026-06 -ExportCsv
+.\scripts\check_payroll_source_530100.ps1 -Year 2026 -Month 6 -OfficeCode 530100
+.\scripts\check_payroll_source_530100.ps1 -Year 2026 -Month 6 -OfficeCode 530100 -ExportCsv
+.\scripts\check_payroll_source_530100_range.ps1 -OfficeCode 530100
 ```
 
 Tai lieu lien quan:
@@ -127,6 +130,16 @@ Tai lieu lien quan:
 - Runtime file khong nen commit neu chua redact du lieu that.
 - Chi dung manual match khi nghiep vu da xac nhan cung mot nguoi.
 - Preview service khong auto-match fuzzy theo ten.
+
+## Chan doan nguon payroll
+
+- Script `check_payroll_source_530100.ps1` giup tach 4 tinh huong:
+  - `NO_ROWS`
+  - `NO_EMPLOYEE_ROWS`
+  - `NO_ACTIVE_AMOUNT`
+  - `ONLY_UNALLOCATED`
+- Neu script bao `NO_ACTIVE_AMOUNT`, khong duoc ket luan la loi attendance.
+- Can doc them `component_breakdown.sql_totals` va `pricing_row_count` de biet co san luong nhung wage = 0 hay khong.
 
 ## Export / import / validate rule
 
