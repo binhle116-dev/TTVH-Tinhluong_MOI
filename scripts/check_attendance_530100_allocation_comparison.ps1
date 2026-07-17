@@ -45,6 +45,7 @@ export_excel_check = "EXPORT_CHECK_PLACEHOLDER" == "1"
 payload = build_attendance_wage_allocation_comparison(month)
 summary = payload.get("summary") or {}
 recommendation = payload.get("recommendation") or {}
+readiness = payload.get("readiness") or {}
 
 export_ok = False
 export_sheets = []
@@ -73,6 +74,10 @@ print(f"ChangedEmployees     : {summary.get('employees_changed_count')}")
 print(f"RecommendationStatus : {recommendation.get('recommendation_status')}")
 print(f"RecommendedMethod    : {recommendation.get('recommended_method')}")
 print(f"RecommendationMsg    : {recommendation.get('message')}")
+print(f"ReadyForReview       : {readiness.get('ready_for_review')}")
+print(f"MonthStatus          : {readiness.get('month_status')}")
+print(f"ReconciliationReady  : {readiness.get('reconciliation_ready')}")
+print(f"PreviewFormulaStatus : {readiness.get('preview_formula_status')}")
 print(f"WarningCount         : {len(payload.get('warnings') or [])}")
 print(f"ExportCheck          : {'OK' if export_ok else ('SKIPPED' if not export_excel_check else 'FAILED')}")
 if export_sheets:

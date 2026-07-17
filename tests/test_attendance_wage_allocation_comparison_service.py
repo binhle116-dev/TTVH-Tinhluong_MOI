@@ -72,6 +72,13 @@ def _preview_payload(method: str, *, month_status: str = "LOCKED", reconciliatio
             "allocation_allocated_total": 1000,
             "allocation_rounding_difference": 0,
             "reconciliation_ready": reconciliation_ready,
+            "preview_formula_status": "PENDING_APPROVAL",
+            "attendance_only_count": 0,
+            "payroll_only_count": 0,
+            "unallocated_count": 0,
+            "payroll_only_needs_review_count": 0,
+            "unallocated_needs_review_count": 0,
+            "error_count": 0,
         },
     }
 
@@ -90,12 +97,13 @@ def test_build_allocation_comparison_totals_and_differences(monkeypatch):
     assert payload["summary"]["a2_total"] == 1000
     assert payload["summary"]["employees_changed_count"] == 2
     assert payload["summary"]["recommendation_status"] == "READY_FOR_REVIEW"
+    assert payload["summary"]["ready_for_review"] is True
     first_row = payload["rows"][0]
     assert first_row["difference_a1_minus_a2"] == -20
     assert payload["rows"][1]["difference_a1_minus_a2"] == 20
 
 
-def test_build_allocation_comparison_returns_not_ready_when_month_unlocked(monkeypatch):
+def test_ready_for_review_false_when_month_unlocked(monkeypatch):
     monkeypatch.setattr(
         comparison_service,
         "build_attendance_wage_preview",
@@ -110,7 +118,45 @@ def test_build_allocation_comparison_returns_not_ready_when_month_unlocked(monke
 
     assert payload["recommendation"]["recommendation_status"] == "NOT_READY"
     assert payload["summary"]["recommendation_status"] == "NOT_READY"
+    assert payload["summary"]["ready_for_review"] is False
     assert payload["summary"]["reconciliation_ready"] is False
+    assert any("chua LOCKED" in item for item in payload["readiness"]["blocking_reasons"])
+
+
+def test_ready_for_review_false_when_reconciliation_not_ready(monkeypatch):
+    monkeypatch.setattr(
+        comparison_service,
+        "build_attendance_wage_preview",
+        lambda month, allocation_method=None: _preview_payload(
+            allocation_method,
+            month_status="LOCKED",
+            reconciliation_ready=False,
+        ),
+    )
+
+    payload = comparison_service.build_attendance_wage_allocation_comparison("2026-06")
+
+    assert payload["summary"]["ready_for_review"] is False
+    assert payload["readiness"]["allocation_comparison_status"] == "NOT_READY"
+    assert any("ReconciliationReady = False" in item for item in payload["readiness"]["blocking_reasons"])
+
+
+def test_ready_for_review_true_when_locked_and_reconciliation_ready(monkeypatch):
+    monkeypatch.setattr(
+        comparison_service,
+        "build_attendance_wage_preview",
+        lambda month, allocation_method=None: _preview_payload(
+            allocation_method,
+            month_status="LOCKED",
+            reconciliation_ready=True,
+        ),
+    )
+
+    payload = comparison_service.build_attendance_wage_allocation_comparison("2026-06")
+
+    assert payload["summary"]["ready_for_review"] is True
+    assert payload["readiness"]["allocation_comparison_status"] == "READY_FOR_REVIEW"
+    assert payload["readiness"]["blocking_reasons"] == []
 
 
 def test_export_allocation_comparison_contains_expected_sheets(monkeypatch):
@@ -131,3 +177,4 @@ def test_export_allocation_comparison_contains_expected_sheets(monkeypatch):
 def test_allocation_comparison_script_exists():
     repo_root = Path(__file__).resolve().parents[1]
     assert (repo_root / "scripts" / "check_attendance_530100_allocation_comparison.ps1").exists()
+    assert (repo_root / "scripts" / "check_attendance_530100_allocation_readiness.ps1").exists()

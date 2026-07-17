@@ -79,6 +79,7 @@ def test_attendance_530100_scripts_and_docs_exist():
         "scripts/check_attendance_530100_acceptance.ps1",
         "scripts/check_attendance_530100_wage_preview.ps1",
         "scripts/check_attendance_530100_allocation_comparison.ps1",
+        "scripts/check_attendance_530100_allocation_readiness.ps1",
         "scripts/check_attendance_530100_wage_reconciliation.ps1",
         "scripts/check_attendance_530100_employee_matching.ps1",
         "scripts/check_payroll_source_530100.ps1",

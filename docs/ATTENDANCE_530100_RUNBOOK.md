@@ -107,6 +107,36 @@ Script preview:
   - hoac doi soat preview chua san sang
 - khi du dieu kien, he thong chi de xuat `READY_FOR_REVIEW`, khong tu dong chon cong thuc chinh thuc.
 
+## Readiness gate truoc khi review
+
+Script readiness:
+
+```powershell
+.\scripts\check_attendance_530100_allocation_readiness.ps1 -Month 2026-06
+```
+
+Can doc cac cot:
+
+- `MonthStatus`
+- `ReconciliationReady`
+- `PreviewFormulaStatus`
+- `AllocationComparisonStatus`
+- `ReadyForReview`
+- `BlockingReasons`
+- `NextActions`
+
+Neu `ReadyForReview = False`:
+
+1. Khong chon A1/A2 la cong thuc chinh thuc.
+2. Neu `MonthStatus <> LOCKED`, vao UI `Cham cong 530100`, kiem tra lai du lieu va bam `Khoa thang`.
+3. Neu `ReconciliationReady = False`, lam theo luong:
+   - export template doi soat
+   - nghiep vu dien classification
+   - import `DryRun`
+   - import that
+   - validate rule
+   - check reconciliation lai
+
 ## Doi soat du lieu preview
 
 - API preview bo sung:

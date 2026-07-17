@@ -48,31 +48,111 @@ def _normalize_row_map(payload: dict) -> dict[str, dict]:
     }
 
 
+def _build_next_actions(*, month_status: str, reconciliation_ready: bool) -> list[str]:
+    actions: list[str] = []
+    if month_status != ATTENDANCE_STATUS_LOCKED:
+        actions.extend(
+            [
+                "Vao UI 'Cham cong 530100', kiem tra du lieu thang va bam 'Khoa thang'.",
+                "Sau khi khoa thang, chay lai script readiness de xac nhan MonthStatus = LOCKED.",
+            ]
+        )
+    if not reconciliation_ready:
+        actions.extend(
+            [
+                "Export template doi soat preview cho thang can kiem tra.",
+                "Nghiep vu dien classification cho payroll-only va unallocated.",
+                "Import rule bang DryRun de xem ket qua truoc khi ghi file runtime.",
+                "Import rule that khi da xac nhan.",
+                "Validate rule va chay lai check reconciliation.",
+            ]
+        )
+    if not actions:
+        actions.append("Du dieu kien READY_FOR_REVIEW. Co the trinh nghiep vu xem so sanh A1/A2, nhung chua chon cong thuc chinh thuc.")
+    return actions
+
+
+def _build_readiness(
+    *,
+    month: str,
+    payload_a1: dict,
+    payload_a2: dict,
+) -> dict[str, Any]:
+    summary_a1 = payload_a1.get("summary") or {}
+    summary_a2 = payload_a2.get("summary") or {}
+    month_status = str(payload_a1.get("month_status") or payload_a2.get("month_status") or "")
+    reconciliation_ready = bool(summary_a1.get("reconciliation_ready")) and bool(summary_a2.get("reconciliation_ready"))
+    preview_formula_status = str(summary_a1.get("preview_formula_status") or summary_a2.get("preview_formula_status") or "")
+    attendance_only_count = max(_to_int(summary_a1.get("attendance_only_count")), _to_int(summary_a2.get("attendance_only_count")))
+    payroll_only_count = max(_to_int(summary_a1.get("payroll_only_count")), _to_int(summary_a2.get("payroll_only_count")))
+    unallocated_count = max(_to_int(summary_a1.get("unallocated_count")), _to_int(summary_a2.get("unallocated_count")))
+    payroll_only_needs_review_count = max(
+        _to_int(summary_a1.get("payroll_only_needs_review_count")),
+        _to_int(summary_a2.get("payroll_only_needs_review_count")),
+    )
+    unallocated_needs_review_count = max(
+        _to_int(summary_a1.get("unallocated_needs_review_count")),
+        _to_int(summary_a2.get("unallocated_needs_review_count")),
+    )
+    error_count = max(_to_int(summary_a1.get("error_count")), _to_int(summary_a2.get("error_count")))
+
+    blocking_reasons: list[str] = []
+    if month_status != ATTENDANCE_STATUS_LOCKED:
+        blocking_reasons.append(f"Thang {month} chua LOCKED (hien tai: {month_status or 'UNKNOWN'}).")
+    if not reconciliation_ready:
+        blocking_reasons.append("ReconciliationReady = False.")
+    if attendance_only_count > 0:
+        blocking_reasons.append(f"Con {attendance_only_count} attendance-only chua xu ly.")
+    if payroll_only_needs_review_count > 0:
+        blocking_reasons.append(f"Con {payroll_only_needs_review_count} payroll-only chua phan loai.")
+    elif payroll_only_count > 0 and not reconciliation_ready:
+        blocking_reasons.append(f"Con {payroll_only_count} payroll-only can doi soat.")
+    if unallocated_needs_review_count > 0:
+        blocking_reasons.append(f"Con {unallocated_needs_review_count} unallocated chua phan loai.")
+    elif unallocated_count > 0 and not reconciliation_ready:
+        blocking_reasons.append(f"Con {unallocated_count} unallocated can doi soat.")
+    if error_count > 0:
+        blocking_reasons.append(f"Con {error_count} loi validation trong cham cong.")
+
+    ready_for_review = month_status == ATTENDANCE_STATUS_LOCKED and reconciliation_ready
+    allocation_comparison_status = "READY_FOR_REVIEW" if ready_for_review else "NOT_READY"
+    return {
+        "month": month,
+        "month_status": month_status,
+        "reconciliation_ready": reconciliation_ready,
+        "preview_formula_status": preview_formula_status,
+        "allocation_comparison_status": allocation_comparison_status,
+        "ready_for_review": ready_for_review,
+        "attendance_only_count": attendance_only_count,
+        "payroll_only_count": payroll_only_count,
+        "unallocated_count": unallocated_count,
+        "payroll_only_needs_review_count": payroll_only_needs_review_count,
+        "unallocated_needs_review_count": unallocated_needs_review_count,
+        "blocking_reasons": blocking_reasons,
+        "next_actions": _build_next_actions(month_status=month_status, reconciliation_ready=reconciliation_ready),
+    }
+
+
 def _build_recommendation(
     *,
     month: str,
-    month_status: str,
-    reconciliation_ready: bool,
+    readiness: dict[str, Any],
     employees_changed_count: int,
     total_amount: int,
     warnings: list[str],
 ) -> dict[str, Any]:
-    if month_status != ATTENDANCE_STATUS_LOCKED or not reconciliation_ready:
-        reasons: list[str] = []
-        if month_status != ATTENDANCE_STATUS_LOCKED:
-            reasons.append(f"Thang {month} chua LOCKED.")
-        if not reconciliation_ready:
-            reasons.append("Du lieu doi soat preview chua san sang.")
+    if not readiness.get("ready_for_review"):
         return {
             "recommendation_status": "NOT_READY",
             "recommended_method": None,
             "message": "Chua du dieu kien de de xuat phuong an phan bo chinh thuc.",
-            "reasons": reasons,
+            "reasons": list(readiness.get("blocking_reasons") or []),
             "notes": [
                 "A1 uu tien khi thang da khoa va he so cham cong da duoc xac nhan nghiep vu.",
                 "A2 chi de tham khao doi chieu theo so ca, chua phai phuong an chinh thuc.",
                 "So sanh nay chi doc du lieu, chua ghi vao payroll chinh.",
             ],
+            "next_actions": list(readiness.get("next_actions") or []),
             "warnings": list(dict.fromkeys(warnings)),
         }
 
@@ -90,6 +170,7 @@ def _build_recommendation(
             "A2 giu lai de doi chieu tham khao theo tong so ca.",
             "Can nghiep vu chap thuan rieng truoc khi ap dung vao luong chinh.",
         ],
+        "next_actions": list(readiness.get("next_actions") or []),
         "warnings": list(dict.fromkeys(warnings)),
     }
 
@@ -156,13 +237,13 @@ def build_attendance_wage_allocation_comparison(month: str) -> dict:
         *(payload_a1.get("reconciliation_reasons") or []),
         *(payload_a2.get("reconciliation_reasons") or []),
     ]))
-    reconciliation_ready = bool(summary_a1.get("reconciliation_ready")) and bool(summary_a2.get("reconciliation_ready"))
-    month_status = str(payload_a1.get("month_status") or payload_a2.get("month_status") or "")
+    readiness = _build_readiness(month=month, payload_a1=payload_a1, payload_a2=payload_a2)
+    reconciliation_ready = bool(readiness.get("reconciliation_ready"))
+    month_status = str(readiness.get("month_status") or "")
 
     recommendation = _build_recommendation(
         month=month,
-        month_status=month_status,
-        reconciliation_ready=reconciliation_ready,
+        readiness=readiness,
         employees_changed_count=employees_changed_count,
         total_amount=total_amount,
         warnings=warnings,
@@ -181,6 +262,11 @@ def build_attendance_wage_allocation_comparison(month: str) -> dict:
         "recommendation_status": recommendation["recommendation_status"],
         "month_status": month_status,
         "reconciliation_ready": reconciliation_ready,
+        "preview_formula_status": str(readiness.get("preview_formula_status") or ""),
+        "allocation_comparison_status": str(readiness.get("allocation_comparison_status") or recommendation["recommendation_status"]),
+        "ready_for_review": bool(readiness.get("ready_for_review")),
+        "blocking_reasons": list(readiness.get("blocking_reasons") or []),
+        "next_actions": list(readiness.get("next_actions") or []),
     }
 
     return {
@@ -200,6 +286,7 @@ def build_attendance_wage_allocation_comparison(month: str) -> dict:
         },
         "rows": comparison_rows,
         "summary": summary,
+        "readiness": readiness,
         "recommendation": recommendation,
         "warnings": warnings,
         "generated_at": _now_iso(),
@@ -225,6 +312,11 @@ def export_attendance_wage_allocation_comparison(month: str) -> Path:
             {"metric": "a2_rounding_difference", "value": summary.get("a2_rounding_difference")},
             {"metric": "employees_changed_count", "value": summary.get("employees_changed_count")},
             {"metric": "recommendation_status", "value": summary.get("recommendation_status")},
+            {"metric": "ready_for_review", "value": summary.get("ready_for_review")},
+            {"metric": "preview_formula_status", "value": summary.get("preview_formula_status")},
+            {"metric": "allocation_comparison_status", "value": summary.get("allocation_comparison_status")},
+            {"metric": "blocking_reasons", "value": " | ".join(summary.get("blocking_reasons") or [])},
+            {"metric": "next_actions", "value": " | ".join(summary.get("next_actions") or [])},
             {"metric": "generated_at", "value": payload.get("generated_at")},
         ]
     )
@@ -235,6 +327,7 @@ def export_attendance_wage_allocation_comparison(month: str) -> Path:
             {"field": "message", "value": recommendation.get("message")},
             {"field": "reasons", "value": " | ".join(recommendation.get("reasons") or [])},
             {"field": "notes", "value": " | ".join(recommendation.get("notes") or [])},
+            {"field": "next_actions", "value": " | ".join(recommendation.get("next_actions") or [])},
         ]
     )
     warnings_frame = pd.DataFrame([{"warning": item} for item in warnings]) if warnings else pd.DataFrame([{"warning": ""}])

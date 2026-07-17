@@ -58,6 +58,42 @@ Tong hop so sanh:
   - cho phep de xuat `A1_COEFFICIENT_WEIGHTED` o muc `READY_FOR_REVIEW`
   - van chi la de xuat nghiep vu, chua ghi vao luong chinh
 
+## Readiness gate
+
+Script readiness:
+
+```powershell
+.\scripts\check_attendance_530100_allocation_readiness.ps1 -Month 2026-06
+```
+
+Script in:
+
+- `Month`
+- `MonthStatus`
+- `ReconciliationReady`
+- `PreviewFormulaStatus`
+- `AllocationComparisonStatus`
+- `ReadyForReview`
+- `BlockingReasons`
+- `NextActions`
+
+Quy tac:
+
+- `ReadyForReview = true` chi khi:
+  - `MonthStatus = LOCKED`
+  - `ReconciliationReady = true`
+- `PreviewFormulaStatus` co the van la `PENDING_APPROVAL`; muc nay chua co nghia la da chon cong thuc chinh thuc.
+
+Neu chua ready, huong xu ly la:
+
+1. Export template doi soat.
+2. Nghiep vu dien classification.
+3. Import rule bang `DryRun`.
+4. Import rule that.
+5. Validate rule.
+6. Check reconciliation lai.
+7. Neu thang chua khoa, vao UI `Cham cong 530100` va bam `Khoa thang`.
+
 ## Export Excel
 
 Workbook xuat so sanh gom 4 sheet:

@@ -1,6 +1,6 @@
-﻿import { api } from "./api.js?v=20260717_allocation_comparison";
-import { safeLocalStorageGet, safeLocalStorageSet } from "./storage.js?v=20260717_allocation_comparison";
-import { buildQuery, fmtDateTime, fmtNumber, qs } from "./utils.js?v=20260717_allocation_comparison";
+﻿import { api } from "./api.js?v=20260717_allocation_readiness";
+import { safeLocalStorageGet, safeLocalStorageSet } from "./storage.js?v=20260717_allocation_readiness";
+import { buildQuery, fmtDateTime, fmtNumber, qs } from "./utils.js?v=20260717_allocation_readiness";
 
 const PROCESS_MODULES = ["production", "transit", "transport", "collection", "delivery"];
 const MODULE_CAPABILITIES = ["production", "transit", "transport", "collection", "delivery"];
@@ -1847,19 +1847,23 @@ function renderAttendance530100Comparison() {
 
   const summary = payload.summary || {};
   const recommendation = payload.recommendation || {};
+  const readiness = payload.readiness || {};
   statusEl.innerHTML = [
     statusCard("Tháng", payload.month || currentAttendance530100MonthKey(), summary.month_status || "-", true),
     statusCard("Tổng tiền đối chiếu", fmtMoney(summary.total_amount || 0), `Nhân sự ${fmtNumber(summary.employee_count || 0)}`),
     statusCard("A1 total", fmtMoney(summary.a1_total || 0), `Làm tròn ${fmtMoney(summary.a1_rounding_difference || 0)}`),
     statusCard("A2 total", fmtMoney(summary.a2_total || 0), `Làm tròn ${fmtMoney(summary.a2_rounding_difference || 0)}`),
     statusCard("NV thay đổi", fmtNumber(summary.employees_changed_count || 0), `Max +${fmtMoney(summary.max_positive_difference || 0)} • Min ${fmtMoney(summary.max_negative_difference || 0)}`),
-    statusCard("Recommendation", recommendation.recommendation_status || "NOT_READY", recommendation.recommended_method ? allocationMethodLabel(recommendation.recommended_method) : "Chưa đề xuất"),
+    statusCard("ReadyForReview", readiness.ready_for_review ? "Có" : "Không", readiness.ready_for_review ? "Đủ điều kiện để trình review." : "Còn điều kiện chặn cần xử lý."),
+    statusCard("Recommendation", recommendation.recommendation_status || "NOT_READY", readiness.ready_for_review && recommendation.recommended_method ? allocationMethodLabel(recommendation.recommended_method) : "Chưa hiển thị gợi ý chọn chính thức"),
   ].join("");
 
   const warningItems = [
     "Đây là so sánh preview, chưa ghi vào lương chính.",
     ...(payload.warnings || []),
     ...(recommendation.reasons || []),
+    ...((readiness.blocking_reasons || []).map((item) => `Blocking: ${item}`)),
+    ...((readiness.next_actions || []).map((item) => `Next: ${item}`)),
   ];
   if (state.attendance530100ComparisonError) warningItems.push(state.attendance530100ComparisonError);
   warningsEl.innerHTML = warningItems.length

@@ -1,5 +1,30 @@
 # CHANGELOG
 
+## P5A.13k - Hoan tat dieu kien READY_FOR_REVIEW cho phan bo luong 530100
+
+* Ngay: 2026-07-17
+* Thay doi:
+  * Bo sung readiness gate trong so sanh A1/A2:
+    * `ready_for_review`
+    * `blocking_reasons`
+    * `next_actions`
+    * `allocation_comparison_status`
+    * `preview_formula_status`
+  * Them script:
+    * `scripts/check_attendance_530100_allocation_readiness.ps1`
+  * UI so sanh A1/A2 hien ro:
+    * `ReadyForReview: Co/Khong`
+    * ly do dang block
+    * next actions de khoa thang va hoan tat doi soat
+  * Tai lieu runbook/readme cap nhat readiness gate cho 530100.
+  * Tang cache-bust frontend len `20260717_allocation_readiness`.
+* Nguyen tac:
+  * Chua chon A1/A2 la cong thuc chinh thuc.
+  * Chua ghi luong chinh.
+  * Chi bo sung readiness gate.
+  * Khong sua don gia.
+  * Khong sua schema.
+
 ## P5A.13j - So sanh A1/A2 va de xuat phuong an phan bo chinh thuc cho 530100
 
 * Ngay: 2026-07-17
