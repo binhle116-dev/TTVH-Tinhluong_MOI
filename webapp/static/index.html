@@ -28,7 +28,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="/static/styles.css?v=20260716_p5a13e_employee_key_diagnostics">
+  <link rel="stylesheet" href="/static/styles.css?v=20260716_p5a13h_preview_allocation">
   <style type="text/tailwindcss">
     @layer base {
       :root { --app-font-family: "Times New Roman", Times, serif; }
@@ -1072,6 +1072,15 @@
                 <div class="panel-label">Lưu ý</div>
                 <div class="muted">Chỉ là dữ liệu preview, chưa ghi vào lương chính.</div>
               </div>
+              <div class="filter-grid top-gap">
+                <label class="filter-field">
+                  Phương pháp phân bổ preview
+                  <select id="attendanceAllocationMethod">
+                    <option value="A1_COEFFICIENT_WEIGHTED">A1 - Theo tổng hệ số chấm công</option>
+                    <option value="A2_SHIFT_COUNT">A2 - Theo số ca</option>
+                  </select>
+                </label>
+              </div>
               <div id="attendance530100PreviewStatus" class="module-status-grid top-gap"></div>
               <div id="attendance530100PreviewWarnings" class="top-gap"></div>
               <div class="table-wrap top-gap">
@@ -1089,6 +1098,8 @@
                       <th>HS max</th>
                       <th>HS avg</th>
                       <th>HS sum</th>
+                      <th>Trọng số</th>
+                      <th>Tỷ lệ</th>
                       <th>Lương hiện có</th>
                       <th>Lương preview</th>
                       <th>Chênh lệch</th>
@@ -1221,7 +1232,7 @@
     </div>
   </div>
 
-  <script type="module" src="/static/js/app.js?v=20260716_p5a13e_employee_key_diagnostics"></script>
+  <script type="module" src="/static/js/app.js?v=20260716_p5a13h_preview_allocation"></script>
 </body>
 </html>
 

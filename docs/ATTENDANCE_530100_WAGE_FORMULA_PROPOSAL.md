@@ -128,3 +128,10 @@
   - pricing metadata da phuc hoi
   - bai toan con lai nam o phan bo xuong tung lao dong
   - tai lieu nay van giu nguyen: chua chon cong thuc A/B, chua ghi luong chinh, khong sua don gia/schema
+
+## P5A.13h preview allocation note
+
+- De nghiep vu xem thu truoc khi chon cong thuc chinh thuc, preview 530100 da co 2 cach phan bo read-only:
+  - `A1_COEFFICIENT_WEIGHTED`
+  - `A2_SHIFT_COUNT`
+- Ket qua nay chi de tham khao, khong phai bang luong chinh thuc va khong ghi vao payroll.

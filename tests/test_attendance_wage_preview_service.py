@@ -104,6 +104,25 @@ def _payroll_payload(rows: list[dict] | None = None) -> dict:
     }
 
 
+def _payroll_unallocated_only_payload(amount: float = 555000.0) -> dict:
+    return _payroll_payload(
+        rows=[
+            {
+                "employee_key": "UNALLOCATED::530100::Khai thac",
+                "employee_code": "",
+                "employee_name": "Chua phan bo",
+                "office_code": "530100",
+                "office_name": "KTC1 Hue 1",
+                "total_wage": amount,
+                "is_unallocated": True,
+                "process_summary": {
+                    "Khai thac": {"wage": amount},
+                },
+            }
+        ]
+    )
+
+
 def _write_json(path: Path, payload: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -287,10 +306,115 @@ def test_build_attendance_wage_preview_warns_when_payroll_has_amount_but_no_empl
 
     payload = attendance_wage_preview_service.build_attendance_wage_preview("2026-06")
 
-    assert payload["summary"]["payroll_source_status"] == "UNALLOCATED_ONLY"
+    assert payload["summary"]["payroll_source_status"] == "ONLY_UNALLOCATED"
     assert payload["summary"]["payroll_employee_row_count"] == 0
     assert payload["summary"]["payroll_unallocated_row_count"] == 1
     assert any(item["type"] == "PAYROLL_HAS_AMOUNT_BUT_NO_EMPLOYEE_ROWS" for item in payload["warning_items"])
+
+
+def test_build_attendance_wage_preview_allocates_only_unallocated_by_coefficient(monkeypatch, tmp_path):
+    _patch_rule_paths(monkeypatch, tmp_path)
+    monkeypatch.setattr(attendance_wage_preview_service, "get_attendance_530100", lambda **_: _attendance_payload("LOCKED"))
+    monkeypatch.setattr(
+        attendance_wage_preview_service,
+        "build_payroll_v2",
+        lambda office_code, month: _payroll_unallocated_only_payload(555001.0),
+    )
+
+    payload = attendance_wage_preview_service.build_attendance_wage_preview(
+        "2026-06",
+        allocation_method=attendance_wage_preview_service.ALLOCATION_METHOD_A1,
+    )
+
+    assert payload["summary"]["payroll_source_status"] == "ONLY_UNALLOCATED"
+    assert payload["summary"]["allocation_status"] == "PREVIEW_ONLY"
+    assert payload["summary"]["allocation_method"] == attendance_wage_preview_service.ALLOCATION_METHOD_A1
+    assert payload["summary"]["allocation_total_amount"] == 555001
+    assert payload["summary"]["allocation_allocated_total"] == 555001
+    assert payload["summary"]["allocation_rounding_difference"] == 0
+    assert payload["summary"]["allocation_employee_count"] == 2
+    assert payload["summary"]["preview_wage_total"] == 555001
+
+    rows = {row["employee_name"]: row for row in payload["rows"]}
+    assert rows["Nguyen Van A"]["allocated_preview_amount"] > rows["Tran Van B"]["allocated_preview_amount"]
+    assert rows["Tran Van B"]["allocation_weight"] == 1.2
+    assert rows["Nguyen Van A"]["allocation_weight"] == 1.9
+    assert sum(int(row.get("allocated_preview_amount") or 0) for row in payload["rows"]) == 555001
+
+
+def test_build_attendance_wage_preview_allocates_only_unallocated_by_shift_count(monkeypatch, tmp_path):
+    _patch_rule_paths(monkeypatch, tmp_path)
+    monkeypatch.setattr(attendance_wage_preview_service, "get_attendance_530100", lambda **_: _attendance_payload("LOCKED"))
+    monkeypatch.setattr(
+        attendance_wage_preview_service,
+        "build_payroll_v2",
+        lambda office_code, month: _payroll_unallocated_only_payload(300000.0),
+    )
+
+    payload = attendance_wage_preview_service.build_attendance_wage_preview(
+        "2026-06",
+        allocation_method=attendance_wage_preview_service.ALLOCATION_METHOD_A2,
+    )
+
+    rows = {row["employee_name"]: row for row in payload["rows"]}
+    assert payload["summary"]["allocation_status"] == "PREVIEW_ONLY"
+    assert payload["summary"]["allocation_method"] == attendance_wage_preview_service.ALLOCATION_METHOD_A2
+    assert rows["Nguyen Van A"]["allocated_preview_amount"] == 200000
+    assert rows["Tran Van B"]["allocated_preview_amount"] == 100000
+    assert rows["Nguyen Van A"]["allocation_weight"] == 2.0
+    assert rows["Tran Van B"]["allocation_weight"] == 1.0
+
+
+def test_build_attendance_wage_preview_cannot_allocate_zero_weight(monkeypatch, tmp_path):
+    _patch_rule_paths(monkeypatch, tmp_path)
+    attendance_rows = [
+        {
+            "date": "2026-06-01",
+            "employee_key": "HRM::00000001",
+            "employee_code": "00000001",
+            "employee_name": "Nguyen Van A",
+            "role_label": "KTV",
+            "shift_code": "CA1",
+            "quality_coefficient": 0,
+            "valid_status": "VALID",
+            "validation_message": "",
+        }
+    ]
+    monkeypatch.setattr(
+        attendance_wage_preview_service,
+        "get_attendance_530100",
+        lambda **_: _attendance_payload("LOCKED", rows=attendance_rows),
+    )
+    monkeypatch.setattr(
+        attendance_wage_preview_service,
+        "build_payroll_v2",
+        lambda office_code, month: _payroll_unallocated_only_payload(300000.0),
+    )
+
+    payload = attendance_wage_preview_service.build_attendance_wage_preview(
+        "2026-06",
+        allocation_method=attendance_wage_preview_service.ALLOCATION_METHOD_A1,
+    )
+
+    assert payload["summary"]["allocation_status"] == "CANNOT_ALLOCATE_ZERO_WEIGHT"
+    assert payload["summary"]["allocation_allocated_total"] == 0
+    assert all(row["allocated_preview_amount"] is None for row in payload["rows"])
+
+
+def test_build_attendance_wage_preview_warns_when_month_unlocked_for_allocation(monkeypatch, tmp_path):
+    _patch_rule_paths(monkeypatch, tmp_path)
+    monkeypatch.setattr(attendance_wage_preview_service, "get_attendance_530100", lambda **_: _attendance_payload("DRAFT"))
+    monkeypatch.setattr(
+        attendance_wage_preview_service,
+        "build_payroll_v2",
+        lambda office_code, month: _payroll_unallocated_only_payload(300000.0),
+    )
+
+    payload = attendance_wage_preview_service.build_attendance_wage_preview("2026-06")
+
+    assert payload["summary"]["allocation_status"] == "PREVIEW_ONLY"
+    assert "Du lieu cham cong chua chot, chi xem thu." in (payload["warnings"] or [])
+    assert payload["summary"]["allocation_warning_count"] >= 1
 
 
 def test_build_attendance_wage_preview_applies_manual_payroll_only_rule(monkeypatch, tmp_path):
@@ -383,7 +507,11 @@ def test_build_rules_payload_from_template_rows_dry_shape():
 def test_export_attendance_wage_preview_contains_expected_sheets_and_columns(monkeypatch, tmp_path):
     _patch_rule_paths(monkeypatch, tmp_path)
     monkeypatch.setattr(attendance_wage_preview_service, "get_attendance_530100", lambda **_: _attendance_payload("LOCKED"))
-    monkeypatch.setattr(attendance_wage_preview_service, "build_payroll_v2", lambda office_code, month: _payroll_payload())
+    monkeypatch.setattr(
+        attendance_wage_preview_service,
+        "build_payroll_v2",
+        lambda office_code, month: _payroll_unallocated_only_payload(555000.0),
+    )
 
     export_path = attendance_wage_preview_service.export_attendance_wage_preview("2026-06")
     try:
@@ -398,10 +526,22 @@ def test_export_attendance_wage_preview_contains_expected_sheets_and_columns(mon
             "Unallocated",
             "KeyDiagnostics",
             "PossibleMatches",
+            "Allocation_Detail",
         }.issubset(set(workbook.sheetnames))
         key_headers = [cell.value for cell in workbook["KeyDiagnostics"][1]]
+        preview_headers = [cell.value for cell in workbook["Preview_Luong_530100"][1]]
+        allocation_headers = [cell.value for cell in workbook["Allocation_Detail"][1]]
+        summary_metrics = [workbook["DoiSoat"][f"A{row}"].value for row in range(2, 40)]
         assert "normalized_employee_code" in key_headers
         assert "reason" in key_headers
+        assert "allocation_method" in preview_headers
+        assert "allocation_weight" in preview_headers
+        assert "allocation_ratio" in preview_headers
+        assert "allocated_preview_amount" in preview_headers
+        assert "allocation_note" in preview_headers
+        assert "allocated_preview_amount" in allocation_headers
+        assert "allocation_status" in summary_metrics
+        assert "allocation_total_amount" in summary_metrics
     finally:
         Path(export_path).unlink(missing_ok=True)
 

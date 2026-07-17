@@ -1,5 +1,6 @@
 param(
-    [string]$Month = "2026-06"
+    [string]$Month = "2026-06",
+    [string]$AllocationMethod = "A1_COEFFICIENT_WEIGHTED"
 )
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
@@ -35,14 +36,15 @@ from openpyxl import load_workbook
 from webapp.services.attendance_wage_preview_service import build_attendance_wage_preview, export_attendance_wage_preview
 
 month = "MONTH_PLACEHOLDER"
-payload = build_attendance_wage_preview(month)
+allocation_method = "ALLOCATION_METHOD_PLACEHOLDER"
+payload = build_attendance_wage_preview(month, allocation_method=allocation_method)
 summary = payload.get("summary") or {}
 
 export_ok = False
 export_sheets = []
 export_error = None
 try:
-    export_path = export_attendance_wage_preview(month)
+    export_path = export_attendance_wage_preview(month, allocation_method=allocation_method)
     workbook = load_workbook(export_path)
     export_sheets = workbook.sheetnames
     export_ok = True
@@ -53,6 +55,7 @@ except Exception as exc:
 print(f"Month                : {payload.get('month')}")
 print(f"OfficeCode           : {payload.get('office_code')}")
 print(f"MonthStatus          : {payload.get('month_status')}")
+print(f"AllocationMethod     : {payload.get('allocation_method')}")
 print(f"AttendanceRows       : {summary.get('attendance_row_count')}")
 print(f"PreviewRows          : {len(payload.get('rows') or [])}")
 print(f"MatchedEmployees     : {summary.get('matched_employee_count')}")
@@ -62,13 +65,19 @@ print(f"UnallocatedRows      : {summary.get('unallocated_count')}")
 print(f"WarningCount         : {summary.get('warning_count')}")
 print(f"ErrorCount           : {summary.get('error_count')}")
 print(f"PreviewFormulaStatus : {summary.get('preview_formula_status')}")
+print(f"AllocationStatus     : {summary.get('allocation_status')}")
+print(f"AllocationTotal      : {summary.get('allocation_total_amount')}")
+print(f"AllocatedPreviewTotal: {summary.get('allocation_allocated_total')}")
+print(f"AllocationEmployees  : {summary.get('allocation_employee_count')}")
+print(f"RoundingDifference   : {summary.get('allocation_rounding_difference')}")
+print(f"AllocationWarnings   : {summary.get('allocation_warning_count')}")
 print(f"GeneratedAt          : {payload.get('generated_at')}")
 print(f"ExportCheck          : {'OK' if export_ok else 'FAILED'}")
 if export_ok:
     print(f"ExportSheets         : {', '.join(export_sheets)}")
 else:
     print(f"ExportError          : {export_error}")
-'@.Replace("REPO_ROOT_PLACEHOLDER", $repoRoot.Replace("\", "\\")).Replace("MONTH_PLACEHOLDER", $Month) | Set-Content -LiteralPath $tempScript -Encoding UTF8
+'@.Replace("REPO_ROOT_PLACEHOLDER", $repoRoot.Replace("\", "\\")).Replace("MONTH_PLACEHOLDER", $Month).Replace("ALLOCATION_METHOD_PLACEHOLDER", $AllocationMethod) | Set-Content -LiteralPath $tempScript -Encoding UTF8
 
 $oldErrorActionPreference = $ErrorActionPreference
 try {

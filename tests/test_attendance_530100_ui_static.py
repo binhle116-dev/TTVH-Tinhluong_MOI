@@ -16,9 +16,9 @@ def test_attendance_cache_bust_preview_version_present():
     app_content = (REPO_ROOT / "webapp" / "static" / "js" / "app.js").read_text(encoding="utf-8")
     api_content = (REPO_ROOT / "webapp" / "static" / "js" / "api.js").read_text(encoding="utf-8")
 
-    assert "p5a13e_employee_key_diagnostics" in index_content
-    assert "p5a13e_employee_key_diagnostics" in app_content
-    assert "p5a13e_employee_key_diagnostics" in api_content
+    assert "p5a13h_preview_allocation" in index_content
+    assert "p5a13h_preview_allocation" in app_content
+    assert "p5a13h_preview_allocation" in api_content
 
 
 def test_attendance_wage_preview_controls_exist():
@@ -28,9 +28,11 @@ def test_attendance_wage_preview_controls_exist():
 
     assert "attendancePreviewBtn" in index_content
     assert "attendancePreviewExportBtn" in index_content
+    assert "attendanceAllocationMethod" in index_content
     assert "attendance530100PreviewTable" in index_content
     assert "attendance530100WagePreview" in api_content
     assert "renderAttendance530100Preview" in app_content
+    assert "allocationMethodLabel" in app_content
 
 
 def test_attendance_wage_preview_reconciliation_copy_exists():

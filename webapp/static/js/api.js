@@ -1,4 +1,4 @@
-import { safeLocalStorageGet } from "./storage.js?v=20260716_p5a13e_employee_key_diagnostics";
+import { safeLocalStorageGet } from "./storage.js?v=20260716_p5a13h_preview_allocation";
 
 async function requestJson(url, options = {}) {
   const response = await fetch(url, options);

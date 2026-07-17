@@ -25,6 +25,13 @@ PREVIEW_DISABLED_NOTE = (
 )
 PREVIEW_FORMULA_PENDING_STATUS = "PENDING_APPROVAL"
 PAYROLL_WARNING_NO_EMPLOYEE_ROWS = "PAYROLL_HAS_AMOUNT_BUT_NO_EMPLOYEE_ROWS"
+ALLOCATION_METHOD_A1 = "A1_COEFFICIENT_WEIGHTED"
+ALLOCATION_METHOD_A2 = "A2_SHIFT_COUNT"
+DEFAULT_ALLOCATION_METHOD = ALLOCATION_METHOD_A1
+ALLOWED_ALLOCATION_METHODS = {
+    ALLOCATION_METHOD_A1,
+    ALLOCATION_METHOD_A2,
+}
 ALLOWED_RECONCILIATION_CLASSIFICATIONS = {
     "NO_ATTENDANCE_BUT_HAS_WAGE",
     "POSSIBLE_OFFICE_SUPPORT",
@@ -76,6 +83,13 @@ def _normalize_month_text(month: str) -> tuple[int, int, str]:
 def _normalize_warning_text(text: str | None) -> str | None:
     value = str(text or "").strip()
     return value or None
+
+
+def normalize_allocation_method(value: Any) -> str:
+    method = str(value or "").strip().upper() or DEFAULT_ALLOCATION_METHOD
+    if method not in ALLOWED_ALLOCATION_METHODS:
+        raise ValueError("allocation_method khong hop le")
+    return method
 
 
 def _parse_bool(value: Any) -> bool:
@@ -476,9 +490,109 @@ def _build_preview_row(
         "wage_current_amount": wage_current_amount,
         "wage_preview_amount": None,
         "difference_amount": None,
+        "allocation_method": "",
+        "allocation_base_shift_count": shift_count,
+        "allocation_base_coefficient_sum": coefficient_sum if coefficient_sum is not None else 0.0,
+        "allocation_weight": 0.0,
+        "allocation_ratio": 0.0,
+        "allocated_preview_amount": None,
+        "allocation_note": "",
         "preview_note": " ".join(dict.fromkeys(note for note in preview_notes if note)).strip(),
         "payroll_employee_key": payroll_entry.get("employee_key", "") if payroll_entry else "",
     }
+
+
+def _apply_preview_allocation(
+    rows: list[dict],
+    *,
+    payroll_source_status: str,
+    payroll_unallocated_amount: float,
+    attendance_status: str,
+    reconciliation_ready: bool,
+    allocation_method: str,
+) -> tuple[dict[str, Any], list[str]]:
+    rounded_total_amount = int(round(float(payroll_unallocated_amount or 0.0)))
+    summary = {
+        "allocation_status": "NO_AMOUNT",
+        "allocation_method": allocation_method,
+        "allocation_total_amount": rounded_total_amount,
+        "allocation_allocated_total": 0,
+        "allocation_rounding_difference": 0,
+        "allocation_employee_count": 0,
+        "allocation_warning_count": 0,
+    }
+    warnings: list[str] = []
+
+    if payroll_source_status != "ONLY_UNALLOCATED" or rounded_total_amount <= 0:
+        return summary, warnings
+
+    candidates = [row for row in rows if row.get("attendance_status") in {"MATCHED", "ATTENDANCE_ONLY"}]
+    if allocation_method == ALLOCATION_METHOD_A1:
+        for row in candidates:
+            row["allocation_weight"] = float(row.get("allocation_base_coefficient_sum") or 0.0)
+            row["allocation_note"] = "Preview A1 theo tong he so cham cong."
+    else:
+        for row in candidates:
+            row["allocation_weight"] = float(row.get("allocation_base_shift_count") or 0.0)
+            row["allocation_note"] = "Preview A2 theo tong so ca."
+
+    total_weight = round(sum(float(row.get("allocation_weight") or 0.0) for row in candidates), 6)
+    if attendance_status != ATTENDANCE_STATUS_LOCKED:
+        warnings.append("Du lieu cham cong chua chot, chi xem thu.")
+    if not reconciliation_ready:
+        warnings.append("Du lieu doi soat chua san sang, ket qua phan bo chi de tham khao.")
+    if total_weight <= 0:
+        summary["allocation_status"] = "CANNOT_ALLOCATE_ZERO_WEIGHT"
+        summary["allocation_warning_count"] = len(warnings)
+        for row in rows:
+            if row.get("attendance_status") == "PAYROLL_ONLY":
+                row["allocation_note"] = "Khong phan bo cho payroll-only; pham vi preview chi ap dung tren cham cong 530100."
+        return summary, warnings
+
+    summary["allocation_status"] = "PREVIEW_ONLY"
+    summary["allocation_employee_count"] = sum(1 for row in candidates if float(row.get("allocation_weight") or 0.0) > 0.0)
+
+    max_weight_key = None
+    max_weight_value = -1.0
+    allocated_total = 0
+    for row in candidates:
+        weight = float(row.get("allocation_weight") or 0.0)
+        ratio = weight / total_weight if total_weight > 0 else 0.0
+        allocated_amount = int(round(rounded_total_amount * ratio))
+        row["allocation_method"] = allocation_method
+        row["allocation_ratio"] = round(ratio, 6)
+        row["allocated_preview_amount"] = allocated_amount
+        row["wage_preview_amount"] = allocated_amount
+        current_amount = row.get("wage_current_amount")
+        row["difference_amount"] = allocated_amount if current_amount is None else round(allocated_amount - float(current_amount or 0.0), 2)
+        allocated_total += allocated_amount
+        if weight > max_weight_value:
+            max_weight_value = weight
+            max_weight_key = row.get("employee_key")
+
+    rounding_difference = int(rounded_total_amount - allocated_total)
+    if rounding_difference and max_weight_key:
+        for row in candidates:
+            if row.get("employee_key") != max_weight_key:
+                continue
+            row["allocated_preview_amount"] = int((row.get("allocated_preview_amount") or 0) + rounding_difference)
+            row["wage_preview_amount"] = row["allocated_preview_amount"]
+            current_amount = row.get("wage_current_amount")
+            row["difference_amount"] = row["allocated_preview_amount"] if current_amount is None else round(
+                float(row["allocated_preview_amount"]) - float(current_amount or 0.0),
+                2,
+            )
+            row["allocation_note"] = f"{row.get('allocation_note', '')} Dieu chinh chenhlech lam tron {rounding_difference:+d} dong.".strip()
+            break
+
+    for row in rows:
+        if row.get("attendance_status") == "PAYROLL_ONLY":
+            row["allocation_note"] = "Khong phan bo cho payroll-only; pham vi preview chi ap dung tren cham cong 530100."
+
+    summary["allocation_allocated_total"] = sum(int(row.get("allocated_preview_amount") or 0) for row in candidates)
+    summary["allocation_rounding_difference"] = int(rounded_total_amount - summary["allocation_allocated_total"])
+    summary["allocation_warning_count"] = len(warnings)
+    return summary, warnings
 
 
 def _classify_payroll_only_entry(payroll_entry: dict) -> tuple[str, str]:
@@ -555,7 +669,7 @@ def _build_payroll_source_status(
     if payroll_total_amount <= 0 and payroll_raw_row_count > 0:
         return "NO_ACTIVE_AMOUNT"
     if payroll_total_amount > 0 and payroll_employee_row_count == 0 and payroll_unallocated_row_count > 0:
-        return "UNALLOCATED_ONLY"
+        return "ONLY_UNALLOCATED"
     if payroll_total_amount > 0 and payroll_employee_row_count > 0 and payroll_unallocated_row_count > 0:
         return "PERSONAL_AND_UNALLOCATED"
     if payroll_total_amount > 0 and payroll_employee_row_count > 0:
@@ -652,8 +766,9 @@ def _apply_manual_employee_matches(
     return pairs, errors
 
 
-def build_attendance_wage_preview(month: str) -> dict:
+def build_attendance_wage_preview(month: str, allocation_method: str | None = None) -> dict:
     year_value, month_value, month_key = _normalize_month_text(month)
+    allocation_method_normalized = normalize_allocation_method(allocation_method)
     attendance_payload = get_attendance_530100(year=year_value, month=month_value)
     payroll_payload = build_payroll_v2(ATTENDANCE_OFFICE_CODE, month_value)
     reconciliation_rules = load_reconciliation_rules()
@@ -1017,8 +1132,34 @@ def build_attendance_wage_preview(month: str) -> dict:
         "payroll_source_status": payroll_source_status,
         "possible_match_count": len(possible_matches),
         "manual_matches_applied_count": len(manual_matches),
+        "allocation_status": "NO_AMOUNT",
+        "allocation_method": allocation_method_normalized,
+        "allocation_total_amount": 0,
+        "allocation_allocated_total": 0,
+        "allocation_rounding_difference": 0,
+        "allocation_employee_count": 0,
+        "allocation_warning_count": 0,
         **reconciliation_summary,
     }
+
+    allocation_summary, allocation_warnings = _apply_preview_allocation(
+        rows,
+        payroll_source_status=payroll_source_status,
+        payroll_unallocated_amount=payroll_unallocated_amount,
+        attendance_status=attendance_payload.get("status") or "DRAFT",
+        reconciliation_ready=bool(reconciliation_summary.get("reconciliation_ready")),
+        allocation_method=allocation_method_normalized,
+    )
+    summary.update(allocation_summary)
+    summary["preview_wage_total"] = summary["allocation_allocated_total"] if summary["allocation_allocated_total"] else None
+    summary["difference_total"] = (
+        round(float(summary["allocation_allocated_total"] or 0.0) - float(summary["current_wage_total"] or 0.0), 2)
+        if summary["allocation_allocated_total"]
+        else None
+    )
+    for warning in allocation_warnings:
+        if warning not in warnings:
+            warnings.append(warning)
 
     return {
         "month": month_key,
@@ -1037,6 +1178,7 @@ def build_attendance_wage_preview(month: str) -> dict:
         "employee_match_rules_path": str(EMPLOYEE_MATCH_RULES_PATH),
         "generated_at": _now_iso(),
         "preview_mode": "READ_ONLY",
+        "allocation_method": allocation_method_normalized,
         "payroll_source_month": payroll_payload.get("selected_month"),
         "attendance_keys": attendance_keys,
         "payroll_keys": payroll_keys,
@@ -1115,8 +1257,8 @@ def build_rules_payload_from_template_rows(payroll_rows: list[dict], unallocated
     return rules
 
 
-def export_attendance_wage_preview(month: str) -> Path:
-    payload = build_attendance_wage_preview(month)
+def export_attendance_wage_preview(month: str, allocation_method: str | None = None) -> Path:
+    payload = build_attendance_wage_preview(month, allocation_method=allocation_method)
     rows_df = pd.DataFrame(payload.get("rows") or [])
     summary_df = pd.DataFrame(
         [
@@ -1149,6 +1291,12 @@ def export_attendance_wage_preview(month: str) -> Path:
             {"metric": "payroll_source_status", "value": (payload.get("summary") or {}).get("payroll_source_status")},
             {"metric": "possible_match_count", "value": (payload.get("summary") or {}).get("possible_match_count")},
             {"metric": "manual_matches_applied_count", "value": (payload.get("summary") or {}).get("manual_matches_applied_count")},
+            {"metric": "allocation_status", "value": (payload.get("summary") or {}).get("allocation_status")},
+            {"metric": "allocation_method", "value": (payload.get("summary") or {}).get("allocation_method")},
+            {"metric": "allocation_total_amount", "value": (payload.get("summary") or {}).get("allocation_total_amount")},
+            {"metric": "allocation_allocated_total", "value": (payload.get("summary") or {}).get("allocation_allocated_total")},
+            {"metric": "allocation_rounding_difference", "value": (payload.get("summary") or {}).get("allocation_rounding_difference")},
+            {"metric": "allocation_employee_count", "value": (payload.get("summary") or {}).get("allocation_employee_count")},
             {"metric": "payroll_only_excluded_count", "value": (payload.get("summary") or {}).get("payroll_only_excluded_count")},
             {"metric": "payroll_only_needs_review_count", "value": (payload.get("summary") or {}).get("payroll_only_needs_review_count")},
             {"metric": "unallocated_excluded_count", "value": (payload.get("summary") or {}).get("unallocated_excluded_count")},
@@ -1229,9 +1377,9 @@ def export_attendance_wage_preview(month: str) -> Path:
             {"note": "He so cham cong duoc tong hop de doi chieu voi luong hien co cua 530100."},
             {"note": "Chi nen dung lam can cu tinh chinh thuc khi thang cham cong da LOCKED va da xu ly het canh bao."},
             {"note": PREVIEW_DISABLED_NOTE},
-            {"section": "PHUONG_AN_A", "note": "Phan bo lai trong noi bo tong luong hien co theo tong he so/so ca, khong tang tong quy luong."},
-            {"section": "PHUONG_AN_B", "note": "Nhan he so vao don gia/ngay cong/ca neu duoc duyet ro cong thuc va kiem soat tong quy luong."},
-            {"section": "PHUONG_AN_C", "note": "Chi xuat chi so cham cong, he so, canh bao; chua tinh tien."},
+            {"section": "A1", "note": "A1 la phan bo theo tong he so cham cong."},
+            {"section": "A2", "note": "A2 la phan bo theo tong so ca."},
+            {"section": "ALLOCATION", "note": "Preview phan bo chua ghi vao luong chinh, chua thay doi cong thuc luong chinh, chua thay doi don gia."},
         ]
     )
     if payload.get("month_status") != ATTENDANCE_STATUS_LOCKED:
@@ -1259,6 +1407,7 @@ def export_attendance_wage_preview(month: str) -> Path:
         reconciliation_df.to_excel(writer, sheet_name="DoiSoat", index=False)
         payroll_only_df.to_excel(writer, sheet_name="PayrollOnly", index=False)
         unallocated_df.to_excel(writer, sheet_name="Unallocated", index=False)
+        rows_df.to_excel(writer, sheet_name="Allocation_Detail", index=False)
         key_diagnostics_df.to_excel(writer, sheet_name="KeyDiagnostics", index=False)
         possible_matches_df.to_excel(writer, sheet_name="PossibleMatches", index=False)
         formula_note_df.to_excel(writer, sheet_name="GhiChu_CongThuc", index=False)

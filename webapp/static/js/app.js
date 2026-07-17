@@ -1,6 +1,6 @@
-import { api } from "./api.js?v=20260716_p5a13e_employee_key_diagnostics";
-import { safeLocalStorageGet, safeLocalStorageSet } from "./storage.js?v=20260716_p5a13e_employee_key_diagnostics";
-import { buildQuery, fmtDateTime, fmtNumber, qs } from "./utils.js?v=20260716_p5a13e_employee_key_diagnostics";
+import { api } from "./api.js?v=20260716_p5a13h_preview_allocation";
+import { safeLocalStorageGet, safeLocalStorageSet } from "./storage.js?v=20260716_p5a13h_preview_allocation";
+import { buildQuery, fmtDateTime, fmtNumber, qs } from "./utils.js?v=20260716_p5a13h_preview_allocation";
 
 const PROCESS_MODULES = ["production", "transit", "transport", "collection", "delivery"];
 const MODULE_CAPABILITIES = ["production", "transit", "transport", "collection", "delivery"];
@@ -46,6 +46,7 @@ const state = {
   attendance530100UiError: "",
   attendance530100Year: String(new Date().getFullYear()),
   attendance530100Month: String(new Date().getMonth() + 1),
+  attendance530100AllocationMethod: "A1_COEFFICIENT_WEIGHTED",
   wages: null,
   downloads: [],
   systemInfo: null,
@@ -256,6 +257,11 @@ function currentAttendance530100MonthKey() {
 function clearAttendance530100Preview() {
   state.attendance530100Preview = null;
   state.attendance530100PreviewError = "";
+}
+
+function allocationMethodLabel(method) {
+  if (method === "A2_SHIFT_COUNT") return "A2 - Theo số ca";
+  return "A1 - Theo tổng hệ số chấm công";
 }
 
 function processLabel(module) {
@@ -1535,6 +1541,7 @@ function renderAttendance530100() {
   const historyBtn = qs("attendanceHistoryBtn");
   const previewBtn = qs("attendancePreviewBtn");
   const previewExportBtn = qs("attendancePreviewExportBtn");
+  const allocationMethodEl = qs("attendanceAllocationMethod");
   if (!statusEl || !tableEl) return;
 
   if (!canAccessAttendance530100()) {
@@ -1572,8 +1579,11 @@ function renderAttendance530100() {
   unlockBtn.classList.toggle("hidden", !canAdmin);
   historyBtn.disabled = false;
   if (previewBtn) previewBtn.disabled = false;
+  if (allocationMethodEl) {
+    allocationMethodEl.value = state.attendance530100AllocationMethod || "A1_COEFFICIENT_WEIGHTED";
+  }
   if (previewExportBtn) {
-    previewExportBtn.href = `/api/attendance/530100/wage-preview/export?month=${encodeURIComponent(currentAttendance530100MonthKey())}`;
+    previewExportBtn.href = `/api/attendance/530100/wage-preview/export?month=${encodeURIComponent(currentAttendance530100MonthKey())}&allocation_method=${encodeURIComponent(state.attendance530100AllocationMethod || "A1_COEFFICIENT_WEIGHTED")}`;
   }
 
   statusEl.innerHTML = [
@@ -1693,7 +1703,7 @@ function renderAttendance530100Preview() {
   if (!canAccessAttendance530100()) {
     statusEl.innerHTML = statusCard("Preview l\u01b0\u01a1ng", "Kh\u00f4ng c\u00f3 quy\u1ec1n", "Ch\u1ec9 user 530100 ho\u1eb7c admin \u0111\u01b0\u1ee3c xem preview l\u01b0\u01a1ng.", true);
     warningsEl.innerHTML = "";
-    tableEl.innerHTML = `<tr><td colspan="14" class="empty-state">Kh\u00f4ng c\u00f3 quy\u1ec1n xem preview l\u01b0\u01a1ng.</td></tr>`;
+    tableEl.innerHTML = `<tr><td colspan="17" class="empty-state">Kh\u00f4ng c\u00f3 quy\u1ec1n xem preview l\u01b0\u01a1ng.</td></tr>`;
     return;
   }
 
@@ -1707,7 +1717,7 @@ function renderAttendance530100Preview() {
     warningsEl.innerHTML = state.attendance530100PreviewError
       ? `<div class="message-box warn"><div>${state.attendance530100PreviewError}</div></div>`
       : `<div class="status-box compact"><div class="panel-label">L\u01b0u \u00fd</div><div class="muted">Preview l\u01b0\u01a1ng \u1edf ch\u1ebf \u0111\u1ed9 ch\u1ec9 \u0111\u1ecdc. Kh\u00f4ng ghi v\u00e0o payroll, kh\u00f4ng s\u1eeda \u0111\u01a1n gi\u00e1, kh\u00f4ng s\u1eeda schema.</div></div>`;
-    tableEl.innerHTML = `<tr><td colspan="14" class="empty-state">Ch\u01b0a c\u00f3 d\u1eef li\u1ec7u preview. B\u1ea5m "Xem preview l\u01b0\u01a1ng" \u0111\u1ec3 t\u1ea3i.</td></tr>`;
+    tableEl.innerHTML = `<tr><td colspan="17" class="empty-state">Ch\u01b0a c\u00f3 d\u1eef li\u1ec7u preview. B\u1ea5m "Xem preview l\u01b0\u01a1ng" \u0111\u1ec3 t\u1ea3i.</td></tr>`;
     return;
   }
 
@@ -1715,6 +1725,8 @@ function renderAttendance530100Preview() {
   const reconciliationMismatchCount = (summary.payroll_only_count || 0) + (summary.unallocated_count || 0);
   const payrollSourceStatus = summary.payroll_source_status || "UNKNOWN";
   const possibleMatchCount = summary.possible_match_count || 0;
+  const allocationMethod = payload.allocation_method || summary.allocation_method || state.attendance530100AllocationMethod || "A1_COEFFICIENT_WEIGHTED";
+  const allocationStatus = summary.allocation_status || "NO_AMOUNT";
   statusEl.innerHTML = [
     statusCard("Tr\u1ea1ng th\u00e1i th\u00e1ng", payload.month_status || "DRAFT", payload.month_status === "LOCKED" ? "C\u00f3 th\u1ec3 d\u00f9ng \u0111\u1ec3 \u0111\u1ed1i chi\u1ebfu \u1ed5n \u0111\u1ecbnh h\u01a1n." : "D\u1eef li\u1ec7u ch\u1ea5m c\u00f4ng ch\u01b0a ch\u1ed1t, ch\u1ec9 xem th\u1eed.", true),
     statusCard("Matched", fmtNumber(summary.matched_employee_count || 0), `Ch\u1ea5m c\u00f4ng ${fmtNumber(summary.attendance_employee_count || 0)} \u2022 L\u01b0\u01a1ng ${fmtNumber(summary.payroll_employee_count || 0)}`),
@@ -1727,12 +1739,24 @@ function renderAttendance530100Preview() {
     statusCard("Possible matches", fmtNumber(possibleMatchCount), `Manual match da ap dung ${fmtNumber(summary.manual_matches_applied_count || 0)} cap.`),
     statusCard("Warning count", fmtNumber(summary.warning_count || 0), `Error ${fmtNumber(summary.error_count || 0)} \u2022 L\u1ec7ch c\u1ea7n \u0111\u1ed1i so\u00e1t ${fmtNumber(reconciliationMismatchCount)}`),
     statusCard("T\u1ed5ng l\u01b0\u01a1ng hi\u1ec7n c\u00f3", fmtMoney(summary.current_wage_total || 0), `Payroll ca nhan ${fmtMoney(summary.payroll_personal_amount || 0)} \u2022 Unallocated ${fmtMoney(summary.payroll_unallocated_amount || 0)}`),
+    statusCard("Allocation method", allocationMethodLabel(allocationMethod), `Tong tien chua phan bo ${fmtMoney(summary.allocation_total_amount || 0)}`),
+    statusCard("Allocation status", allocationStatus, `Allocated ${fmtMoney(summary.allocation_allocated_total || 0)} \u2022 NV ${fmtNumber(summary.allocation_employee_count || 0)}`),
+    statusCard("Allocation rounding", fmtMoney(summary.allocation_rounding_difference || 0), `Warnings ${fmtNumber(summary.allocation_warning_count || 0)}`),
     statusCard("Formula status", summary.preview_formula_status || "PENDING_APPROVAL", "Ch\u01b0a c\u00f3 c\u00f4ng th\u1ee9c t\u00ednh ti\u1ec1n preview \u0111\u01b0\u1ee3c duy\u1ec7t. Hi\u1ec7n ch\u1ec9 \u0111\u1ed1i chi\u1ebfu d\u1eef li\u1ec7u ch\u1ea5m c\u00f4ng v\u00e0 l\u01b0\u01a1ng hi\u1ec7n c\u00f3."),
     statusCard("Reconciliation ready", summary.reconciliation_ready ? "C\u00f3" : "Kh\u00f4ng", summary.reconciliation_ready ? "\u0110\u00e3 s\u1eb5n s\u00e0ng b\u01b0\u1edbc \u0111\u1ed1i chi\u1ebfu ti\u1ebfp theo." : "Ch\u01b0a \u0111\u1ee7 \u0111i\u1ec1u ki\u1ec7n ch\u1ecdn c\u00f4ng th\u1ee9c t\u00ednh ti\u1ec1n."),
   ].join("");
 
   const warningItems = [];
   warningItems.push("Ch\u1ec9 l\u00e0 d\u1eef li\u1ec7u preview, ch\u01b0a ghi v\u00e0o l\u01b0\u01a1ng ch\u00ednh.");
+  if (allocationStatus === "PREVIEW_ONLY") {
+    warningItems.push("Preview phan bo chua ghi vao luong chinh.");
+  }
+  if (allocationStatus === "CANNOT_ALLOCATE_ZERO_WEIGHT") {
+    warningItems.push("Khong the phan bo preview vi tong trong so bang 0.");
+  }
+  if (allocationStatus === "NO_AMOUNT") {
+    warningItems.push("Khong co tong tien unallocated de phan bo preview.");
+  }
   if ((summary.preview_formula_status || "") === "PENDING_APPROVAL") {
     warningItems.push("Ch\u01b0a c\u00f3 c\u00f4ng th\u1ee9c t\u00ednh ti\u1ec1n preview \u0111\u01b0\u1ee3c duy\u1ec7t. Hi\u1ec7n ch\u1ec9 \u0111\u1ed1i chi\u1ebfu d\u1eef li\u1ec7u ch\u1ea5m c\u00f4ng v\u00e0 l\u01b0\u01a1ng hi\u1ec7n c\u00f3.");
   }
@@ -1771,13 +1795,15 @@ function renderAttendance530100Preview() {
         <td>${row.coefficient_max ?? "-"}</td>
         <td>${row.coefficient_avg ?? "-"}</td>
         <td>${row.coefficient_sum ?? "-"}</td>
+        <td>${row.allocation_weight == null ? "-" : fmtNumber(row.allocation_weight)}</td>
+        <td>${row.allocation_ratio == null ? "-" : fmtNumber(row.allocation_ratio)}</td>
         <td>${row.wage_current_amount == null ? "-" : fmtMoney(row.wage_current_amount)}</td>
-        <td>${row.wage_preview_amount == null ? "-" : fmtMoney(row.wage_preview_amount)}</td>
+        <td>${row.allocated_preview_amount == null ? "-" : fmtMoney(row.allocated_preview_amount)}</td>
         <td>${row.difference_amount == null ? "-" : fmtMoney(row.difference_amount)}</td>
-        <td><div class="table-secondary">${row.preview_note || "-"}</div></td>
+        <td><div class="table-secondary">${[row.preview_note, row.allocation_note].filter(Boolean).join(" ") || "-"}</div></td>
       </tr>
     `).join("")
-    : `<tr><td colspan="15" class="empty-state">Kh\u00f4ng c\u00f3 d\u1eef li\u1ec7u preview cho th\u00e1ng \u0111ang ch\u1ecdn.</td></tr>`;
+    : `<tr><td colspan="17" class="empty-state">Kh\u00f4ng c\u00f3 d\u1eef li\u1ec7u preview cho th\u00e1ng \u0111ang ch\u1ecdn.</td></tr>`;
 }
 
 function renderWages() {
@@ -2548,7 +2574,10 @@ function bindEvents() {
     qs("attendancePreviewBtn").addEventListener("click", async () => {
       state.attendance530100PreviewError = "";
       try {
-        const payload = await api.attendance530100WagePreview(buildQuery({ month: currentAttendance530100MonthKey() }));
+        const payload = await api.attendance530100WagePreview(buildQuery({
+          month: currentAttendance530100MonthKey(),
+          allocation_method: state.attendance530100AllocationMethod || "A1_COEFFICIENT_WEIGHTED",
+        }));
         state.attendance530100Preview = payload;
         state.attendance530100PreviewError = "";
         renderAttendance530100();
@@ -2563,6 +2592,28 @@ function bindEvents() {
           showLogin("Đăng nhập để tiếp tục xem preview lương.");
           return;
         }
+        console.error(error);
+      }
+    });
+
+    qs("attendanceAllocationMethod")?.addEventListener("change", async (event) => {
+      state.attendance530100AllocationMethod = event.target.value || "A1_COEFFICIENT_WEIGHTED";
+      if (!state.attendance530100Preview) {
+        renderAttendance530100();
+        return;
+      }
+      state.attendance530100PreviewError = "";
+      try {
+        const payload = await api.attendance530100WagePreview(buildQuery({
+          month: currentAttendance530100MonthKey(),
+          allocation_method: state.attendance530100AllocationMethod,
+        }));
+        state.attendance530100Preview = payload;
+        renderAttendance530100();
+      } catch (error) {
+        const message = error?.message || "Khong tai duoc preview phan bo luong.";
+        state.attendance530100PreviewError = message;
+        renderAttendance530100();
         console.error(error);
       }
     });

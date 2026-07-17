@@ -85,15 +85,23 @@ def api_attendance_530100_history(month: str = Query(...), user: dict = Depends(
 
 
 @router.get("/api/attendance/530100/wage-preview")
-def api_attendance_530100_wage_preview(month: str = Query(...), user: dict = Depends(require_auth)) -> dict:
+def api_attendance_530100_wage_preview(
+    month: str = Query(...),
+    allocation_method: str | None = Query(default=None),
+    user: dict = Depends(require_auth),
+) -> dict:
     ensure_attendance_530100_access(user)
-    return build_attendance_wage_preview(month)
+    return build_attendance_wage_preview(month, allocation_method=allocation_method)
 
 
 @router.get("/api/attendance/530100/wage-preview/export")
-def api_export_attendance_530100_wage_preview(month: str = Query(...), user: dict = Depends(require_auth)) -> FileResponse:
+def api_export_attendance_530100_wage_preview(
+    month: str = Query(...),
+    allocation_method: str | None = Query(default=None),
+    user: dict = Depends(require_auth),
+) -> FileResponse:
     ensure_attendance_530100_access(user)
-    file_path = export_attendance_wage_preview(month)
+    file_path = export_attendance_wage_preview(month, allocation_method=allocation_method)
     return FileResponse(
         file_path,
         filename=f"preview_luong_cham_cong_530100_{month.replace('-', '_')}.xlsx",

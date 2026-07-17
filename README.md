@@ -74,6 +74,7 @@ API:
 - `/api/attendance/530100/history`
 - `/api/attendance/530100/wage-preview?month=YYYY-MM`
 - `/api/attendance/530100/wage-preview/export?month=YYYY-MM`
+- ca 2 endpoint preview ho tro them `allocation_method=A1_COEFFICIENT_WEIGHTED|A2_SHIFT_COUNT`
 
 Preview luong 530100:
 
@@ -83,6 +84,10 @@ Preview luong 530100:
 - khong sua cong thuc luong, don gia hay schema
 - neu thang chua `LOCKED`, UI se hien canh bao chi xem thu
 - formula status hien tai: `PENDING_APPROVAL`
+- khi payroll source la `ONLY_UNALLOCATED`, UI co the preview phan bo read-only:
+  - `A1_COEFFICIENT_WEIGHTED`: theo tong he so cham cong
+  - `A2_SHIFT_COUNT`: theo tong so ca
+- tong preview duoc lam tron theo dong va giu bang dung tong unallocated sau khi lam tron
 - tai lieu nghiem thu: `docs/ATTENDANCE_530100_WAGE_PREVIEW_ACCEPTANCE.md`
 - tai lieu de xuat cong thuc: `docs/ATTENDANCE_530100_WAGE_FORMULA_PROPOSAL.md`
 - tai lieu doi soat preview: `docs/ATTENDANCE_530100_WAGE_PREVIEW_RECONCILIATION.md`
@@ -106,7 +111,7 @@ Preview luong 530100:
   - `possible_match_count`
   - `manual_matches_applied_count`
 - export preview Excel bo sung cac sheet: `DoiSoat`, `PayrollOnly`, `Unallocated`
-- export preview Excel bo sung them: `KeyDiagnostics`, `PossibleMatches`
+- export preview Excel bo sung them: `KeyDiagnostics`, `PossibleMatches`, `Allocation_Detail`
 - neu con `payroll_only` hoac `unallocated`, UI se canh bao: `C?n ??i so?t d? li?u tr??c khi ch?n c?ng th?c t?nh ti?n.`
 - neu payroll co tien nhung khong co dong ca nhan, UI se canh bao ro day la van de nguon payroll/unallocated, khong tu dong quy loi cho cham cong.
 - neu payroll source status la `NO_ACTIVE_AMOUNT`, can kiem tra them pricing metadata va nhanh SQL payroll thay vi tiep tuc soat employee_key.

@@ -35,6 +35,7 @@ He thong se soft-migrate tu file legacy sang file moi neu file moi chua ton tai.
 - `GET /api/attendance/530100/history?month=YYYY-MM`
 - `GET /api/attendance/530100/wage-preview?month=YYYY-MM`
 - `GET /api/attendance/530100/wage-preview/export?month=YYYY-MM`
+- ca 2 endpoint preview ho tro them `allocation_method=A1_COEFFICIENT_WEIGHTED|A2_SHIFT_COUNT`
 
 ## Quyen
 
@@ -72,11 +73,17 @@ He thong se soft-migrate tu file legacy sang file moi neu file moi chua ton tai.
 - neu thang `DRAFT` hoac `UNLOCKED`, man hinh se canh bao: `Du lieu cham cong chua chot, chi xem thu.`
 - `wage_preview_amount` co the de `null` neu chua co cong thuc PREVIEW duoc duyet
 - formula status hien tai: `PENDING_APPROVAL`
+- neu payroll source la `ONLY_UNALLOCATED`, he thong cho preview phan bo read-only:
+  - `A1_COEFFICIENT_WEIGHTED`: theo tong he so cham cong
+  - `A2_SHIFT_COUNT`: theo tong so ca
+- canh bao luon hien: preview phan bo chua ghi vao luong chinh
+- neu tong trong so = 0, allocation status = `CANNOT_ALLOCATE_ZERO_WEIGHT`
 
 Script preview:
 
 ```powershell
 .\scripts\check_attendance_530100_wage_preview.ps1 -Month 2026-06
+.\scripts\check_attendance_530100_wage_preview.ps1 -Month 2026-06 -AllocationMethod A2_SHIFT_COUNT
 ```
 
 ## Doi soat du lieu preview

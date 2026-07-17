@@ -1,5 +1,27 @@
 # CHANGELOG
 
+## P5A.13h - Preview phan bo luong ONLY_UNALLOCATED cho cham cong 530100
+
+* Ngay: 2026-07-16
+* Thay doi:
+  * Bo sung preview allocation read-only cho truong hop payroll source `ONLY_UNALLOCATED`.
+  * Ho tro 2 phuong phap:
+    * `A1_COEFFICIENT_WEIGHTED`: phan bo theo tong he so cham cong
+    * `A2_SHIFT_COUNT`: phan bo theo tong so ca
+  * `attendance_wage_preview_service.py` bo sung:
+    * row fields: `allocation_base_shift_count`, `allocation_base_coefficient_sum`, `allocation_weight`, `allocation_ratio`, `allocated_preview_amount`, `allocation_note`
+    * summary fields: `allocation_status`, `allocation_method`, `allocation_total_amount`, `allocation_allocated_total`, `allocation_rounding_difference`, `allocation_employee_count`, `allocation_warning_count`
+  * Lam tron theo dong va don phan chenh lech vao dong co trong so lon nhat de tong preview bang dung tong unallocated sau khi lam tron.
+  * API preview/export 530100 nhan them query `allocation_method`.
+  * UI cham cong 530100 bo sung bo chon A1/A2, hien them allocation status / amount / employee count / rounding / warning.
+  * Excel preview bo sung them thong tin allocation va sheet `Allocation_Detail`.
+  * Script `scripts/check_attendance_530100_wage_preview.ps1` bo sung tham so `-AllocationMethod`.
+* Nguyen tac:
+  * Chi la preview, khong ghi vao payroll/luong chinh.
+  * Khong sua cong thuc luong chinh thuc.
+  * Khong sua don gia.
+  * Khong sua schema.
+
 ## P5A.13g1-hotfix - Sua loi ghi meta.load_audit khi rebuild warehouse
 
 * Ngay: 2026-07-16

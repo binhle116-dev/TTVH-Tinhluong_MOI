@@ -180,3 +180,11 @@ Rule file runtime: `config/attendance_530100_reconciliation_rules.json`
   - xac dinh pricing cho 530100 co don gia khac 0 hay chua
 - Sau khi pricing duoc phuc hoi, payroll source 530100 co the chuyen sang `ONLY_UNALLOCATED`.
 - Khi da o trang thai `ONLY_UNALLOCATED`, bai toan chinh la doi soat va phan bo ca nhan; khong tiep tuc quy toan bo loi cho attendance hoac cho pricing metadata.
+
+## P5A.13h allocation preview
+
+- Preview 530100 da ho tro xem thu phan bo read-only cho payroll source `ONLY_UNALLOCATED`.
+- Co 2 cach xem:
+  - `A1_COEFFICIENT_WEIGHTED`: theo tong he so cham cong
+  - `A2_SHIFT_COUNT`: theo tong so ca
+- Day van chi la preview nghiep vu, khong ghi vao luong chinh, khong sua don gia, khong sua schema.
