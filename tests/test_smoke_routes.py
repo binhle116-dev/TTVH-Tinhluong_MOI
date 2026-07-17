@@ -33,6 +33,8 @@ def test_protected_routes_without_login_return_401_not_404():
         "/api/attendance/530100",
         "/api/attendance/530100/wage-preview?month=2026-06",
         "/api/attendance/530100/wage-preview/export?month=2026-06",
+        "/api/attendance/530100/allocation-comparison?month=2026-06",
+        "/api/attendance/530100/allocation-comparison/export?month=2026-06",
     ]
     for path in protected_paths:
         assert_status(path, 401)

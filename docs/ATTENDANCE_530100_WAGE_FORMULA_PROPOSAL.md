@@ -148,3 +148,19 @@
   - chua chon cong thuc chinh thuc
   - chua ghi luong chinh
   - khong sua don gia/schema
+
+## P5A.13j comparison note
+
+- Da co them lop so sanh doc-rieng giua:
+  - `A1_COEFFICIENT_WEIGHTED`
+  - `A2_SHIFT_COUNT`
+- API:
+  - `GET /api/attendance/530100/allocation-comparison?month=YYYY-MM`
+  - `GET /api/attendance/530100/allocation-comparison/export?month=YYYY-MM`
+- Recommendation chi co 2 muc:
+  - `NOT_READY`: thang chua `LOCKED` hoac doi soat chua san sang
+  - `READY_FOR_REVIEW`: co the trinh nghiep vu xem A1 la phuong an uu tien
+- Muc nay van giu nguyen:
+  - chua ghi luong chinh
+  - chua chon cong thuc payroll chinh thuc
+  - khong sua don gia/schema

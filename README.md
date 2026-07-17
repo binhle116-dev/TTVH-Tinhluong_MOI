@@ -10,7 +10,7 @@ Webapp FastAPI dung de theo doi san luong van hanh, cong doan, lao dong va tien 
 - Khong dung Google Fonts, CDN font hoac file font rieng trong repo.
 - Layout chung da bo Tailwind CDN runtime; frontend dung CSS noi bo `webapp/static/tailwind.bundle.css`.
 - HTML phai giu `<meta charset="UTF-8">` va file text frontend phai luu UTF-8.
-- Frontend da duoc quet mojibake va giu cache-bust moi `20260717_hotfix_tailwind_console` de nguoi dung chi can `Ctrl + F5`.
+- Frontend da duoc quet mojibake va giu cache-bust moi `20260717_allocation_comparison` de nguoi dung chi can `Ctrl + F5`.
 - Neu DevTools Console van con dong Tailwind CDN sau hotfix, hay mo tab moi hoac `Ctrl + F5`; do thuong la log lich su/cached browser truoc khi doi asset path.
 
 ## Chuan hoa ten buu cuc Unicode
@@ -76,6 +76,8 @@ API:
 - `/api/attendance/530100/history`
 - `/api/attendance/530100/wage-preview?month=YYYY-MM`
 - `/api/attendance/530100/wage-preview/export?month=YYYY-MM`
+- `/api/attendance/530100/allocation-comparison?month=YYYY-MM`
+- `/api/attendance/530100/allocation-comparison/export?month=YYYY-MM`
 - ca 2 endpoint preview ho tro them `allocation_method=A1_COEFFICIENT_WEIGHTED|A2_SHIFT_COUNT`
 
 Preview luong 530100:
@@ -95,6 +97,7 @@ Preview luong 530100:
 - tai lieu doi soat preview: `docs/ATTENDANCE_530100_WAGE_PREVIEW_RECONCILIATION.md`
 - script doi soat: `scripts/check_attendance_530100_wage_reconciliation.ps1`
 - script check allocation preview: `scripts/check_attendance_530100_allocation_preview.ps1`
+- script so sanh A1/A2: `scripts/check_attendance_530100_allocation_comparison.ps1`
 - script chan doan khoa ghep: `scripts/check_attendance_530100_employee_matching.ps1`
 - script chan doan nguon payroll: `scripts/check_payroll_source_530100.ps1`
 - script so sanh nhanh 2026-05/06/07: `scripts/check_payroll_source_530100_range.ps1`
@@ -116,6 +119,8 @@ Preview luong 530100:
 - export preview Excel bo sung cac sheet: `DoiSoat`, `PayrollOnly`, `Unallocated`
 - export preview Excel bo sung them: `KeyDiagnostics`, `PossibleMatches`, `Allocation_Detail`
 - tai lieu nghiem thu UI allocation: `docs/ATTENDANCE_530100_ALLOCATION_UI_ACCEPTANCE.md`
+- tai lieu so sanh A1/A2: `docs/ATTENDANCE_530100_ALLOCATION_COMPARISON.md`
+- neu nghiep vu can de xuat phuong an, dung them tai lieu: `docs/ATTENDANCE_530100_WAGE_FORMULA_PROPOSAL.md`
 - neu con `payroll_only` hoac `unallocated`, UI se canh bao: `C?n ??i so?t d? li?u tr??c khi ch?n c?ng th?c t?nh ti?n.`
 - neu payroll co tien nhung khong co dong ca nhan, UI se canh bao ro day la van de nguon payroll/unallocated, khong tu dong quy loi cho cham cong.
 - neu payroll source status la `NO_ACTIVE_AMOUNT`, can kiem tra them pricing metadata va nhanh SQL payroll thay vi tiep tuc soat employee_key.

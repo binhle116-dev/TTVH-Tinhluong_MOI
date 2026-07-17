@@ -1,5 +1,33 @@
 # CHANGELOG
 
+## P5A.13j - So sanh A1/A2 va de xuat phuong an phan bo chinh thuc cho 530100
+
+* Ngay: 2026-07-17
+* Thay doi:
+  * Them service moi `webapp/services/attendance_wage_allocation_comparison_service.py` de so sanh read-only giua:
+    * `A1_COEFFICIENT_WEIGHTED`
+    * `A2_SHIFT_COUNT`
+  * Them API:
+    * `GET /api/attendance/530100/allocation-comparison?month=YYYY-MM`
+    * `GET /api/attendance/530100/allocation-comparison/export?month=YYYY-MM`
+  * Them nut UI `So sánh A1/A2` va bang tong hop chenh lech A1/A2 tren man hinh `Chấm công 530100`.
+  * Them script:
+    * `scripts/check_attendance_530100_allocation_comparison.ps1`
+  * Them tai lieu:
+    * `docs/ATTENDANCE_530100_ALLOCATION_COMPARISON.md`
+    * cap nhat `docs/ATTENDANCE_530100_WAGE_FORMULA_PROPOSAL.md`
+    * cap nhat `docs/ATTENDANCE_530100_RUNBOOK.md`
+  * Recommendation chi co tinh chat nghiep vu:
+    * `NOT_READY` neu thang chua `LOCKED` hoac doi soat chua san sang
+    * `READY_FOR_REVIEW` neu da du dieu kien trinh nghiep vu xem A1
+  * Tang cache-bust frontend cho man hinh attendance len `20260717_allocation_comparison`.
+* Nguyen tac:
+  * Chi doc va so sanh preview.
+  * Khong ghi vao payroll chinh.
+  * Khong sua cong thuc luong chinh.
+  * Khong sua don gia.
+  * Khong sua schema.
+
 ## P5A.12e1-doc-cleanup - Cap nhat bien ban nghiem thu sau khi bo Tailwind CDN
 
 * Ngay: 2026-07-17

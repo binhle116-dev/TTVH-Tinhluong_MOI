@@ -35,6 +35,8 @@ He thong se soft-migrate tu file legacy sang file moi neu file moi chua ton tai.
 - `GET /api/attendance/530100/history?month=YYYY-MM`
 - `GET /api/attendance/530100/wage-preview?month=YYYY-MM`
 - `GET /api/attendance/530100/wage-preview/export?month=YYYY-MM`
+- `GET /api/attendance/530100/allocation-comparison?month=YYYY-MM`
+- `GET /api/attendance/530100/allocation-comparison/export?month=YYYY-MM`
 - ca 2 endpoint preview ho tro them `allocation_method=A1_COEFFICIENT_WEIGHTED|A2_SHIFT_COUNT`
 
 ## Quyen
@@ -86,7 +88,24 @@ Script preview:
 .\scripts\check_attendance_530100_wage_preview.ps1 -Month 2026-06 -AllocationMethod A2_SHIFT_COUNT
 .\scripts\check_attendance_530100_allocation_preview.ps1 -Month 2026-06 -AllocationMethod A1_COEFFICIENT_WEIGHTED -ExportExcelCheck
 .\scripts\check_attendance_530100_allocation_preview.ps1 -Month 2026-06 -AllocationMethod A2_SHIFT_COUNT -ExportExcelCheck
+.\scripts\check_attendance_530100_allocation_comparison.ps1 -Month 2026-06
+.\scripts\check_attendance_530100_allocation_comparison.ps1 -Month 2026-06 -ExportExcelCheck
 ```
+
+## So sanh A1/A2
+
+- API so sanh:
+  - `GET /api/attendance/530100/allocation-comparison?month=YYYY-MM`
+  - `GET /api/attendance/530100/allocation-comparison/export?month=YYYY-MM`
+- UI co nut `So sánh A1/A2` de xem 2 phuong an tren cung mot bang.
+- Ket qua chi de tham khao nghiep vu:
+  - khong ghi vao payroll chinh
+  - khong sua don gia
+  - khong sua schema
+- `recommendation_status = NOT_READY` neu:
+  - thang chua `LOCKED`
+  - hoac doi soat preview chua san sang
+- khi du dieu kien, he thong chi de xuat `READY_FOR_REVIEW`, khong tu dong chon cong thuc chinh thuc.
 
 ## Doi soat du lieu preview
 
@@ -119,6 +138,7 @@ Tai lieu lien quan:
 - `docs/ATTENDANCE_530100_WAGE_PREVIEW_ACCEPTANCE.md`
 - `docs/ATTENDANCE_530100_WAGE_FORMULA_PROPOSAL.md`
 - `docs/ATTENDANCE_530100_WAGE_PREVIEW_RECONCILIATION.md`
+- `docs/ATTENDANCE_530100_ALLOCATION_COMPARISON.md`
 
 ## Luu y an toan
 

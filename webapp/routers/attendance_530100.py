@@ -23,6 +23,10 @@ from ..services.attendance_wage_preview_service import (
     build_attendance_wage_preview,
     export_attendance_wage_preview,
 )
+from ..services.attendance_wage_allocation_comparison_service import (
+    build_attendance_wage_allocation_comparison,
+    export_attendance_wage_allocation_comparison,
+)
 
 
 router = APIRouter()
@@ -105,6 +109,30 @@ def api_export_attendance_530100_wage_preview(
     return FileResponse(
         file_path,
         filename=f"preview_luong_cham_cong_530100_{month.replace('-', '_')}.xlsx",
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        background=BackgroundTask(lambda path=file_path: path.unlink(missing_ok=True)),
+    )
+
+
+@router.get("/api/attendance/530100/allocation-comparison")
+def api_attendance_530100_allocation_comparison(
+    month: str = Query(...),
+    user: dict = Depends(require_auth),
+) -> dict:
+    ensure_attendance_530100_access(user)
+    return build_attendance_wage_allocation_comparison(month)
+
+
+@router.get("/api/attendance/530100/allocation-comparison/export")
+def api_export_attendance_530100_allocation_comparison(
+    month: str = Query(...),
+    user: dict = Depends(require_auth),
+) -> FileResponse:
+    ensure_attendance_530100_access(user)
+    file_path = export_attendance_wage_allocation_comparison(month)
+    return FileResponse(
+        file_path,
+        filename=f"so_sanh_preview_luong_530100_{month.replace('-', '_')}.xlsx",
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         background=BackgroundTask(lambda path=file_path: path.unlink(missing_ok=True)),
     )

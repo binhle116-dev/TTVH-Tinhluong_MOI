@@ -1,4 +1,4 @@
-﻿import { safeLocalStorageGet } from "./storage.js?v=20260717_hotfix_tailwind_console";
+﻿import { safeLocalStorageGet } from "./storage.js?v=20260717_allocation_comparison";
 
 async function requestJson(url, options = {}) {
   const response = await fetch(url, options);
@@ -99,6 +99,9 @@ export const api = {
   },
   attendance530100WagePreview(query = "") {
     return requestJson(`/api/attendance/530100/wage-preview${query}`);
+  },
+  attendance530100AllocationComparison(query = "") {
+    return requestJson(`/api/attendance/530100/allocation-comparison${query}`);
   },
   saveAttendance530100(payload) {
     return requestJson("/api/attendance/530100", {

@@ -9,7 +9,7 @@ Luu y giao dien:
 - Khong dua Google Fonts/CDN font vao `webapp/static`.
 - Layout chung dung bundle CSS noi bo `tailwind.bundle.css`; khong phu thuoc `cdn.tailwindcss.com` khi van hanh.
 - HTML frontend phai giu `<meta charset="UTF-8">` va luu UTF-8 de tranh loi hien thi tieng Viet.
-- Neu nguoi dung van thay chuoi kiem `HuÃ¡ÂºÂ¿`, `ThuÃ¡ÂºÂ­n HÃƒÂ³a`, `ChÃ¡ÂºÂ¥m cÃƒÂ´ng` tren giao dien, restart tab va `Ctrl + F5` de nhan static version `20260717_hotfix_tailwind_console`.
+- Neu nguoi dung van thay chuoi kiem `HuÃ¡ÂºÂ¿`, `ThuÃ¡ÂºÂ­n HÃƒÂ³a`, `ChÃ¡ÂºÂ¥m cÃƒÂ´ng` tren giao dien, restart tab va `Ctrl + F5` de nhan static version `20260717_allocation_comparison`.
 - Neu DevTools Console con log cu cua Tailwind CDN, mo tab moi hoac reload man hinh sau `Ctrl + F5`; HTML moi khong con nap `cdn.tailwindcss.com`, va dong cu neu con thuong la lich su console truoc hotfix.
 
 ```powershell
@@ -664,6 +664,8 @@ Cach xu ly:
   - `.\scripts\check_attendance_530100_wage_preview.ps1 -Month 2026-06 -AllocationMethod A2_SHIFT_COUNT`
   - `.\scripts\check_attendance_530100_allocation_preview.ps1 -Month 2026-06 -AllocationMethod A1_COEFFICIENT_WEIGHTED -ExportExcelCheck`
   - `.\scripts\check_attendance_530100_allocation_preview.ps1 -Month 2026-06 -AllocationMethod A2_SHIFT_COUNT -ExportExcelCheck`
+  - `.\scripts\check_attendance_530100_allocation_comparison.ps1 -Month 2026-06`
+  - `.\scripts\check_attendance_530100_allocation_comparison.ps1 -Month 2026-06 -ExportExcelCheck`
 - UI 530100 co bo chon `A1_COEFFICIENT_WEIGHTED` / `A2_SHIFT_COUNT`; day chi la preview, khong ghi vao luong chinh.
 - script doi soat noi bo:
   - `.\scripts\check_attendance_530100_wage_reconciliation.ps1 -Month 2026-06`

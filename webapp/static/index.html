@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dashboard sản lượng theo ca</title>
-  <link rel="stylesheet" href="/static/styles.css?v=20260717_hotfix_tailwind_console">
-  <link rel="stylesheet" href="/static/tailwind.bundle.css?v=20260717_hotfix_tailwind_console">
+  <link rel="stylesheet" href="/static/styles.css?v=20260717_allocation_comparison">
+  <link rel="stylesheet" href="/static/tailwind.bundle.css?v=20260717_allocation_comparison">
 </head>
 <body>
   <div id="loginOverlay" class="login-overlay">
@@ -682,9 +682,11 @@
                   <button id="attendanceLockBtn" class="button ghost" type="button">Khóa tháng</button>
                   <button id="attendanceUnlockBtn" class="button ghost" type="button">Mở khóa</button>
                   <button id="attendancePreviewBtn" class="button ghost" type="button">Xem preview lương</button>
+                  <button id="attendanceComparisonBtn" class="button ghost" type="button">So sánh A1/A2</button>
                   <button id="attendanceSaveBtn" class="button primary" type="button">Lưu chấm công</button>
                   <a id="attendanceExportBtn" class="button ghost" href="#" download>Xuất Excel</a>
                   <a id="attendancePreviewExportBtn" class="button ghost" href="#" download>Xuất Excel preview</a>
+                  <a id="attendanceComparisonExportBtn" class="button ghost" href="#" download>Xuất Excel so sánh</a>
                 </div>
               </div>
               <div id="attendance530100Status" class="module-status-grid"></div>
@@ -772,6 +774,41 @@
                     </tr>
                   </thead>
                   <tbody id="attendance530100PreviewTable"></tbody>
+                </table>
+              </div>
+
+              <div class="section-head top-gap">
+                <div>
+                  <p class="section-kicker">So sánh A1/A2</p>
+                  <h3>So sánh hai phương án phân bổ preview cho 530100</h3>
+                </div>
+              </div>
+              <div class="status-box compact">
+                <div class="panel-label">Lưu ý</div>
+                <div class="muted">Đây là so sánh preview, chưa ghi vào lương chính.</div>
+              </div>
+              <div id="attendance530100ComparisonStatus" class="module-status-grid top-gap"></div>
+              <div id="attendance530100ComparisonWarnings" class="top-gap"></div>
+              <div class="table-wrap top-gap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mã HRM</th>
+                      <th>Lao động / vai trò</th>
+                      <th>Tổng ca</th>
+                      <th>HS sum</th>
+                      <th>A1 trọng số</th>
+                      <th>A1 tỷ lệ</th>
+                      <th>A1 tiền</th>
+                      <th>A2 trọng số</th>
+                      <th>A2 tỷ lệ</th>
+                      <th>A2 tiền</th>
+                      <th>Chênh lệch</th>
+                      <th>% chênh</th>
+                      <th>Ghi chú</th>
+                    </tr>
+                  </thead>
+                  <tbody id="attendance530100ComparisonTable"></tbody>
                 </table>
               </div>
             </section>
@@ -897,7 +934,7 @@
     </div>
   </div>
 
-  <script type="module" src="/static/js/app.js?v=20260717_hotfix_tailwind_console"></script>
+  <script type="module" src="/static/js/app.js?v=20260717_allocation_comparison"></script>
 </body>
 </html>
 

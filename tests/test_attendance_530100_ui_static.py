@@ -16,9 +16,9 @@ def test_attendance_cache_bust_preview_version_present():
     app_content = (REPO_ROOT / "webapp" / "static" / "js" / "app.js").read_text(encoding="utf-8")
     api_content = (REPO_ROOT / "webapp" / "static" / "js" / "api.js").read_text(encoding="utf-8")
 
-    assert "20260717_hotfix_tailwind_console" in index_content
-    assert "20260717_hotfix_tailwind_console" in app_content
-    assert "20260717_hotfix_tailwind_console" in api_content
+    assert "20260717_allocation_comparison" in index_content
+    assert "20260717_allocation_comparison" in app_content
+    assert "20260717_allocation_comparison" in api_content
 
 
 def test_attendance_wage_preview_controls_exist():
@@ -35,6 +35,19 @@ def test_attendance_wage_preview_controls_exist():
     assert "allocationMethodLabel" in app_content
 
 
+def test_attendance_allocation_comparison_controls_exist():
+    index_content = (REPO_ROOT / "webapp" / "static" / "index.html").read_text(encoding="utf-8")
+    app_content = (REPO_ROOT / "webapp" / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    api_content = (REPO_ROOT / "webapp" / "static" / "js" / "api.js").read_text(encoding="utf-8")
+
+    assert "attendanceComparisonBtn" in index_content
+    assert "attendanceComparisonExportBtn" in index_content
+    assert "attendance530100ComparisonTable" in index_content
+    assert "attendance530100AllocationComparison" in api_content
+    assert "renderAttendance530100Comparison" in app_content
+    assert "So sánh A1/A2" in index_content
+
+
 def test_attendance_wage_preview_reconciliation_copy_exists():
     app_content = (REPO_ROOT / "webapp" / "static" / "js" / "app.js").read_text(encoding="utf-8")
 
@@ -45,6 +58,7 @@ def test_attendance_wage_preview_reconciliation_copy_exists():
     assert "Possible matches" in app_content
     assert "Formula status" in app_content
     assert "Reconciliation ready" in app_content
+    assert "Recommendation" in app_content
     assert "Payroll-only \\u0111\\u00e3 lo\\u1ea1i tr\\u1eeb" in app_content
     assert "Unallocated \\u0111\\u00e3 lo\\u1ea1i tr\\u1eeb" in app_content
     assert "Khong auto-match; can xac nhan nghiep vu hoac tao manual employee match rule." in app_content

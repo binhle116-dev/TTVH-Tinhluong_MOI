@@ -1,6 +1,6 @@
-﻿import { api } from "./api.js?v=20260717_hotfix_tailwind_console";
-import { safeLocalStorageGet, safeLocalStorageSet } from "./storage.js?v=20260717_hotfix_tailwind_console";
-import { buildQuery, fmtDateTime, fmtNumber, qs } from "./utils.js?v=20260717_hotfix_tailwind_console";
+﻿import { api } from "./api.js?v=20260717_allocation_comparison";
+import { safeLocalStorageGet, safeLocalStorageSet } from "./storage.js?v=20260717_allocation_comparison";
+import { buildQuery, fmtDateTime, fmtNumber, qs } from "./utils.js?v=20260717_allocation_comparison";
 
 const PROCESS_MODULES = ["production", "transit", "transport", "collection", "delivery"];
 const MODULE_CAPABILITIES = ["production", "transit", "transport", "collection", "delivery"];
@@ -43,6 +43,8 @@ const state = {
   attendance530100DraftRows: [],
   attendance530100Preview: null,
   attendance530100PreviewError: "",
+  attendance530100Comparison: null,
+  attendance530100ComparisonError: "",
   attendance530100UiError: "",
   attendance530100Year: String(new Date().getFullYear()),
   attendance530100Month: String(new Date().getMonth() + 1),
@@ -257,6 +259,8 @@ function currentAttendance530100MonthKey() {
 function clearAttendance530100Preview() {
   state.attendance530100Preview = null;
   state.attendance530100PreviewError = "";
+  state.attendance530100Comparison = null;
+  state.attendance530100ComparisonError = "";
 }
 
 function allocationMethodLabel(method) {
@@ -1541,6 +1545,8 @@ function renderAttendance530100() {
   const historyBtn = qs("attendanceHistoryBtn");
   const previewBtn = qs("attendancePreviewBtn");
   const previewExportBtn = qs("attendancePreviewExportBtn");
+  const comparisonBtn = qs("attendanceComparisonBtn");
+  const comparisonExportBtn = qs("attendanceComparisonExportBtn");
   const allocationMethodEl = qs("attendanceAllocationMethod");
   if (!statusEl || !tableEl) return;
 
@@ -1550,6 +1556,7 @@ function renderAttendance530100() {
     warningsEl.innerHTML = "";
     historyEl.innerHTML = "";
     renderAttendance530100Preview();
+    renderAttendance530100Comparison();
     return;
   }
 
@@ -1579,11 +1586,15 @@ function renderAttendance530100() {
   unlockBtn.classList.toggle("hidden", !canAdmin);
   historyBtn.disabled = false;
   if (previewBtn) previewBtn.disabled = false;
+  if (comparisonBtn) comparisonBtn.disabled = false;
   if (allocationMethodEl) {
     allocationMethodEl.value = state.attendance530100AllocationMethod || "A1_COEFFICIENT_WEIGHTED";
   }
   if (previewExportBtn) {
     previewExportBtn.href = `/api/attendance/530100/wage-preview/export?month=${encodeURIComponent(currentAttendance530100MonthKey())}&allocation_method=${encodeURIComponent(state.attendance530100AllocationMethod || "A1_COEFFICIENT_WEIGHTED")}`;
+  }
+  if (comparisonExportBtn) {
+    comparisonExportBtn.href = `/api/attendance/530100/allocation-comparison/export?month=${encodeURIComponent(currentAttendance530100MonthKey())}`;
   }
 
   statusEl.innerHTML = [
@@ -1692,6 +1703,7 @@ function renderAttendance530100() {
   });
 
   renderAttendance530100Preview();
+  renderAttendance530100Comparison();
 }
 
 function renderAttendance530100Preview() {
@@ -1804,6 +1816,76 @@ function renderAttendance530100Preview() {
       </tr>
     `).join("")
     : `<tr><td colspan="17" class="empty-state">Kh\u00f4ng c\u00f3 d\u1eef li\u1ec7u preview cho th\u00e1ng \u0111ang ch\u1ecdn.</td></tr>`;
+}
+
+function renderAttendance530100Comparison() {
+  const statusEl = qs("attendance530100ComparisonStatus");
+  const warningsEl = qs("attendance530100ComparisonWarnings");
+  const tableEl = qs("attendance530100ComparisonTable");
+  if (!statusEl || !warningsEl || !tableEl) return;
+
+  if (!canAccessAttendance530100()) {
+    statusEl.innerHTML = statusCard("So sánh A1/A2", "Không có quyền", "Chỉ user 530100 hoặc admin được xem.", true);
+    warningsEl.innerHTML = "";
+    tableEl.innerHTML = `<tr><td colspan="13" class="empty-state">Không có quyền xem so sánh A1/A2.</td></tr>`;
+    return;
+  }
+
+  const payload = state.attendance530100Comparison;
+  if (!payload) {
+    statusEl.innerHTML = [
+      statusCard("So sánh A1/A2", "Chưa tải", "Bấm 'So sánh A1/A2' để đối chiếu hai phương án phân bổ.", true),
+      statusCard("Phạm vi", "530100", "Chỉ là dữ liệu preview, chưa ghi vào lương chính."),
+      statusCard("Tháng", currentAttendance530100MonthKey(), "Không tự chọn công thức chính thức."),
+    ].join("");
+    warningsEl.innerHTML = state.attendance530100ComparisonError
+      ? `<div class="message-box warn"><div>${state.attendance530100ComparisonError}</div></div>`
+      : `<div class="status-box compact"><div class="panel-label">Lưu ý</div><div class="muted">Đây là so sánh preview, chưa ghi vào lương chính.</div></div>`;
+    tableEl.innerHTML = `<tr><td colspan="13" class="empty-state">Chưa có dữ liệu so sánh. Bấm "So sánh A1/A2" để tải.</td></tr>`;
+    return;
+  }
+
+  const summary = payload.summary || {};
+  const recommendation = payload.recommendation || {};
+  statusEl.innerHTML = [
+    statusCard("Tháng", payload.month || currentAttendance530100MonthKey(), summary.month_status || "-", true),
+    statusCard("Tổng tiền đối chiếu", fmtMoney(summary.total_amount || 0), `Nhân sự ${fmtNumber(summary.employee_count || 0)}`),
+    statusCard("A1 total", fmtMoney(summary.a1_total || 0), `Làm tròn ${fmtMoney(summary.a1_rounding_difference || 0)}`),
+    statusCard("A2 total", fmtMoney(summary.a2_total || 0), `Làm tròn ${fmtMoney(summary.a2_rounding_difference || 0)}`),
+    statusCard("NV thay đổi", fmtNumber(summary.employees_changed_count || 0), `Max +${fmtMoney(summary.max_positive_difference || 0)} • Min ${fmtMoney(summary.max_negative_difference || 0)}`),
+    statusCard("Recommendation", recommendation.recommendation_status || "NOT_READY", recommendation.recommended_method ? allocationMethodLabel(recommendation.recommended_method) : "Chưa đề xuất"),
+  ].join("");
+
+  const warningItems = [
+    "Đây là so sánh preview, chưa ghi vào lương chính.",
+    ...(payload.warnings || []),
+    ...(recommendation.reasons || []),
+  ];
+  if (state.attendance530100ComparisonError) warningItems.push(state.attendance530100ComparisonError);
+  warningsEl.innerHTML = warningItems.length
+    ? `<div class="message-box warn"><div><strong>Đây là so sánh preview, chưa ghi vào lương chính.</strong></div>${warningItems.slice(1).map((item) => `<div>${item}</div>`).join("")}</div>`
+    : "";
+
+  const rows = payload.rows || [];
+  tableEl.innerHTML = rows.length
+    ? rows.map((row) => `
+      <tr>
+        <td>${fmtHrmCode(row.employee_code, "-")}</td>
+        <td><div class="table-primary">${row.employee_name || "-"}</div><div class="table-secondary">${row.role_summary || "-"}</div></td>
+        <td>${fmtNumber(row.shift_count || 0)}</td>
+        <td>${row.coefficient_sum ?? "-"}</td>
+        <td>${fmtNumber(row.a1_weight || 0)}</td>
+        <td>${fmtNumber(row.a1_ratio || 0)}</td>
+        <td>${fmtMoney(row.a1_amount || 0)}</td>
+        <td>${fmtNumber(row.a2_weight || 0)}</td>
+        <td>${fmtNumber(row.a2_ratio || 0)}</td>
+        <td>${fmtMoney(row.a2_amount || 0)}</td>
+        <td>${fmtMoney(row.difference_a1_minus_a2 || 0)}</td>
+        <td>${fmtNumber(row.difference_percent || 0)}%</td>
+        <td><div class="table-secondary">${row.note || "-"}</div></td>
+      </tr>
+    `).join("")
+    : `<tr><td colspan="13" class="empty-state">Không có dữ liệu so sánh A1/A2 cho tháng đang chọn.</td></tr>`;
 }
 
 function renderWages() {
@@ -2590,6 +2672,30 @@ function bindEvents() {
         showToast(message);
         if (error?.code === 401) {
           showLogin("Đăng nhập để tiếp tục xem preview lương.");
+          return;
+        }
+        console.error(error);
+      }
+    });
+
+    qs("attendanceComparisonBtn")?.addEventListener("click", async () => {
+      state.attendance530100ComparisonError = "";
+      try {
+        const payload = await api.attendance530100AllocationComparison(buildQuery({
+          month: currentAttendance530100MonthKey(),
+        }));
+        state.attendance530100Comparison = payload;
+        state.attendance530100ComparisonError = "";
+        renderAttendance530100();
+        showToast("Đã tải so sánh A1/A2 cho chấm công 530100.", "success");
+      } catch (error) {
+        const message = error?.message || "Đã xảy ra lỗi khi tải so sánh A1/A2.";
+        state.attendance530100ComparisonError = message;
+        state.attendance530100UiError = message;
+        renderAttendance530100();
+        showToast(message);
+        if (error?.code === 401) {
+          showLogin("Đăng nhập để tiếp tục xem so sánh A1/A2.");
           return;
         }
         console.error(error);
