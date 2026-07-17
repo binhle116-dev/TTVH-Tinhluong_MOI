@@ -1,6 +1,6 @@
-import { api } from "./api.js?v=20260717_p5a13i_ui_acceptance_fix3";
-import { safeLocalStorageGet, safeLocalStorageSet } from "./storage.js?v=20260717_p5a13i_ui_acceptance_fix3";
-import { buildQuery, fmtDateTime, fmtNumber, qs } from "./utils.js?v=20260717_p5a13i_ui_acceptance_fix3";
+﻿import { api } from "./api.js?v=20260717_hotfix_tailwind_console";
+import { safeLocalStorageGet, safeLocalStorageSet } from "./storage.js?v=20260717_hotfix_tailwind_console";
+import { buildQuery, fmtDateTime, fmtNumber, qs } from "./utils.js?v=20260717_hotfix_tailwind_console";
 
 const PROCESS_MODULES = ["production", "transit", "transport", "collection", "delivery"];
 const MODULE_CAPABILITIES = ["production", "transit", "transport", "collection", "delivery"];

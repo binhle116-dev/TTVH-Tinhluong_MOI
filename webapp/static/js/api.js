@@ -1,4 +1,4 @@
-import { safeLocalStorageGet } from "./storage.js?v=20260717_p5a13i_ui_acceptance_fix3";
+﻿import { safeLocalStorageGet } from "./storage.js?v=20260717_hotfix_tailwind_console";
 
 async function requestJson(url, options = {}) {
   const response = await fetch(url, options);

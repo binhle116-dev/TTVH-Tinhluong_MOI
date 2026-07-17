@@ -34,14 +34,20 @@ Ket qua:
 - [x] Khong thay crash `localStorage SecurityError` tren man hinh dang nhap
 - [x] Chuoi UI login/doc snapshot hien thi UTF-8 dung, khong thay mojibake o man hinh dang nhap
 - [ ] Dang nhap thanh cong trong browser nghiem thu cua Codex
-- [ ] Man hinh browser nghiem thu khong con console error Tailwind CDN
+- [x] Asset path hien hanh khong con nap `cdn.tailwindcss.com`
+- [ ] Kiem tra console tren browser van hanh da mo tab moi hoac `Ctrl + F5`
 
 Ghi chu:
 
 - Codex mo duoc webapp that trong in-app browser.
 - Browser dang dung dung man hinh dang nhap va khong gap 404 / crash JS.
 - Buoc dang nhap nguoi dung that chua hoan tat trong Codex do khong co credential runtime de dang nhap thay nguoi van hanh.
-- Trong luc reload browser, Codex phat hien them mot nhom console error Tailwind CDN lien quan `@apply` va opacity utility tren layout chung. Day la technical debt UI san co, khong nam trong logic allocation A1/A2.
+- Sau hotfix `P5A.12e-hotfix`, `index.html` va `khl.html` da bo `cdn.tailwindcss.com` va chuyen sang bundle noi bo `tailwind.bundle.css`.
+- Neu browser van hien dong log Tailwind CDN thi do la log lich su/cached console truoc hotfix, khong phai asset path hien hanh.
+- Cach xac nhan dung trang thai moi:
+  1. Mo tab moi hoac nhan `Ctrl + F5`
+  2. Kiem tra page khong con script `cdn.tailwindcss.com`
+  3. Kiem tra static version `20260717_hotfix_tailwind_console`
 
 ### 3. Chon thang
 
@@ -137,7 +143,8 @@ Trang thai hien tai:
   - script check
   - UI static/copy/cot hien thi
 - Chua ghi nhan xong buoc dang nhap va click day du trong browser nghiem thu cua Codex do thieu credential runtime.
-- Chua the ket luan UI browser "sach loi hoan toan" vi con residual Tailwind CDN `CssSyntaxError` tren layout chung, khong truc tiep nam trong logic preview allocation.
+- Asset path hien hanh da duoc don sach khoi Tailwind CDN runtime.
+- Neu console con dong Tailwind cu thi can xem do la lich su browser truoc hotfix hay page moi sau `Ctrl + F5`.
 
 Dieu kien de chuyen sang chot cong thuc chinh thuc:
 
@@ -149,4 +156,5 @@ Dieu kien de chuyen sang chot cong thuc chinh thuc:
 Loi con lai / blocker:
 
 - Blocker duy nhat trong turn nay: Codex khong co credential runtime de hoan tat buoc login UI that.
-- Residual frontend debt ngoai pham vi allocation: mot so class Tailwind CDN trong `index.html` con gay console error runtime va can duoc chuan hoa neu muon bien ban UI "khong loi console".
+- Khong con blocker Tailwind CDN tren asset path hien hanh.
+- Viec xac nhan console "sach loi" tren may van hanh can duoc thuc hien tren tab moi hoac sau `Ctrl + F5` de loai bo log lich su cua browser.

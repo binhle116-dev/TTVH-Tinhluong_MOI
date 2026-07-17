@@ -1,4 +1,4 @@
-# Runbook van hanh LAN webapp TTVH
+﻿# Runbook van hanh LAN webapp TTVH
 
 ## 1. Chay app thu cong
 
@@ -7,8 +7,10 @@ Luu y giao dien:
 - Font chuan toan webapp la `Times New Roman`.
 - CSS variable chuan: `--app-font-family: "Times New Roman", Times, serif;`
 - Khong dua Google Fonts/CDN font vao `webapp/static`.
+- Layout chung dung bundle CSS noi bo `tailwind.bundle.css`; khong phu thuoc `cdn.tailwindcss.com` khi van hanh.
 - HTML frontend phai giu `<meta charset="UTF-8">` va luu UTF-8 de tranh loi hien thi tieng Viet.
-- Neu nguoi dung van thay chuoi kiem `Huáº¿`, `Thuáº­n HÃ³a`, `Cháº¥m cÃ´ng` tren giao dien, restart tab va `Ctrl + F5` de nhan static version `p5a13_attendance_preview`.
+- Neu nguoi dung van thay chuoi kiem `HuÃ¡ÂºÂ¿`, `ThuÃ¡ÂºÂ­n HÃƒÂ³a`, `ChÃ¡ÂºÂ¥m cÃƒÂ´ng` tren giao dien, restart tab va `Ctrl + F5` de nhan static version `20260717_hotfix_tailwind_console`.
+- Neu DevTools Console con log cu cua Tailwind CDN, mo tab moi hoac reload man hinh sau `Ctrl + F5`; HTML moi khong con nap `cdn.tailwindcss.com`, va dong cu neu con thuong la lich su console truoc hotfix.
 
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn webapp.main:app --host 0.0.0.0 --port 8501
@@ -322,7 +324,7 @@ He thong da dung safe storage wrapper:
 
 - moi truy cap `localStorage` / `sessionStorage` deu di qua `try/catch`
 - neu browser chan storage, app dung memory fallback
-- khong crash menu/tab, dac biet la `Chấm công 530100`
+- khong crash menu/tab, dac biet la `Cháº¥m cÃ´ng 530100`
 
 Neu nguoi dung van thay JS cu:
 
@@ -332,7 +334,7 @@ Neu nguoi dung van thay JS cu:
 
 ## 7a. Sua ten buu cuc Unicode trong warehouse
 
-Neu dropdown/API hien ten buu cuc dang `Huáº¿`, `HÃ³a`, `LÆ°á»›i`... thi loi nam o `meta.office.office_name`, khong phai do font.
+Neu dropdown/API hien ten buu cuc dang `HuÃ¡ÂºÂ¿`, `HÃƒÂ³a`, `LÃ†Â°Ã¡Â»â€ºi`... thi loi nam o `meta.office.office_name`, khong phai do font.
 
 Sua nhanh du lieu hien tai:
 
@@ -354,13 +356,13 @@ Kiem tra lai encoding:
 
 Ky vong:
 
-- `KTC1 Huế 1`
-- `BCVH Thuận Hóa`
-- `BCVH Hương Trà`
-- `BCVH A Lưới`
-- `BCVH Hương Thủy`
-- `BCVH Thuận An`
-- `BCVH Phú Lộc`
+- `KTC1 Huáº¿ 1`
+- `BCVH Thuáº­n HÃ³a`
+- `BCVH HÆ°Æ¡ng TrÃ `
+- `BCVH A LÆ°á»›i`
+- `BCVH HÆ°Æ¡ng Thá»§y`
+- `BCVH Thuáº­n An`
+- `BCVH PhÃº Lá»™c`
 
 Script check se exit `0` neu sach va exit `1` neu con dau hieu mojibake.
 
@@ -454,9 +456,9 @@ Go task backup:
 
 ## 9. Loi thuong gap
 
-### 9.0 Chấm công KTC1 - 530100
+### 9.0 Cháº¥m cÃ´ng KTC1 - 530100
 
-- Module `Chấm công 530100` chi ap dung cho buu cuc `530100`.
+- Module `Cháº¥m cÃ´ng 530100` chi ap dung cho buu cuc `530100`.
 - Danh sach lao dong lay tu nguon lao dong hien co cua he thong.
 - Neu tai khoan khong co quyen `530100`, tab nay se bi an.
 - Du lieu cham cong duoc luu noi bo, khong ghi sang warehouse va khong sua logic tinh luong hien tai.
@@ -679,3 +681,5 @@ Cach xu ly:
 - Export template CSV cho nghiep vu: `./scripts/export_attendance_530100_reconciliation_template.ps1 -Month 2026-06`
 - Import rule tu CSV: `./scripts/import_attendance_530100_reconciliation_rules.ps1 ... -DryRun`
 - Validate rule JSON: `./scripts/validate_attendance_530100_reconciliation_rules.ps1`
+
+

@@ -8,8 +8,10 @@ Webapp FastAPI dung de theo doi san luong van hanh, cong doan, lao dong va tien 
 - CSS variable chuan: `--app-font-family: "Times New Roman", Times, serif;`
 - Moi khai bao giao dien moi phai dung `font-family: var(--app-font-family)`.
 - Khong dung Google Fonts, CDN font hoac file font rieng trong repo.
+- Layout chung da bo Tailwind CDN runtime; frontend dung CSS noi bo `webapp/static/tailwind.bundle.css`.
 - HTML phai giu `<meta charset="UTF-8">` va file text frontend phai luu UTF-8.
-- Frontend da duoc quet mojibake va giu cache-bust moi `p5a13_attendance_preview` de nguoi dung chi can `Ctrl + F5`.
+- Frontend da duoc quet mojibake va giu cache-bust moi `20260717_hotfix_tailwind_console` de nguoi dung chi can `Ctrl + F5`.
+- Neu DevTools Console van con dong Tailwind CDN sau hotfix, hay mo tab moi hoac `Ctrl + F5`; do thuong la log lich su/cached browser truoc khi doi asset path.
 
 ## Chuan hoa ten buu cuc Unicode
 

@@ -16,9 +16,9 @@ def test_attendance_cache_bust_preview_version_present():
     app_content = (REPO_ROOT / "webapp" / "static" / "js" / "app.js").read_text(encoding="utf-8")
     api_content = (REPO_ROOT / "webapp" / "static" / "js" / "api.js").read_text(encoding="utf-8")
 
-    assert "p5a13i_ui_acceptance_fix3" in index_content
-    assert "p5a13i_ui_acceptance_fix3" in app_content
-    assert "p5a13i_ui_acceptance_fix3" in api_content
+    assert "20260717_hotfix_tailwind_console" in index_content
+    assert "20260717_hotfix_tailwind_console" in app_content
+    assert "20260717_hotfix_tailwind_console" in api_content
 
 
 def test_attendance_wage_preview_controls_exist():

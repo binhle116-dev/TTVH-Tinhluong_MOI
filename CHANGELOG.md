@@ -1,5 +1,41 @@
 # CHANGELOG
 
+## P5A.12e1-doc-cleanup - Cap nhat bien ban nghiem thu sau khi bo Tailwind CDN
+
+* Ngay: 2026-07-17
+* Thay doi:
+  * Cap nhat `docs/ATTENDANCE_530100_ALLOCATION_UI_ACCEPTANCE.md` de khong con mo ta Tailwind CDN error nhu loi hien hanh.
+  * Ghi ro `cdn.tailwindcss.com` da duoc loai khoi asset path hien hanh.
+  * Ghi ro neu console con dong Tailwind cu thi do la log lich su/cached browser truoc hotfix.
+  * Bo sung huong dan xac nhan:
+    * mo tab moi hoac `Ctrl + F5`
+    * kiem tra page khong con script `cdn.tailwindcss.com`
+  * Dong bo ghi chu tuong ung trong `README.md` va `docs/RUNBOOK_LAN_OPERATION.md`.
+* Nguyen tac:
+  * Chi cap nhat tai lieu.
+  * Khong sua logic cham cong/preview luong/API.
+  * Khong sua don gia/schema/payroll.
+
+## P5A.12e-hotfix - Don loi Tailwind CDN/CSS console tren layout chung
+
+* Ngay: 2026-07-17
+* Thay doi:
+  * Bo `cdn.tailwindcss.com` khoi `webapp/static/index.html` va `webapp/static/khl.html`.
+  * Chuyen layout chung sang bundle CSS noi bo:
+    * `webapp/static/tailwind.source.css`
+    * `webapp/static/tailwind.bundle.css`
+    * `tailwind.config.js`
+  * Chuan hoa cac utility opacity trong source build de tranh `CssSyntaxError` runtime tu `@apply`.
+  * Tang cache-bust static len `20260717_hotfix_tailwind_console`.
+  * Them test tinh:
+    * khong con Tailwind CDN trong HTML phuc vu app
+    * bundle CSS noi bo ton tai
+    * chuoi loi da biet `text-blue-100/52` va `bg-rose-50/96` khong con trong source build
+* Nguyen tac:
+  * Chi sua layout/CSS console.
+  * Khong sua logic nghiep vu.
+  * Khong sua cham cong/luong/don gia/schema.
+
 ## P5A.13i - Nghiem thu UI preview phan bo luong A1/A2
 
 * Ngay: 2026-07-17
