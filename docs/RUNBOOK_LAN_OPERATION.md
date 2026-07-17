@@ -660,6 +660,8 @@ Cach xu ly:
 - neu payroll source = `ONLY_UNALLOCATED`, co the xem thu preview allocation bang:
   - `.\scripts\check_attendance_530100_wage_preview.ps1 -Month 2026-06`
   - `.\scripts\check_attendance_530100_wage_preview.ps1 -Month 2026-06 -AllocationMethod A2_SHIFT_COUNT`
+  - `.\scripts\check_attendance_530100_allocation_preview.ps1 -Month 2026-06 -AllocationMethod A1_COEFFICIENT_WEIGHTED -ExportExcelCheck`
+  - `.\scripts\check_attendance_530100_allocation_preview.ps1 -Month 2026-06 -AllocationMethod A2_SHIFT_COUNT -ExportExcelCheck`
 - UI 530100 co bo chon `A1_COEFFICIENT_WEIGHTED` / `A2_SHIFT_COUNT`; day chi la preview, khong ghi vao luong chinh.
 - script doi soat noi bo:
   - `.\scripts\check_attendance_530100_wage_reconciliation.ps1 -Month 2026-06`

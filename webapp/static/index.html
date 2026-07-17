@@ -28,7 +28,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="/static/styles.css?v=20260716_p5a13h_preview_allocation">
+  <link rel="stylesheet" href="/static/styles.css?v=20260717_p5a13i_ui_acceptance_fix3">
   <style type="text/tailwindcss">
     @layer base {
       :root { --app-font-family: "Times New Roman", Times, serif; }
@@ -40,7 +40,7 @@
     @layer components {
       .login-overlay { @apply fixed inset-0 z-50 hidden items-center justify-center bg-[linear-gradient(135deg,rgba(0,46,95,0.88),rgba(0,84,166,0.78))] p-6 backdrop-blur-md; }
       .login-overlay.active { @apply flex; }
-      .loading-overlay { @apply fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/18 backdrop-blur-[2px]; }
+      .loading-overlay { @apply fixed inset-0 z-40 hidden items-center justify-center bg-black/20 backdrop-blur-[2px]; }
       .loading-overlay.active { @apply flex; }
       .loading-card { @apply flex items-center gap-4 rounded-[22px] border border-white/60 bg-white/95 px-5 py-4 shadow-panel; }
       .loading-spinner { @apply h-11 w-11 animate-spin rounded-full border-[3px] border-slate-200 border-t-brand-blue; }
@@ -58,14 +58,14 @@
       .hero-text { @apply mt-5 text-sm leading-7 text-slate-600; }
       .login-form { @apply mt-6 space-y-4; }
       .login-form label, .admin-form label { @apply flex flex-col gap-2 text-sm font-semibold text-slate-500; }
-      .login-form input, .admin-form input, .admin-form select, .filter-field select, .topbar-search input { @apply h-12 rounded-2xl border border-slate-200 bg-white px-4 text-sm text-slate-700 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand-blue focus:ring-4 focus:ring-brand-blue/10; }
+      .login-form input, .admin-form input, .admin-form select, .filter-field select, .topbar-search input { @apply h-12 rounded-2xl border border-slate-200 bg-white px-4 text-sm text-slate-700 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand-blue focus:ring-4 focus:ring-[rgba(0,84,166,0.10)]; }
       .app-shell { @apply grid min-h-screen lg:grid-cols-[290px_minmax(0,1fr)]; }
       .sidebar { @apply relative flex h-screen flex-col overflow-hidden border-r border-[#0A3B74] bg-[linear-gradient(180deg,#0054A6_0%,#00498F_50%,#06376B_100%)] text-white shadow-[18px_0_48px_-32px_rgba(2,12,27,0.58)]; }
       .sidebar::before { content: ""; @apply absolute left-0 top-0 h-full w-full bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.12),transparent_32%),linear-gradient(180deg,transparent_0%,rgba(255,255,255,0.03)_100%)]; }
-      .sidebar::after { content: ""; @apply absolute -right-12 bottom-12 h-48 w-48 rounded-full bg-brand-orange/12 blur-3xl; }
+      .sidebar::after { content: ""; @apply absolute -right-12 bottom-12 h-48 w-48 rounded-full bg-[rgba(249,165,26,0.12)] blur-3xl; }
       .sidebar-top { @apply border-b border-white/10 px-6 py-7; }
       .sidebar-brand { @apply flex items-center gap-4; }
-      .sidebar-brand-mark { @apply flex h-13 w-13 items-center justify-center rounded-[18px] bg-white text-lg font-black text-brand-orange shadow-soft; }
+      .sidebar-brand-mark { @apply flex h-[3.25rem] w-[3.25rem] items-center justify-center rounded-[18px] bg-white text-lg font-black text-brand-orange shadow-soft; }
       .sidebar-brand-title { @apply text-[1.72rem] font-black tracking-tight text-white; }
       .sidebar-brand-subtitle { @apply text-sm text-blue-100/75; }
       .sidebar-body { @apply flex-1 space-y-9 overflow-y-auto px-4 py-6; }
@@ -99,11 +99,11 @@
       .content-shell { @apply space-y-6 px-5 py-6 sm:px-6 lg:px-8 lg:py-8; }
       .page-header { @apply relative flex flex-col gap-5 overflow-hidden rounded-[32px] border border-white/80 bg-[linear-gradient(135deg,rgba(255,255,255,0.98),rgba(245,248,252,0.94))] p-7 shadow-panel shadow-slate-900/8 xl:flex-row xl:items-end xl:justify-between; }
       .page-header::before { content: ""; @apply absolute inset-x-0 top-0 h-1.5 bg-[linear-gradient(90deg,#0054A6_0%,#0B6DCC_56%,#F9A51A_100%)]; }
-      .page-header::after { content: ""; @apply absolute right-[-3rem] top-[-3rem] h-40 w-40 rounded-full bg-brand-orange/10 blur-3xl; }
+      .page-header::after { content: ""; @apply absolute right-[-3rem] top-[-3rem] h-40 w-40 rounded-full bg-[rgba(249,165,26,0.10)] blur-3xl; }
       .page-kicker { @apply text-xs font-bold uppercase tracking-[0.34em] text-brand-orange; }
       #pageTitle { @apply mt-2 max-w-4xl text-3xl font-black tracking-tight text-slate-950 sm:text-[2.65rem]; }
       .page-meta-row { @apply mt-4 flex flex-wrap items-center gap-3; }
-      .page-chip { @apply inline-flex items-center rounded-full border border-brand-blue/10 bg-brand-blue/8 px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.22em] text-brand-blue; }
+      .page-chip { @apply inline-flex items-center rounded-full border border-[rgba(0,84,166,0.10)] bg-[rgba(0,84,166,0.08)] px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.22em] text-brand-blue; }
       .page-meta-text { @apply text-sm text-slate-500; }
       .page-scope { @apply mt-3 text-sm font-medium text-slate-600; }
       .capability-row { @apply mt-4 flex flex-wrap gap-2; }
@@ -145,8 +145,8 @@
       .kpi-note, .muted, .metric-foot, .form-note { @apply mt-2 text-sm leading-6 text-slate-500; }
       .kpi-meta { @apply mt-4 flex flex-wrap gap-2; }
       .trend-badge { @apply inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em]; }
-      .trend-badge.up { @apply border-brand-blue/15 bg-brand-blue/8 text-brand-blue; }
-      .trend-badge.down { @apply border-brand-orange/20 bg-brand-orange/10 text-brand-gold; }
+      .trend-badge.up { @apply border-[rgba(0,84,166,0.15)] bg-[rgba(0,84,166,0.08)] text-brand-blue; }
+      .trend-badge.down { @apply border-[rgba(249,165,26,0.20)] bg-[rgba(249,165,26,0.10)] text-brand-gold; }
       .trend-badge.neutral { @apply border-slate-200 bg-slate-100 text-slate-500; }
       .status-pill { @apply inline-flex min-w-[64px] items-center justify-center rounded-full px-3 py-1 text-xs font-black uppercase; }
       .status-pill.ok { @apply bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200; }
@@ -183,7 +183,7 @@
       .table-wrap tbody tr:hover { @apply bg-brand-blue/[0.035]; }
       .button { @apply inline-flex items-center justify-center rounded-2xl px-5 py-3 text-sm font-bold transition duration-150; }
       .button.primary { @apply bg-[linear-gradient(135deg,#F9A51A_0%,#F4B63E_100%)] text-slate-950 shadow-soft hover:-translate-y-0.5 hover:brightness-105; }
-      .button.ghost { @apply border border-slate-200 bg-white text-brand-blue hover:border-brand-blue/25 hover:bg-brand-blue/5; }
+      .button.ghost { @apply border border-slate-200 bg-white text-brand-blue hover:border-[rgba(0,84,166,0.25)] hover:bg-[rgba(0,84,166,0.05)]; }
       .button.compact { @apply px-4 py-2.5; }
       .status-box { @apply p-5; }
       .status-box.compact { @apply rounded-[24px] bg-slate-50/85; }
@@ -193,7 +193,7 @@
       .download-actions { @apply mt-2 flex; }
       .admin-layout { @apply grid gap-5 xl:grid-cols-[360px_minmax(0,1fr)]; }
       .admin-users, .checkbox-list { @apply grid gap-3; }
-      .admin-user-card { @apply cursor-pointer p-5 transition hover:-translate-y-0.5 hover:border-brand-blue/20; }
+      .admin-user-card { @apply cursor-pointer p-5 transition hover:-translate-y-0.5 hover:border-[rgba(0,84,166,0.20)]; }
       .admin-user-card.active { @apply border-brand-blue/25 bg-[linear-gradient(135deg,#0054A6_0%,#0A66C2_100%)] text-white; }
       .admin-user-card.active .muted { @apply text-white/80; }
       .admin-form { @apply space-y-4 rounded-[26px] border border-slate-200/80 bg-slate-50/70 p-6; }
@@ -218,8 +218,8 @@
         content: "";
         @apply absolute right-[-2rem] top-[-2rem] h-44 w-44 rounded-full blur-3xl;
       }
-      .overview-hero::after { @apply bg-brand-blue/10; }
-      .transport-hero::after { @apply bg-brand-orange/12; }
+      .overview-hero::after { @apply bg-[rgba(0,84,166,0.10)]; }
+      .transport-hero::after { @apply bg-[rgba(249,165,26,0.12)]; }
       .collection-hero::after { @apply bg-emerald-200/40; }
       .overview-hero #kpiGrid,
       .transport-hero #transportStatus,
@@ -1232,7 +1232,7 @@
     </div>
   </div>
 
-  <script type="module" src="/static/js/app.js?v=20260716_p5a13h_preview_allocation"></script>
+  <script type="module" src="/static/js/app.js?v=20260717_p5a13i_ui_acceptance_fix3"></script>
 </body>
 </html>
 

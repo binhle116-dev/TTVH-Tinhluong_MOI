@@ -42,7 +42,14 @@ from webapp.services.availability import available_months_for_module  # noqa: E4
 from webapp.services.pricing_service import cached_pricing  # noqa: E402
 from webapp.services.wages_service import build_payroll_board_for_office, build_payroll_v2  # noqa: E402
 from webapp.services.filter_date_service import CURRENT_YEAR  # noqa: E402
-from webapp.services.labor_service import cached_labor_directory, normalize_hrm_code, normalize_postman_code  # noqa: E402
+from webapp.repositories.labor_repository import read_labor_source_frame  # noqa: E402
+from webapp.services.labor_service import (  # noqa: E402
+    guess_labor_process,
+    labor_employee_key,
+    normalize_hrm_code,
+    normalize_postman_code,
+    resolve_business_office_by_name,
+)
 from webapp.utils.dataframe import clean_cell_text, clean_code_text  # noqa: E402
 from webapp.utils.office_names import get_canonical_office_name, normalize_office_name  # noqa: E402
 from webapp.config import (  # noqa: E402
@@ -347,23 +354,65 @@ def office_catalog_frame() -> pd.DataFrame:
 
 
 def labor_frame() -> pd.DataFrame:
-    payload = cached_labor_directory()
-    rows = payload.get("rows", [])
+    selected, _source_columns, _file_mtime, error = read_labor_source_frame()
+    columns = [
+        "employee_key",
+        "office_code",
+        "office_name",
+        "employee_code",
+        "employee_name",
+        "phone",
+        "job_title",
+        "contract_type",
+        "process_guess",
+        "is_mapped",
+        "updated_at",
+    ]
+    if error:
+        warn(f"labor_source: {error}")
+        return pd.DataFrame(columns=columns)
+    if selected.empty:
+        return pd.DataFrame(columns=columns)
+
+    rows: list[dict] = []
+    for row in selected.to_dict(orient="records"):
+        employee_name = clean_cell_text(row.get("employee_name", ""))
+        employee_code = normalize_hrm_code(row.get("employee_code", ""))
+        office_raw_name = clean_cell_text(row.get("office_raw_name", ""))
+        if not employee_name and not employee_code:
+            continue
+        office_meta = resolve_business_office_by_name(office_raw_name)
+        office_code = clean_code_text((office_meta or {}).get("code", ""))
+        office_name = get_canonical_office_name(office_code, (office_meta or {}).get("name", "")) if office_code else clean_cell_text(office_raw_name)
+        rows.append(
+            {
+                "employee_key": labor_employee_key(employee_code, employee_name, office_code or "unknown"),
+                "office_code": office_code or "UNMAPPED",
+                "office_name": office_name or "Chua xac dinh",
+                "employee_code": employee_code,
+                "employee_name": employee_name,
+                "phone": clean_cell_text(row.get("phone", "")),
+                "job_title": clean_cell_text(row.get("job_title", "")),
+                "contract_type": clean_cell_text(row.get("contract_type", "")),
+                "process_guess": guess_labor_process(row.get("job_title", "")),
+                "is_mapped": bool(office_code),
+            }
+        )
+
     if not rows:
-        return pd.DataFrame(columns=["employee_key", "office_code", "office_name", "employee_code", "employee_name", "phone", "job_title", "contract_type", "process_guess", "is_mapped", "updated_at"])
+        return pd.DataFrame(columns=columns)
+
     frame = pd.DataFrame(rows)
-    frame["employee_code"] = frame.get("employee_code", "").map(normalize_hrm_code)
-    frame["employee_key"] = frame.apply(
-        lambda row: f"HRM::{row['employee_code']}" if row.get("employee_code") else f"NAME::{row.get('office_code', 'UNMAPPED')}::{row.get('employee_name', '')}",
+    frame["office_code"] = frame["office_code"].fillna("").astype(str).str.strip()
+    frame["office_name"] = frame.apply(
+        lambda record: normalize_office_name(record.get("office_code", ""), record.get("office_name", "")),
         axis=1,
     )
-    frame["office_code"] = frame.get("office_code", "").fillna("").astype(str).str.strip()
-    frame["office_name"] = frame.get("office_name", "").fillna("").astype(str).str.strip()
     frame.loc[frame["office_code"].eq(""), "office_code"] = "UNMAPPED"
     frame.loc[frame["office_name"].eq(""), "office_name"] = "Chua xac dinh"
     frame = frame.drop_duplicates(subset=["employee_key", "office_code"], keep="first").reset_index(drop=True)
     frame["updated_at"] = datetime.now(UTC).isoformat(sep=" ", timespec="seconds")
-    return frame[["employee_key", "office_code", "office_name", "employee_code", "employee_name", "phone", "job_title", "contract_type", "process_guess", "is_mapped", "updated_at"]]
+    return frame[columns]
 
 
 def pricing_frames() -> dict[str, pd.DataFrame]:

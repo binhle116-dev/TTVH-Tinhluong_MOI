@@ -1,5 +1,30 @@
 # CHANGELOG
 
+## P5A.13i - Nghiem thu UI preview phan bo luong A1/A2
+
+* Ngay: 2026-07-17
+* Thay doi:
+  * Them tai lieu nghiem thu UI:
+    * `docs/ATTENDANCE_530100_ALLOCATION_UI_ACCEPTANCE.md`
+  * Them script check rieng:
+    * `scripts/check_attendance_530100_allocation_preview.ps1`
+  * UI preview 530100 lam ro hon:
+    * dong canh bao `Day la preview phan bo, chua ghi vao luong chinh.`
+    * hien `allocation_method`
+    * hien `allocation_status`
+    * hien `allocation_rounding_difference`
+  * Export preview van phan anh dung `allocation_method` theo query.
+  * Them test cho:
+    * script allocation preview ton tai
+    * export workbook phan anh dung `allocation_method`
+    * UI static co canh bao chua ghi luong chinh
+* Nguyen tac:
+  * Chua ghi luong chinh.
+  * Chua cap nhat payroll.
+  * Chua chon cong thuc chinh thuc.
+  * Khong sua don gia.
+  * Khong sua schema.
+
 ## P5A.13h - Preview phan bo luong ONLY_UNALLOCATED cho cham cong 530100
 
 * Ngay: 2026-07-16

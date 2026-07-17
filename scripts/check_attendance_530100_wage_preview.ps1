@@ -14,9 +14,10 @@ if (-not (Test-Path $pythonExe)) {
 
 $logsDir = Join-Path $repoRoot "logs"
 New-Item -ItemType Directory -Force -Path $logsDir | Out-Null
-$timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
-$logPath = Join-Path $logsDir "attendance_530100_wage_preview_check_$timestamp.log"
-$tempScript = Join-Path $env:TEMP "attendance_530100_wage_preview_check_$timestamp.py"
+$timestamp = Get-Date -Format "yyyyMMdd_HHmmss_fff"
+$uniqueId = [guid]::NewGuid().ToString("N")
+$logPath = Join-Path $logsDir "attendance_530100_wage_preview_check_${timestamp}_$uniqueId.log"
+$tempScript = Join-Path $env:TEMP "attendance_530100_wage_preview_check_${timestamp}_$uniqueId.py"
 
 @'
 from __future__ import annotations

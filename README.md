@@ -92,6 +92,7 @@ Preview luong 530100:
 - tai lieu de xuat cong thuc: `docs/ATTENDANCE_530100_WAGE_FORMULA_PROPOSAL.md`
 - tai lieu doi soat preview: `docs/ATTENDANCE_530100_WAGE_PREVIEW_RECONCILIATION.md`
 - script doi soat: `scripts/check_attendance_530100_wage_reconciliation.ps1`
+- script check allocation preview: `scripts/check_attendance_530100_allocation_preview.ps1`
 - script chan doan khoa ghep: `scripts/check_attendance_530100_employee_matching.ps1`
 - script chan doan nguon payroll: `scripts/check_payroll_source_530100.ps1`
 - script so sanh nhanh 2026-05/06/07: `scripts/check_payroll_source_530100_range.ps1`
@@ -112,6 +113,7 @@ Preview luong 530100:
   - `manual_matches_applied_count`
 - export preview Excel bo sung cac sheet: `DoiSoat`, `PayrollOnly`, `Unallocated`
 - export preview Excel bo sung them: `KeyDiagnostics`, `PossibleMatches`, `Allocation_Detail`
+- tai lieu nghiem thu UI allocation: `docs/ATTENDANCE_530100_ALLOCATION_UI_ACCEPTANCE.md`
 - neu con `payroll_only` hoac `unallocated`, UI se canh bao: `C?n ??i so?t d? li?u tr??c khi ch?n c?ng th?c t?nh ti?n.`
 - neu payroll co tien nhung khong co dong ca nhan, UI se canh bao ro day la van de nguon payroll/unallocated, khong tu dong quy loi cho cham cong.
 - neu payroll source status la `NO_ACTIVE_AMOUNT`, can kiem tra them pricing metadata va nhanh SQL payroll thay vi tiep tuc soat employee_key.

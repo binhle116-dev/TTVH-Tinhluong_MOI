@@ -188,3 +188,11 @@ Rule file runtime: `config/attendance_530100_reconciliation_rules.json`
   - `A1_COEFFICIENT_WEIGHTED`: theo tong he so cham cong
   - `A2_SHIFT_COUNT`: theo tong so ca
 - Day van chi la preview nghiep vu, khong ghi vao luong chinh, khong sua don gia, khong sua schema.
+
+## P5A.13i UI acceptance
+
+- Da bo sung script:
+  - `.\scripts\check_attendance_530100_allocation_preview.ps1 -Month 2026-06 -AllocationMethod A1_COEFFICIENT_WEIGHTED`
+  - `.\scripts\check_attendance_530100_allocation_preview.ps1 -Month 2026-06 -AllocationMethod A2_SHIFT_COUNT`
+- Muc tieu la nghiem thu rieng cho preview allocation A1/A2 tren UI va export.
+- Tai lieu checklist: `docs/ATTENDANCE_530100_ALLOCATION_UI_ACCEPTANCE.md`

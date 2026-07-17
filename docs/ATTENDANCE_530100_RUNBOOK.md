@@ -84,6 +84,8 @@ Script preview:
 ```powershell
 .\scripts\check_attendance_530100_wage_preview.ps1 -Month 2026-06
 .\scripts\check_attendance_530100_wage_preview.ps1 -Month 2026-06 -AllocationMethod A2_SHIFT_COUNT
+.\scripts\check_attendance_530100_allocation_preview.ps1 -Month 2026-06 -AllocationMethod A1_COEFFICIENT_WEIGHTED -ExportExcelCheck
+.\scripts\check_attendance_530100_allocation_preview.ps1 -Month 2026-06 -AllocationMethod A2_SHIFT_COUNT -ExportExcelCheck
 ```
 
 ## Doi soat du lieu preview

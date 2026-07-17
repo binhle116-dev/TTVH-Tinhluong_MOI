@@ -16,9 +16,9 @@ def test_attendance_cache_bust_preview_version_present():
     app_content = (REPO_ROOT / "webapp" / "static" / "js" / "app.js").read_text(encoding="utf-8")
     api_content = (REPO_ROOT / "webapp" / "static" / "js" / "api.js").read_text(encoding="utf-8")
 
-    assert "p5a13h_preview_allocation" in index_content
-    assert "p5a13h_preview_allocation" in app_content
-    assert "p5a13h_preview_allocation" in api_content
+    assert "p5a13i_ui_acceptance_fix3" in index_content
+    assert "p5a13i_ui_acceptance_fix3" in app_content
+    assert "p5a13i_ui_acceptance_fix3" in api_content
 
 
 def test_attendance_wage_preview_controls_exist():
@@ -48,3 +48,4 @@ def test_attendance_wage_preview_reconciliation_copy_exists():
     assert "Payroll-only \\u0111\\u00e3 lo\\u1ea1i tr\\u1eeb" in app_content
     assert "Unallocated \\u0111\\u00e3 lo\\u1ea1i tr\\u1eeb" in app_content
     assert "Khong auto-match; can xac nhan nghiep vu hoac tao manual employee match rule." in app_content
+    assert "\\u0110\\u00e2y l\\u00e0 preview ph\\u00e2n b\\u1ed5, ch\\u01b0a ghi v\\u00e0o l\\u01b0\\u01a1ng ch\\u00ednh." in app_content

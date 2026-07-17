@@ -1,6 +1,6 @@
-import { api } from "./api.js?v=20260716_p5a13h_preview_allocation";
-import { safeLocalStorageGet, safeLocalStorageSet } from "./storage.js?v=20260716_p5a13h_preview_allocation";
-import { buildQuery, fmtDateTime, fmtNumber, qs } from "./utils.js?v=20260716_p5a13h_preview_allocation";
+import { api } from "./api.js?v=20260717_p5a13i_ui_acceptance_fix3";
+import { safeLocalStorageGet, safeLocalStorageSet } from "./storage.js?v=20260717_p5a13i_ui_acceptance_fix3";
+import { buildQuery, fmtDateTime, fmtNumber, qs } from "./utils.js?v=20260717_p5a13i_ui_acceptance_fix3";
 
 const PROCESS_MODULES = ["production", "transit", "transport", "collection", "delivery"];
 const MODULE_CAPABILITIES = ["production", "transit", "transport", "collection", "delivery"];
@@ -1747,9 +1747,9 @@ function renderAttendance530100Preview() {
   ].join("");
 
   const warningItems = [];
-  warningItems.push("Ch\u1ec9 l\u00e0 d\u1eef li\u1ec7u preview, ch\u01b0a ghi v\u00e0o l\u01b0\u01a1ng ch\u00ednh.");
+  warningItems.push("\u0110\u00e2y l\u00e0 preview ph\u00e2n b\u1ed5, ch\u01b0a ghi v\u00e0o l\u01b0\u01a1ng ch\u00ednh.");
   if (allocationStatus === "PREVIEW_ONLY") {
-    warningItems.push("Preview phan bo chua ghi vao luong chinh.");
+    warningItems.push("Preview ph\u00e2n b\u1ed5 ch\u01b0a ghi v\u00e0o l\u01b0\u01a1ng ch\u00ednh.");
   }
   if (allocationStatus === "CANNOT_ALLOCATE_ZERO_WEIGHT") {
     warningItems.push("Khong the phan bo preview vi tong trong so bang 0.");
@@ -1777,7 +1777,7 @@ function renderAttendance530100Preview() {
   warningItems.push(...(payload.reconciliation_reasons || []));
   if (state.attendance530100PreviewError) warningItems.push(state.attendance530100PreviewError);
   warningsEl.innerHTML = warningItems.length
-    ? `<div class="message-box warn">${warningItems.map((item) => `<div>${item}</div>`).join("")}</div>`
+    ? `<div class="message-box warn"><div><strong>\u0110\u00e2y l\u00e0 preview ph\u00e2n b\u1ed5, ch\u01b0a ghi v\u00e0o l\u01b0\u01a1ng ch\u00ednh.</strong></div>${warningItems.slice(1).map((item) => `<div>${item}</div>`).join("")}</div>`
     : "";
 
   const rows = payload.rows || [];

@@ -546,6 +546,33 @@ def test_export_attendance_wage_preview_contains_expected_sheets_and_columns(mon
         Path(export_path).unlink(missing_ok=True)
 
 
+def test_export_attendance_wage_preview_reflects_selected_allocation_method(monkeypatch, tmp_path):
+    _patch_rule_paths(monkeypatch, tmp_path)
+    monkeypatch.setattr(attendance_wage_preview_service, "get_attendance_530100", lambda **_: _attendance_payload("LOCKED"))
+    monkeypatch.setattr(
+        attendance_wage_preview_service,
+        "build_payroll_v2",
+        lambda office_code, month: _payroll_unallocated_only_payload(555000.0),
+    )
+
+    export_path = attendance_wage_preview_service.export_attendance_wage_preview(
+        "2026-06",
+        allocation_method=attendance_wage_preview_service.ALLOCATION_METHOD_A2,
+    )
+    try:
+        workbook = load_workbook(export_path)
+        preview_headers = [cell.value for cell in workbook["Preview_Luong_530100"][1]]
+        method_col = preview_headers.index("allocation_method") + 1
+        method_values = {
+            workbook["Preview_Luong_530100"].cell(row=row_idx, column=method_col).value
+            for row_idx in range(2, workbook["Preview_Luong_530100"].max_row + 1)
+            if workbook["Preview_Luong_530100"].cell(row=row_idx, column=method_col).value
+        }
+        assert attendance_wage_preview_service.ALLOCATION_METHOD_A2 in method_values
+    finally:
+        Path(export_path).unlink(missing_ok=True)
+
+
 def test_wage_preview_api_exists_and_requires_auth():
     for path in [
         "/api/attendance/530100/wage-preview?month=2026-06",
@@ -558,6 +585,7 @@ def test_wage_preview_api_exists_and_requires_auth():
 
 def test_wage_preview_scripts_exist():
     repo_root = Path(__file__).resolve().parents[1]
+    assert (repo_root / "scripts" / "check_attendance_530100_allocation_preview.ps1").exists()
     assert (repo_root / "scripts" / "check_attendance_530100_wage_preview.ps1").exists()
     assert (repo_root / "scripts" / "check_attendance_530100_wage_reconciliation.ps1").exists()
     assert (repo_root / "scripts" / "check_attendance_530100_employee_matching.ps1").exists()

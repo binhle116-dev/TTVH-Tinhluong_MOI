@@ -135,3 +135,16 @@
   - `A1_COEFFICIENT_WEIGHTED`
   - `A2_SHIFT_COUNT`
 - Ket qua nay chi de tham khao, khong phai bang luong chinh thuc va khong ghi vao payroll.
+
+## P5A.13i UI acceptance note
+
+- Da co script check allocation preview rieng cho A1/A2.
+- UI da hien ro:
+  - allocation method
+  - allocation status
+  - allocation rounding difference
+  - canh bao preview chua ghi vao luong chinh
+- Muc nay van giu nguyen:
+  - chua chon cong thuc chinh thuc
+  - chua ghi luong chinh
+  - khong sua don gia/schema
