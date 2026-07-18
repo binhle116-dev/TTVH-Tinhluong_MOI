@@ -10,7 +10,7 @@ Webapp FastAPI dung de theo doi san luong van hanh, cong doan, lao dong va tien 
 - Khong dung Google Fonts, CDN font hoac file font rieng trong repo.
 - Layout chung da bo Tailwind CDN runtime; frontend dung CSS noi bo `webapp/static/tailwind.bundle.css`.
 - HTML phai giu `<meta charset="UTF-8">` va file text frontend phai luu UTF-8.
-- Frontend da duoc quet mojibake va giu cache-bust moi `20260717_allocation_readiness` de nguoi dung chi can `Ctrl + F5`.
+- Frontend da duoc quet mojibake va giu cache-bust moi `20260717_attendance_only_rules` de nguoi dung chi can `Ctrl + F5`.
 - Neu DevTools Console van con dong Tailwind CDN sau hotfix, hay mo tab moi hoac `Ctrl + F5`; do thuong la log lich su/cached browser truoc khi doi asset path.
 
 ## Chuan hoa ten buu cuc Unicode
@@ -99,6 +99,7 @@ Preview luong 530100:
 - script check allocation preview: `scripts/check_attendance_530100_allocation_preview.ps1`
 - script so sanh A1/A2: `scripts/check_attendance_530100_allocation_comparison.ps1`
 - script readiness gate: `scripts/check_attendance_530100_allocation_readiness.ps1`
+- script chan doan ap rule doi soat: `scripts/check_attendance_530100_reconciliation_rule_application.ps1`
 - script chan doan khoa ghep: `scripts/check_attendance_530100_employee_matching.ps1`
 - script chan doan nguon payroll: `scripts/check_payroll_source_530100.ps1`
 - script so sanh nhanh 2026-05/06/07: `scripts/check_payroll_source_530100_range.ps1`
@@ -125,7 +126,13 @@ Preview luong 530100:
 - readiness gate chi cho phep `READY_FOR_REVIEW` khi:
   - thang da `LOCKED`
   - `ReconciliationReady = true`
+- `ReconciliationReady` se van = `false` neu con:
+  - `attendance_only` chua phan loai
+  - `unallocated` chua phan loai
 - readiness gate khong tu khoa thang, khong tu import rule, khong chon A1/A2 la chinh thuc.
+- script export/import/validate rule da ho tro them nhom `attendance_only`.
+- service/runtime rule doc duoc ca file JSON co BOM UTF-8 va nhan ca `classification`/`manual_classification`, `note`/`manual_note`.
+- readiness/reconciliation summary hien them so rule matched/missing cho attendance-only, payroll-only va unallocated.
 - neu con `payroll_only` hoac `unallocated`, UI se canh bao: `C?n ??i so?t d? li?u tr??c khi ch?n c?ng th?c t?nh ti?n.`
 - neu payroll co tien nhung khong co dong ca nhan, UI se canh bao ro day la van de nguon payroll/unallocated, khong tu dong quy loi cho cham cong.
 - neu payroll source status la `NO_ACTIVE_AMOUNT`, can kiem tra them pricing metadata va nhanh SQL payroll thay vi tiep tuc soat employee_key.

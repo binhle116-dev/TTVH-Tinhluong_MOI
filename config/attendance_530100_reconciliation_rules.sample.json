@@ -1,4 +1,11 @@
 {
+  "attendance_only_classification": {
+    "attendance_employee_key_here": {
+      "classification": "MISSING_PAYROLL_ENTRY",
+      "note": "Co cham cong nhung chua co dong luong ca nhan",
+      "exclude_from_formula_preview": false
+    }
+  },
   "payroll_only_classification": {
     "employee_key_here": {
       "classification": "UNKNOWN",

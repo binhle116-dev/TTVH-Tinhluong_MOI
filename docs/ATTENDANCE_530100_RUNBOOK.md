@@ -90,6 +90,7 @@ Script preview:
 .\scripts\check_attendance_530100_allocation_preview.ps1 -Month 2026-06 -AllocationMethod A2_SHIFT_COUNT -ExportExcelCheck
 .\scripts\check_attendance_530100_allocation_comparison.ps1 -Month 2026-06
 .\scripts\check_attendance_530100_allocation_comparison.ps1 -Month 2026-06 -ExportExcelCheck
+.\\scripts\\check_attendance_530100_allocation_readiness.ps1 -Month 2026-06
 ```
 
 ## So sanh A1/A2
@@ -105,6 +106,15 @@ Script preview:
 - `recommendation_status = NOT_READY` neu:
   - thang chua `LOCKED`
   - hoac doi soat preview chua san sang
+- readiness gate hien doc them:
+  - `attendance_only_excluded_count`
+  - `attendance_only_rule_matched_count`
+  - `attendance_only_rule_missing_count`
+  - `attendance_only_needs_review_count`
+  - `unallocated_excluded_count`
+  - `unallocated_rule_matched_count`
+  - `unallocated_rule_missing_count`
+  - `unallocated_needs_review_count`
 - khi du dieu kien, he thong chi de xuat `READY_FOR_REVIEW`, khong tu dong chon cong thuc chinh thuc.
 
 ## Readiness gate truoc khi review
@@ -131,7 +141,7 @@ Neu `ReadyForReview = False`:
 2. Neu `MonthStatus <> LOCKED`, vao UI `Cham cong 530100`, kiem tra lai du lieu va bam `Khoa thang`.
 3. Neu `ReconciliationReady = False`, lam theo luong:
    - export template doi soat
-   - nghiep vu dien classification
+   - nghiep vu dien `attendance_only_to_classify.csv`, `unallocated_to_classify.csv` va `payroll_only_to_classify.csv` neu co
    - import `DryRun`
    - import that
    - validate rule
@@ -154,6 +164,7 @@ Script doi soat:
 
 ```powershell
 .\scripts\check_attendance_530100_wage_reconciliation.ps1 -Month 2026-06
+.\\scripts\\check_attendance_530100_reconciliation_rule_application.ps1 -Month 2026-06
 .\scripts\check_attendance_530100_wage_reconciliation.ps1 -Month 2026-06 -ExportCsv
 .\scripts\check_attendance_530100_employee_matching.ps1 -Month 2026-06
 .\scripts\check_attendance_530100_employee_matching.ps1 -Month 2026-06 -ExportCsv
@@ -182,6 +193,8 @@ Tai lieu lien quan:
 - File mau: `config/attendance_530100_reconciliation_rules.json`
 - Script tao nhap: `./scripts/init_attendance_530100_reconciliation_rules.ps1 -Month 2026-06`
 - Script check se hien them excluded / needs review / reconciliation ready va ly do neu chua ready.
+- Runtime rule JSON co BOM UTF-8 van duoc doc dung.
+- Rule file co the dung ca `classification`/`manual_classification` va `note`/`manual_note`.
 
 ## Manual employee match rule
 

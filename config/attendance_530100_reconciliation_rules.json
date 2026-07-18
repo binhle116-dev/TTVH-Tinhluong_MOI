@@ -1,30 +1,59 @@
-{
-  "payroll_only_classification": {},
-  "unallocated_classification": {
-    "KHAI_THÁC": {
-      "classification": "UNKNOWN",
-      "note": "",
-      "exclude_from_formula_preview": false
-    },
-    "QUÁ_GIANG": {
-      "classification": "UNKNOWN",
-      "note": "",
-      "exclude_from_formula_preview": false
-    },
-    "THU_GOM": {
-      "classification": "UNKNOWN",
-      "note": "",
-      "exclude_from_formula_preview": false
-    },
-    "VẬN_CHUYỂN": {
-      "classification": "UNKNOWN",
-      "note": "",
-      "exclude_from_formula_preview": false
-    },
-    "PHÁT": {
-      "classification": "UNKNOWN",
-      "note": "",
-      "exclude_from_formula_preview": false
-    }
-  }
+﻿{
+    "attendance_only_classification":  {
+                                           "HRM::00073099":  {
+                                                                 "classification":  "VALID_ATTENDANCE_ONLY_FOR_ALLOCATION",
+                                                                 "note":  "Lao Ä‘á»™ng cÃ³ cháº¥m cÃ´ng, dÃ¹ng lÃ m Ä‘á»‘i tÆ°á»£ng nháº­n phÃ¢n bá»• lÆ°Æ¡ng tá»•ng há»£p 530100.",
+                                                                 "exclude_from_formula_preview":  false
+                                                             },
+                                           "HRM::00062539":  {
+                                                                 "classification":  "VALID_ATTENDANCE_ONLY_FOR_ALLOCATION",
+                                                                 "note":  "Lao Ä‘á»™ng cÃ³ cháº¥m cÃ´ng, dÃ¹ng lÃ m Ä‘á»‘i tÆ°á»£ng nháº­n phÃ¢n bá»• lÆ°Æ¡ng tá»•ng há»£p 530100.",
+                                                                 "exclude_from_formula_preview":  false
+                                                             },
+                                           "HRM::00062510":  {
+                                                                 "classification":  "VALID_ATTENDANCE_ONLY_FOR_ALLOCATION",
+                                                                 "note":  "Lao Ä‘á»™ng cÃ³ cháº¥m cÃ´ng, dÃ¹ng lÃ m Ä‘á»‘i tÆ°á»£ng nháº­n phÃ¢n bá»• lÆ°Æ¡ng tá»•ng há»£p 530100.",
+                                                                 "exclude_from_formula_preview":  false
+                                                             },
+                                           "HRM::00062537":  {
+                                                                 "classification":  "VALID_ATTENDANCE_ONLY_FOR_ALLOCATION",
+                                                                 "note":  "Lao Ä‘á»™ng cÃ³ cháº¥m cÃ´ng, dÃ¹ng lÃ m Ä‘á»‘i tÆ°á»£ng nháº­n phÃ¢n bá»• lÆ°Æ¡ng tá»•ng há»£p 530100.",
+                                                                 "exclude_from_formula_preview":  false
+                                                             },
+                                           "HRM::00112757":  {
+                                                                 "classification":  "VALID_ATTENDANCE_ONLY_FOR_ALLOCATION",
+                                                                 "note":  "Lao Ä‘á»™ng cÃ³ cháº¥m cÃ´ng, dÃ¹ng lÃ m Ä‘á»‘i tÆ°á»£ng nháº­n phÃ¢n bá»• lÆ°Æ¡ng tá»•ng há»£p 530100.",
+                                                                 "exclude_from_formula_preview":  false
+                                                             }
+                                       },
+    "payroll_only_classification":  {
+
+                                    },
+    "unallocated_classification":  {
+                                       "KHAI_THÃC":  {
+                                                          "classification":  "AGGREGATE_PROCESS",
+                                                          "note":  "Dòng lương tổng hợp của 530100, dùng làm nguồn tiền phân bổ preview.",
+                                                          "exclude_from_formula_preview":  false
+                                                      },
+                                       "QUÃ_GIANG":  {
+                                                          "classification":  "AGGREGATE_PROCESS",
+                                                          "note":  "Dòng lương tổng hợp của 530100, dùng làm nguồn tiền phân bổ preview.",
+                                                          "exclude_from_formula_preview":  false
+                                                      },
+                                       "THU_GOM":  {
+                                                       "classification":  "EXCLUDE_FROM_ATTENDANCE_PREVIEW",
+                                                       "note":  "Dòng tổng hợp bằng 0, không ảnh hưởng nguồn tiền phân bổ preview.",
+                                                       "exclude_from_formula_preview":  true
+                                                   },
+                                       "Váº¬N_CHUYá»‚N":  {
+                                                              "classification":  "EXCLUDE_FROM_ATTENDANCE_PREVIEW",
+                                                              "note":  "Dòng tổng hợp bằng 0, không ảnh hưởng nguồn tiền phân bổ preview.",
+                                                              "exclude_from_formula_preview":  true
+                                                          },
+                                       "PHÃT":  {
+                                                     "classification":  "EXCLUDE_FROM_ATTENDANCE_PREVIEW",
+                                                     "note":  "Dòng tổng hợp bằng 0, không ảnh hưởng nguồn tiền phân bổ preview.",
+                                                     "exclude_from_formula_preview":  true
+                                                 }
+                                   }
 }

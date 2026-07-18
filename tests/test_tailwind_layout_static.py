@@ -1,4 +1,4 @@
-from pathlib import Path
+﻿from pathlib import Path
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -11,7 +11,7 @@ def test_layout_html_uses_local_tailwind_bundle_not_cdn():
     assert "cdn.tailwindcss.com" not in index_content
     assert "cdn.tailwindcss.com" not in khl_content
     assert 'type="text/tailwindcss"' not in index_content
-    assert "/static/tailwind.bundle.css?v=20260717_allocation_readiness" in index_content
+    assert "/static/tailwind.bundle.css?v=20260717_attendance_only_rules" in index_content
     assert "/static/tailwind.bundle.css?v=20260717_hotfix_tailwind_console" in khl_content
 
 

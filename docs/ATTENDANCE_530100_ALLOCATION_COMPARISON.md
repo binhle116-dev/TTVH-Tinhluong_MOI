@@ -77,6 +77,17 @@ Script in:
 - `BlockingReasons`
 - `NextActions`
 
+Readiness se doc them:
+
+- `attendance_only_excluded_count`
+- `attendance_only_rule_matched_count`
+- `attendance_only_rule_missing_count`
+- `attendance_only_needs_review_count`
+- `unallocated_excluded_count`
+- `unallocated_rule_matched_count`
+- `unallocated_rule_missing_count`
+- `unallocated_needs_review_count`
+
 Quy tac:
 
 - `ReadyForReview = true` chi khi:
@@ -93,6 +104,22 @@ Neu chua ready, huong xu ly la:
 5. Validate rule.
 6. Check reconciliation lai.
 7. Neu thang chua khoa, vao UI `Cham cong 530100` va bam `Khoa thang`.
+
+Neu con `attendance_only` needs review, can dien file:
+
+- `attendance_only_to_classify.csv`
+
+Neu con `unallocated` needs review, can dien file:
+
+- `unallocated_to_classify.csv`
+
+Khi can giai thich vi sao van chua ready, dung them:
+
+```powershell
+.\scripts\check_attendance_530100_reconciliation_rule_application.ps1 -Month 2026-06
+```
+
+Script nay in ro `candidate_rule_keys`, `rule_key_matched`, `classification_source` va `needs_review` cho tung dong attendance-only/unallocated.
 
 ## Export Excel
 

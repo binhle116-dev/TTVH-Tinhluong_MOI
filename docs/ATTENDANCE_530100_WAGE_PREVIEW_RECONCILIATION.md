@@ -19,6 +19,12 @@
 
 - co trong cham cong nhung chua thay trong payroll hien co
 - can kiem tra thieu dong luong, thieu mapping lao dong hoac thang payroll khong co nguoi do
+- da co rule thu cong cho attendance-only:
+  - `MISSING_PAYROLL_ENTRY`
+  - `VALID_ATTENDANCE_ONLY_FOR_ALLOCATION`
+  - `EXCLUDE_FROM_ATTENDANCE_PREVIEW`
+  - `NEEDS_PAYROLL_MAPPING`
+  - `UNKNOWN`
 
 ### Payroll-only
 
@@ -41,14 +47,28 @@ Day la phan loai chuan doan de nghiep vu soat tiep, chua phai ket luan tinh luon
 
 - `summary.matched_employee_count`
 - `summary.attendance_only_count`
+- `summary.attendance_only_excluded_count`
+- `summary.attendance_only_rule_matched_count`
+- `summary.attendance_only_rule_missing_count`
+- `summary.attendance_only_needs_review_count`
 - `summary.payroll_only_count`
 - `summary.unallocated_count`
+- `summary.unallocated_rule_matched_count`
+- `summary.unallocated_rule_missing_count`
 - `summary.payroll_source_status`
 - `summary.payroll_employee_row_count`
 - `summary.payroll_unallocated_row_count`
 - `summary.possible_match_count`
 - `summary.manual_matches_applied_count`
 - `attendance_only_employees`
+  - co them:
+    - `manual_classification`
+    - `manual_note`
+    - `exclude_from_formula_preview`
+    - `classification_source`
+    - `rule_key_matched`
+    - `candidate_rule_keys`
+    - `needs_review`
 - `payroll_only_employees`
 - `unallocated_rows`
 - `attendance_keys`
@@ -63,6 +83,7 @@ Day la phan loai chuan doan de nghiep vu soat tiep, chua phai ket luan tinh luon
 
 ```powershell
 .\scripts\check_attendance_530100_wage_reconciliation.ps1 -Month 2026-06
+.\\scripts\\check_attendance_530100_reconciliation_rule_application.ps1 -Month 2026-06
 ```
 
 Export CSV:
@@ -82,6 +103,18 @@ Va cac file:
 - `payroll_only_employees.csv`
 - `unallocated_rows.csv`
 - `warnings.csv`
+
+Template de nghiep vu dien rule:
+
+```powershell
+.\scripts\export_attendance_530100_reconciliation_template.ps1 -Month 2026-06
+```
+
+Se tao them:
+
+- `attendance_only_to_classify.csv`
+- `payroll_only_to_classify.csv`
+- `unallocated_to_classify.csv`
 
 Script chan doan khoa ghep:
 
@@ -130,7 +163,11 @@ Neu `-ExportCsv`, script tao them:
   - `payroll_only_needs_review_count`
   - `unallocated_excluded_count`
   - `unallocated_needs_review_count`
-  - `reconciliation_ready`
+- `reconciliation_ready`
+- Rule reader nhan ca `classification`/`manual_classification` va `note`/`manual_note`.
+- Runtime JSON co BOM UTF-8 van duoc doc dung.
+- Attendance-only match duoc theo `employee_key`, `employee_code`, `HRM::employee_code`.
+- Unallocated match theo process key da normalize, on dinh hon khi file rule co Unicode/mojibake.
 - Chua duoc phep chon cong thuc A/B khi `reconciliation_ready = false`.
 
 ## P5A.13d workflow
@@ -142,6 +179,15 @@ Neu `-ExportCsv`, script tao them:
 5. Validate rule
 6. Check reconciliation
 7. Chi khi `ReconciliationReady = true` moi chon cong thuc A/B
+
+Cho mốc attendance-only/unallocated:
+
+- import dry-run:
+  - `.\scripts\import_attendance_530100_reconciliation_rules.ps1 -AttendanceOnlyCsv <...> -UnallocatedCsv <...> -DryRun`
+- validate:
+  - `.\scripts\validate_attendance_530100_reconciliation_rules.ps1`
+- readiness:
+  - `.\scripts\check_attendance_530100_allocation_readiness.ps1 -Month 2026-06`
 
 Rule file commit-safe: `config/attendance_530100_reconciliation_rules.sample.json`
 Rule file runtime: `config/attendance_530100_reconciliation_rules.json`

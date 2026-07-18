@@ -1,6 +1,6 @@
-﻿import { api } from "./api.js?v=20260717_allocation_readiness";
-import { safeLocalStorageGet, safeLocalStorageSet } from "./storage.js?v=20260717_allocation_readiness";
-import { buildQuery, fmtDateTime, fmtNumber, qs } from "./utils.js?v=20260717_allocation_readiness";
+﻿import { api } from "./api.js?v=20260717_attendance_only_rules";
+import { safeLocalStorageGet, safeLocalStorageSet } from "./storage.js?v=20260717_attendance_only_rules";
+import { buildQuery, fmtDateTime, fmtNumber, qs } from "./utils.js?v=20260717_attendance_only_rules";
 
 const PROCESS_MODULES = ["production", "transit", "transport", "collection", "delivery"];
 const MODULE_CAPABILITIES = ["production", "transit", "transport", "collection", "delivery"];
@@ -1743,6 +1743,7 @@ function renderAttendance530100Preview() {
     statusCard("Tr\u1ea1ng th\u00e1i th\u00e1ng", payload.month_status || "DRAFT", payload.month_status === "LOCKED" ? "C\u00f3 th\u1ec3 d\u00f9ng \u0111\u1ec3 \u0111\u1ed1i chi\u1ebfu \u1ed5n \u0111\u1ecbnh h\u01a1n." : "D\u1eef li\u1ec7u ch\u1ea5m c\u00f4ng ch\u01b0a ch\u1ed1t, ch\u1ec9 xem th\u1eed.", true),
     statusCard("Matched", fmtNumber(summary.matched_employee_count || 0), `Ch\u1ea5m c\u00f4ng ${fmtNumber(summary.attendance_employee_count || 0)} \u2022 L\u01b0\u01a1ng ${fmtNumber(summary.payroll_employee_count || 0)}`),
     statusCard("Attendance-only", fmtNumber(summary.attendance_only_count || 0), "C\u00f3 trong ch\u1ea5m c\u00f4ng nh\u01b0ng ch\u01b0a th\u1ea5y trong l\u01b0\u01a1ng hi\u1ec7n c\u00f3."),
+    statusCard("Attendance-only \u0111\u00e3 lo\u1ea1i tr\u1eeb", fmtNumber(summary.attendance_only_excluded_count || 0), `C\u1ea7n r\u00e0 so\u00e1t ${fmtNumber(summary.attendance_only_needs_review_count || 0)} attendance-only.`),
     statusCard("Payroll-only", fmtNumber(summary.payroll_only_count || 0), "C\u00f3 trong l\u01b0\u01a1ng hi\u1ec7n c\u00f3 nh\u01b0ng ch\u01b0a th\u1ea5y trong ch\u1ea5m c\u00f4ng."),
     statusCard("Payroll source status", payrollSourceStatus, `Raw ${fmtNumber(summary.payroll_raw_row_count || 0)} \u2022 Ca nhan ${fmtNumber(summary.payroll_employee_row_count || 0)} \u2022 Unallocated ${fmtNumber(summary.payroll_unallocated_row_count || 0)}`),
     statusCard("Payroll-only \u0111\u00e3 lo\u1ea1i tr\u1eeb", fmtNumber(summary.payroll_only_excluded_count || 0), `C\u1ea7n r\u00e0 so\u00e1t ${fmtNumber(summary.payroll_only_needs_review_count || 0)} lao \u0111\u1ed9ng payroll-only.`),
@@ -1784,6 +1785,9 @@ function renderAttendance530100Preview() {
   if (!summary.reconciliation_ready) {
     warningItems.push("Ch\u01b0a s\u1eb5n s\u00e0ng ch\u1ecdn c\u00f4ng th\u1ee9c t\u00ednh ti\u1ec1n. C\u1ea7n ph\u00e2n lo\u1ea1i h\u1ebft payroll-only/unallocated v\u00e0 kh\u00f3a th\u00e1ng ch\u1ea5m c\u00f4ng.");
     warningItems.push("Xu\u1ea5t template \u0111\u1ed1i so\u00e1t, ph\u00e2n lo\u1ea1i payroll-only/unallocated, import rule r\u1ed3i ki\u1ec3m tra l\u1ea1i.");
+  }
+  if ((summary.attendance_only_needs_review_count || 0) > 0) {
+    warningItems.push("C\u1ea7n ph\u00e2n lo\u1ea1i attendance-only tr\u01b0\u1edbc khi s\u1eb5n s\u00e0ng ch\u1ecdn c\u00f4ng th\u1ee9c.");
   }
   warningItems.push(...(payload.warnings || []));
   warningItems.push(...(payload.reconciliation_reasons || []));
@@ -1854,6 +1858,8 @@ function renderAttendance530100Comparison() {
     statusCard("A1 total", fmtMoney(summary.a1_total || 0), `Làm tròn ${fmtMoney(summary.a1_rounding_difference || 0)}`),
     statusCard("A2 total", fmtMoney(summary.a2_total || 0), `Làm tròn ${fmtMoney(summary.a2_rounding_difference || 0)}`),
     statusCard("NV thay đổi", fmtNumber(summary.employees_changed_count || 0), `Max +${fmtMoney(summary.max_positive_difference || 0)} • Min ${fmtMoney(summary.max_negative_difference || 0)}`),
+    statusCard("Attendance-only rà soát", fmtNumber(readiness.attendance_only_needs_review_count || 0), `Đã loại trừ ${fmtNumber(readiness.attendance_only_excluded_count || 0)}`),
+    statusCard("Unallocated rà soát", fmtNumber(readiness.unallocated_needs_review_count || 0), `Đã loại trừ ${fmtNumber(readiness.unallocated_excluded_count || 0)}`),
     statusCard("ReadyForReview", readiness.ready_for_review ? "Có" : "Không", readiness.ready_for_review ? "Đủ điều kiện để trình review." : "Còn điều kiện chặn cần xử lý."),
     statusCard("Recommendation", recommendation.recommendation_status || "NOT_READY", readiness.ready_for_review && recommendation.recommended_method ? allocationMethodLabel(recommendation.recommended_method) : "Chưa hiển thị gợi ý chọn chính thức"),
   ].join("");

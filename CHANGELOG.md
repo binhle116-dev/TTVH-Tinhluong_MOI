@@ -1,5 +1,72 @@
 # CHANGELOG
 
+## P5A.13k2-hotfix - Dong bo schema va key matching cho reconciliation rules 530100
+
+* Ngay: 2026-07-17
+* Thay doi:
+  * Preview service doc duoc rule file runtime co BOM UTF-8 (`utf-8-sig`) thay vi roi ve rule rong.
+  * Rule reader/validator nhan ca:
+    * `classification` va `manual_classification`
+    * `note` va `manual_note`
+  * Attendance-only match duoc theo nhieu candidate key:
+    * `employee_key`
+    * `employee_code`
+    * `HRM::employee_code`
+  * Unallocated match on dinh theo process key da normalize, khong phu thuoc khac biet Unicode/mojibake.
+  * Preview payload bo sung:
+    * `rule_key_matched`
+    * `candidate_rule_keys`
+    * `needs_review`
+    * `attendance_only_rule_matched_count`
+    * `attendance_only_rule_missing_count`
+    * `payroll_only_rule_matched_count`
+    * `payroll_only_rule_missing_count`
+    * `unallocated_rule_matched_count`
+    * `unallocated_rule_missing_count`
+  * Tao script chan doan:
+    * `scripts/check_attendance_530100_reconciliation_rule_application.ps1`
+  * Cap nhat readiness/reconciliation scripts de in ro rule matched/missing.
+* Ket qua:
+  * Runtime rule hien tai da duoc ap dung.
+  * `AttendanceOnlyNeedsReview = 0`
+  * `UnallocatedNeedsReview = 0`
+  * `ReconciliationReady = True`
+  * `ReadyForReview = True`
+  * `AllocationComparisonStatus = READY_FOR_REVIEW`
+* Nguyen tac:
+  * Khong ghi luong chinh.
+  * Khong cap nhat payroll.
+  * Khong chon A1/A2 la chinh thuc.
+  * Khong sua don gia/schema.
+
+## P5A.13k1 - Bo sung rule doi soat attendance-only cho 530100
+
+* Ngay: 2026-07-17
+* Thay doi:
+  * Mo rong rule file doi soat voi nhom `attendance_only_classification`.
+  * Preview service doc rule attendance-only va bo sung:
+    * `manual_classification`
+    * `manual_note`
+    * `exclude_from_formula_preview`
+    * `classification_source`
+  * Summary bo sung:
+    * `attendance_only_excluded_count`
+    * `attendance_only_needs_review_count`
+  * Export template bo sung:
+    * `attendance_only_to_classify.csv`
+  * Import rule bo sung tham so:
+    * `-AttendanceOnlyCsv`
+  * Validate rule bo sung thong ke attendance-only.
+  * Export preview Excel bo sung sheet `AttendanceOnly`.
+  * UI/readiness bo sung thong tin attendance-only can ra soat.
+  * Tang cache-bust frontend len `20260717_attendance_only_rules`.
+* Nguyen tac:
+  * Co rule attendance-only.
+  * Co export/import/validate template attendance-only.
+  * Chua chon A1/A2.
+  * Chua ghi luong chinh.
+  * Khong sua don gia/schema.
+
 ## P5A.13k - Hoan tat dieu kien READY_FOR_REVIEW cho phan bo luong 530100
 
 * Ngay: 2026-07-17

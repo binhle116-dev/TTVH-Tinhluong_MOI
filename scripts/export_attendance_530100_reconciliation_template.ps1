@@ -48,6 +48,21 @@ output_dir.mkdir(parents=True, exist_ok=True)
 
 template = build_reconciliation_template(month)
 write_csv(
+    output_dir / "attendance_only_to_classify.csv",
+    template["attendance_only_rows"],
+    [
+        "employee_key",
+        "employee_code",
+        "employee_name",
+        "shift_count",
+        "coefficient_sum",
+        "auto_classification",
+        "manual_classification",
+        "manual_note",
+        "exclude_from_formula_preview",
+    ],
+)
+write_csv(
     output_dir / "payroll_only_to_classify.csv",
     template["payroll_only_rows"],
     [
@@ -78,6 +93,7 @@ write_csv(
 
 print(f"Month      : {template['month']}")
 print(f"OutputDir  : {output_dir}")
+print(f"AttendCsv  : {output_dir / 'attendance_only_to_classify.csv'}")
 print(f"PayrollCsv : {output_dir / 'payroll_only_to_classify.csv'}")
 print(f"UnallocCsv : {output_dir / 'unallocated_to_classify.csv'}")
 print(f"RulesPath  : {template['rules_path']}")

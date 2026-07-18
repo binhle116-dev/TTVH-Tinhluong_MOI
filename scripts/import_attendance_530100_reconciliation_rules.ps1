@@ -1,4 +1,5 @@
 param(
+    [string]$AttendanceOnlyCsv = "",
     [string]$PayrollOnlyCsv = "",
     [string]$UnallocatedCsv = "",
     [string]$RulesPath = "config/attendance_530100_reconciliation_rules.json",
@@ -15,8 +16,8 @@ if (-not (Test-Path $pythonExe)) {
     exit 1
 }
 
-if (-not $PayrollOnlyCsv -and -not $UnallocatedCsv) {
-    Write-Host "Can truyen -PayrollOnlyCsv hoac -UnallocatedCsv"
+if (-not $AttendanceOnlyCsv -and -not $PayrollOnlyCsv -and -not $UnallocatedCsv) {
+    Write-Host "Can truyen -AttendanceOnlyCsv hoac -PayrollOnlyCsv hoac -UnallocatedCsv"
     exit 1
 }
 
@@ -60,17 +61,20 @@ def read_csv_rows(path_text: str) -> list[dict]:
 
 
 payroll_csv = r"PAYROLL_CSV_PLACEHOLDER"
+attendance_only_csv = r"ATTENDANCE_ONLY_CSV_PLACEHOLDER"
 unallocated_csv = r"UNALLOCATED_CSV_PLACEHOLDER"
 rules_path = Path(r"RULES_PATH_PLACEHOLDER")
 dry_run = DRY_RUN_PLACEHOLDER
 force_write = FORCE_PLACEHOLDER
 
+attendance_only_rows = read_csv_rows(attendance_only_csv)
 payroll_rows = read_csv_rows(payroll_csv)
 unallocated_rows = read_csv_rows(unallocated_csv)
-rules_payload = build_rules_payload_from_template_rows(payroll_rows, unallocated_rows)
+rules_payload = build_rules_payload_from_template_rows(attendance_only_rows, payroll_rows, unallocated_rows)
 validation = validate_reconciliation_rules_payload(rules_payload)
 
 print(f"RulesPath            : {rules_path}")
+print(f"AttendanceOnlyRows   : {len(attendance_only_rows)}")
 print(f"PayrollRows          : {len(payroll_rows)}")
 print(f"UnallocatedRows      : {len(unallocated_rows)}")
 print(f"DryRun               : {dry_run}")
@@ -91,7 +95,7 @@ if rules_path.exists() and not force_write:
     raise SystemExit(2)
 
 print(json.dumps(rules_payload, ensure_ascii=False, indent=2))
-'@.Replace("REPO_ROOT_PLACEHOLDER", $repoRoot.Replace("\", "\\")).Replace("PAYROLL_CSV_PLACEHOLDER", $PayrollOnlyCsv).Replace("UNALLOCATED_CSV_PLACEHOLDER", $UnallocatedCsv).Replace("RULES_PATH_PLACEHOLDER", $resolvedRulesPath.Replace("\", "\\")).Replace("DRY_RUN_PLACEHOLDER", ($(if ($DryRun) { "True" } else { "False" }))).Replace("FORCE_PLACEHOLDER", ($(if ($Force) { "True" } else { "False" }))) | Set-Content -LiteralPath $tempScript -Encoding UTF8
+'@.Replace("REPO_ROOT_PLACEHOLDER", $repoRoot.Replace("\", "\\")).Replace("ATTENDANCE_ONLY_CSV_PLACEHOLDER", $AttendanceOnlyCsv).Replace("PAYROLL_CSV_PLACEHOLDER", $PayrollOnlyCsv).Replace("UNALLOCATED_CSV_PLACEHOLDER", $UnallocatedCsv).Replace("RULES_PATH_PLACEHOLDER", $resolvedRulesPath.Replace("\", "\\")).Replace("DRY_RUN_PLACEHOLDER", ($(if ($DryRun) { "True" } else { "False" }))).Replace("FORCE_PLACEHOLDER", ($(if ($Force) { "True" } else { "False" }))) | Set-Content -LiteralPath $tempScript -Encoding UTF8
 
 $jsonOutput = $null
 try {

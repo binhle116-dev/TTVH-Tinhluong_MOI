@@ -61,7 +61,7 @@ def _build_next_actions(*, month_status: str, reconciliation_ready: bool) -> lis
         actions.extend(
             [
                 "Export template doi soat preview cho thang can kiem tra.",
-                "Nghiep vu dien classification cho payroll-only va unallocated.",
+                "Nghiep vu dien attendance_only_to_classify.csv va unallocated_to_classify.csv; xu ly payroll_only neu co.",
                 "Import rule bang DryRun de xem ket qua truoc khi ghi file runtime.",
                 "Import rule that khi da xac nhan.",
                 "Validate rule va chay lai check reconciliation.",
@@ -86,13 +86,53 @@ def _build_readiness(
     attendance_only_count = max(_to_int(summary_a1.get("attendance_only_count")), _to_int(summary_a2.get("attendance_only_count")))
     payroll_only_count = max(_to_int(summary_a1.get("payroll_only_count")), _to_int(summary_a2.get("payroll_only_count")))
     unallocated_count = max(_to_int(summary_a1.get("unallocated_count")), _to_int(summary_a2.get("unallocated_count")))
+    attendance_only_excluded_count = max(
+        _to_int(summary_a1.get("attendance_only_excluded_count")),
+        _to_int(summary_a2.get("attendance_only_excluded_count")),
+    )
+    attendance_only_rule_matched_count = max(
+        _to_int(summary_a1.get("attendance_only_rule_matched_count")),
+        _to_int(summary_a2.get("attendance_only_rule_matched_count")),
+    )
+    attendance_only_rule_missing_count = max(
+        _to_int(summary_a1.get("attendance_only_rule_missing_count")),
+        _to_int(summary_a2.get("attendance_only_rule_missing_count")),
+    )
+    attendance_only_needs_review_count = max(
+        _to_int(summary_a1.get("attendance_only_needs_review_count")),
+        _to_int(summary_a2.get("attendance_only_needs_review_count")),
+    )
     payroll_only_needs_review_count = max(
         _to_int(summary_a1.get("payroll_only_needs_review_count")),
         _to_int(summary_a2.get("payroll_only_needs_review_count")),
     )
+    payroll_only_excluded_count = max(
+        _to_int(summary_a1.get("payroll_only_excluded_count")),
+        _to_int(summary_a2.get("payroll_only_excluded_count")),
+    )
     unallocated_needs_review_count = max(
         _to_int(summary_a1.get("unallocated_needs_review_count")),
         _to_int(summary_a2.get("unallocated_needs_review_count")),
+    )
+    payroll_only_rule_matched_count = max(
+        _to_int(summary_a1.get("payroll_only_rule_matched_count")),
+        _to_int(summary_a2.get("payroll_only_rule_matched_count")),
+    )
+    payroll_only_rule_missing_count = max(
+        _to_int(summary_a1.get("payroll_only_rule_missing_count")),
+        _to_int(summary_a2.get("payroll_only_rule_missing_count")),
+    )
+    unallocated_excluded_count = max(
+        _to_int(summary_a1.get("unallocated_excluded_count")),
+        _to_int(summary_a2.get("unallocated_excluded_count")),
+    )
+    unallocated_rule_matched_count = max(
+        _to_int(summary_a1.get("unallocated_rule_matched_count")),
+        _to_int(summary_a2.get("unallocated_rule_matched_count")),
+    )
+    unallocated_rule_missing_count = max(
+        _to_int(summary_a1.get("unallocated_rule_missing_count")),
+        _to_int(summary_a2.get("unallocated_rule_missing_count")),
     )
     error_count = max(_to_int(summary_a1.get("error_count")), _to_int(summary_a2.get("error_count")))
 
@@ -101,8 +141,10 @@ def _build_readiness(
         blocking_reasons.append(f"Thang {month} chua LOCKED (hien tai: {month_status or 'UNKNOWN'}).")
     if not reconciliation_ready:
         blocking_reasons.append("ReconciliationReady = False.")
-    if attendance_only_count > 0:
-        blocking_reasons.append(f"Con {attendance_only_count} attendance-only chua xu ly.")
+    if attendance_only_needs_review_count > 0:
+        blocking_reasons.append(f"Con {attendance_only_needs_review_count} attendance-only chua phan loai.")
+    elif attendance_only_count > 0 and not reconciliation_ready:
+        blocking_reasons.append(f"Con {attendance_only_count} attendance-only can doi soat.")
     if payroll_only_needs_review_count > 0:
         blocking_reasons.append(f"Con {payroll_only_needs_review_count} payroll-only chua phan loai.")
     elif payroll_only_count > 0 and not reconciliation_ready:
@@ -124,8 +166,18 @@ def _build_readiness(
         "allocation_comparison_status": allocation_comparison_status,
         "ready_for_review": ready_for_review,
         "attendance_only_count": attendance_only_count,
+        "attendance_only_excluded_count": attendance_only_excluded_count,
+        "attendance_only_rule_matched_count": attendance_only_rule_matched_count,
+        "attendance_only_rule_missing_count": attendance_only_rule_missing_count,
+        "attendance_only_needs_review_count": attendance_only_needs_review_count,
         "payroll_only_count": payroll_only_count,
+        "payroll_only_excluded_count": payroll_only_excluded_count,
+        "payroll_only_rule_matched_count": payroll_only_rule_matched_count,
+        "payroll_only_rule_missing_count": payroll_only_rule_missing_count,
         "unallocated_count": unallocated_count,
+        "unallocated_excluded_count": unallocated_excluded_count,
+        "unallocated_rule_matched_count": unallocated_rule_matched_count,
+        "unallocated_rule_missing_count": unallocated_rule_missing_count,
         "payroll_only_needs_review_count": payroll_only_needs_review_count,
         "unallocated_needs_review_count": unallocated_needs_review_count,
         "blocking_reasons": blocking_reasons,

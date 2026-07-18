@@ -69,8 +69,16 @@ print(f"OfficeCode             : {payload.get('office_code')}")
 print(f"MonthStatus            : {payload.get('month_status')}")
 print(f"MatchedEmployees       : {summary.get('matched_employee_count')}")
 print(f"AttendanceOnlyEmployees: {summary.get('attendance_only_count')}")
+print(f"AttendanceOnlyRuleMatched : {summary.get('attendance_only_rule_matched_count')}")
+print(f"AttendanceOnlyRuleMissing : {summary.get('attendance_only_rule_missing_count')}")
+print(f"AttendanceOnlyExcluded : {summary.get('attendance_only_excluded_count')}")
+print(f"AttendanceOnlyNeedsReview : {summary.get('attendance_only_needs_review_count')}")
 print(f"PayrollOnlyEmployees   : {summary.get('payroll_only_count')}")
+print(f"PayrollOnlyRuleMatched : {summary.get('payroll_only_rule_matched_count')}")
+print(f"PayrollOnlyRuleMissing : {summary.get('payroll_only_rule_missing_count')}")
 print(f"UnallocatedRows        : {summary.get('unallocated_count')}")
+print(f"UnallocatedRuleMatched : {summary.get('unallocated_rule_matched_count')}")
+print(f"UnallocatedRuleMissing : {summary.get('unallocated_rule_missing_count')}")
 print(f"PayrollOnlyExcluded    : {summary.get('payroll_only_excluded_count')}")
 print(f"PayrollOnlyNeedsReview : {summary.get('payroll_only_needs_review_count')}")
 print(f"UnallocatedExcluded    : {summary.get('unallocated_excluded_count')}")
@@ -91,12 +99,28 @@ if payroll_only:
             f"{row.get('wage_current_amount') or 0}"
         )
 
+if attendance_only:
+    print("AttendanceOnlyDetails  :")
+    for row in attendance_only[:10]:
+        print(
+            f"  - {row.get('employee_code') or '-'} | "
+            f"{row.get('employee_name') or '-'} | "
+            f"{row.get('classification') or 'UNKNOWN'} | "
+            f"rule={row.get('rule_key_matched') or '-'} | "
+            f"source={row.get('classification_source') or '-'} | "
+            f"review={row.get('needs_review')} | "
+            f"{row.get('shift_count') or 0} ca"
+        )
+
 if unallocated_rows:
     print("UnallocatedDetails     :")
     for row in unallocated_rows[:10]:
         print(
             f"  - {row.get('process_code') or '-'} | "
             f"{row.get('process_name') or '-'} | "
+            f"rule={row.get('rule_key_matched') or '-'} | "
+            f"source={row.get('classification_source') or '-'} | "
+            f"review={row.get('needs_review')} | "
             f"{row.get('amount') or 0}"
         )
 
@@ -111,11 +135,12 @@ if not summary.get("reconciliation_ready"):
         print(f"  - {reason}")
     print("NextSteps             :")
     print("  - Chay .\\scripts\\export_attendance_530100_reconciliation_template.ps1 -Month 2026-06")
-    print("  - Dien manual classification trong cac file CSV xuat ra")
-    print("  - Chay .\\scripts\\import_attendance_530100_reconciliation_rules.ps1 -DryRun ...")
+    print("  - Dien attendance_only_to_classify.csv va unallocated_to_classify.csv")
+    print("  - Chay .\\scripts\\import_attendance_530100_reconciliation_rules.ps1 -AttendanceOnlyCsv <...> -UnallocatedCsv <...> -DryRun")
     print("  - Chay import that voi -Force neu can ghi de file rule")
     print("  - Chay .\\scripts\\validate_attendance_530100_reconciliation_rules.ps1")
     print("  - Chay lai .\\scripts\\check_attendance_530100_wage_reconciliation.ps1 -Month 2026-06")
+    print("  - Neu thang chua LOCKED, vao UI Cham cong 530100 va bam Khoa thang")
 
 if export_csv:
     export_root = repo_root / "exports" / "attendance_530100_reconciliation"
@@ -139,7 +164,21 @@ if export_csv:
     write_csv(
         export_dir / "attendance_only_employees.csv",
         attendance_only,
-        ["employee_key", "employee_code", "employee_name", "shift_count", "coefficient_sum", "note"],
+        [
+            "employee_key",
+            "employee_code",
+            "employee_name",
+            "shift_count",
+            "coefficient_sum",
+            "manual_classification",
+            "manual_note",
+            "exclude_from_formula_preview",
+            "classification_source",
+            "note",
+            "rule_key_matched",
+            "needs_review",
+            "candidate_rule_keys",
+        ],
     )
     write_csv(
         export_dir / "payroll_only_employees.csv",
@@ -156,6 +195,9 @@ if export_csv:
             "exclude_from_formula_preview",
             "classification_source",
             "note",
+            "rule_key_matched",
+            "needs_review",
+            "candidate_rule_keys",
         ],
     )
     write_csv(
@@ -171,6 +213,9 @@ if export_csv:
             "exclude_from_formula_preview",
             "classification_source",
             "note",
+            "rule_key_matched",
+            "needs_review",
+            "candidate_rule_keys",
         ],
     )
     write_csv(
