@@ -54,6 +54,13 @@
                                                      "classification":  "EXCLUDE_FROM_ATTENDANCE_PREVIEW",
                                                      "note":  "Dòng tổng hợp bằng 0, không ảnh hưởng nguồn tiền phân bổ preview.",
                                                      "exclude_from_formula_preview":  true
-                                                 }
+                                                 },
+                                       "VAN_CHUYEN":  {
+                                                          "classification":  "EXCLUDE_FROM_ATTENDANCE_PREVIEW",
+                                                          "manual_classification":  "EXCLUDE_FROM_ATTENDANCE_PREVIEW",
+                                                          "exclude_from_formula_preview":  true,
+                                                          "note":  "Dòng tổng hợp vận chuyển bằng 0, không ảnh hưởng nguồn tiền phân bổ preview.",
+                                                          "manual_note":  "Dòng tổng hợp vận chuyển bằng 0, không ảnh hưởng nguồn tiền phân bổ preview."
+                                                      }
                                    }
 }
