@@ -29,6 +29,8 @@ Every AI must:
 5. Read `PROJECT_RULES.md` and `AGENTS.md`/`AGENTS.full.md` before touching business rules, payroll data, or restricted folders (`data/`, `backup/`, `exports/`, `logs/`, `temp/`)
 6. Use only the file paths embedded in this onboarding chain; do not depend on guessed paths for AI onboarding
 
+Exception for Claude Code only: a Claude Code session may substitute reading `CLAUDE.md` for a full re-read of this chain every session, per `CLAUDE.md` Section 3. This exception is specific to the executor Claude Code and does not apply to Antigravity or Codex.
+
 ## 2.1 First-Prompt Governance Gate
 
 Before writing the first execution prompt in any new AI/chat session, the AI must read `docs/DEVELOPE_PROMT_STANDARD.md`.
@@ -47,10 +49,10 @@ The first execution prompt defaults to:
 AI must:
 
 - follow `docs/AI_COLLABORATION_PROTOCOL.md`
-- follow Authority Level (Section 2 of that protocol)
+- follow Roles (Section 2 of that protocol)
 - not change locked business/payroll rules in `PROJECT_RULES.md`
 - not skip Reading Order
-- not change frozen documents
+- not change `PROJECT_RULES.md`'s locked rules, the `Times New Roman` interface standard, or any document the Product Owner has explicitly marked frozen (see `docs/AI_COLLABORATION_PROTOCOL.md` Section 7)
 - not infer business rules
 - own implementation, automated testing (`pytest`), build/lint, API validation, database validation, contract validation, and targeted technical runtime checks
 - treat Product Owner visible UI and product acceptance as separate from executor technical validation

@@ -2,7 +2,7 @@
 
 Webapp FastAPI dung de theo doi san luong van hanh, cong doan, lao dong va tien luong theo buu cuc.
 
-> AI agent lam viec trong repo nay: bat dau tu [`README_AI.md`](README_AI.md), khong doc file bat ky.
+> AI agent lam viec trong repo nay: bat dau tu [`README_AI.md`](README_AI.md) truoc, khong tu y doc file khac ma bo qua buoc nay.
 
 ## Chuan hoa font giao dien
 

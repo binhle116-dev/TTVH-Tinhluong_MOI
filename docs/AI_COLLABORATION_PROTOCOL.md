@@ -94,7 +94,7 @@ Rules:
 
 - Backend establishes the data contract first (see `docs/TICKET_MANIFEST_TEMPLATE.md` for the Backend-first → UI-second pattern)
 - UI adds the visual and component layer, consuming the already-verified API
-- Runtime binds live data (warehouse / SQLite) and the actual local/LAN launcher
+- Runtime binds live data (SQL Server warehouse / per-office source databases) and the actual local/LAN launcher
 - Review confirms readiness before moving forward
 
 ## 5. Review Workflow
@@ -137,17 +137,21 @@ Additional rules:
 
 ## 7. Architecture & Business Rule Protection
 
-The following must not be changed without explicit Product Owner approval (see `PROJECT_RULES.md`):
+The following locked business/payroll rules must not be changed without explicit Product Owner approval (source: `PROJECT_RULES.md`):
 
 - chuẩn hóa mã HRM 8 chữ số
 - chuẩn hóa mã bưu tá chữ-số
 - điều kiện chỉ tính lương phát với `STATUS_CODE = PTC`
 - quy tắc đối chiếu danh mục lao động
 - các đơn giá / công thức lương đã chốt
-- module `Chấm công 530100` business rules (không sửa logic tính lương, không sửa đơn giá, không sửa schema warehouse)
+
+The following interface standard must not be changed without explicit Product Owner approval (source: `README.md`):
+
 - font chuẩn giao diện `Times New Roman` (`--app-font-family`)
 
-When adding a new business condition or rule, only a new processing layer may be added; previously locked rules must remain in effect (per `PROJECT_RULES.md`). If a change affects a frozen rule, it must be treated as a PO decision item, not a code convenience.
+The `Chấm công 530100` module and the warehouse schema are **not** frozen by `PROJECT_RULES.md` — ordinary ticket scope applies. Changes to them follow the normal ticket process (`docs/TICKET_MANIFEST_TEMPLATE.md` Section 6 permits additive schema deltas within an approved ticket); they simply must not be changed as an unrelated side effect of a different ticket.
+
+When adding a new business condition or rule, only a new processing layer may be added; previously locked `PROJECT_RULES.md` rules must remain in effect. If a change affects a locked rule, it must be treated as a PO decision item, not a code convenience.
 
 ## 8. Runtime Rules
 

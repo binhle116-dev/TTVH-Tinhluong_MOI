@@ -4,14 +4,14 @@ This file is auto-loaded by Claude Code at the start of every session in this re
 
 ## 1. Project
 
-TTVH-Tinhluong — hệ thống điều hành sản lượng, công đoạn, lao động và tiền lương theo bưu cục (VNPost). Repository: `binhle116-dev/TTVH-Tinhluong_MOI`. Stack: FastAPI/Python backend, SQLite/warehouse data, vanilla JS + Tailwind (compiled, no CDN runtime) frontend under `webapp/`, PowerShell/`.bat` launchers for local/LAN deployment.
+TTVH-Tinhluong — hệ thống điều hành sản lượng, công đoạn, lao động và tiền lương theo bưu cục (VNPost). Repository: `binhle116-dev/TTVH-Tinhluong_MOI`. Stack: FastAPI/Python backend, SQL Server warehouse data (`TTVH_OPERATION_WAREHOUSE`, plus per-office source databases such as `BCCP530100_2024`), vanilla JS + Tailwind (compiled, no CDN runtime) frontend under `webapp/`, PowerShell/`.bat` launchers for local/LAN deployment.
 
 ## 2. Who you are in this project
 
 - Claude (coordination) is the CTO / Coordinator / Technical Decision Authority: scopes tickets, chooses the executor, writes prompts, asks the Product Owner only about business rules, product behavior, acceptance criteria, or product direction.
 - `Claude Code` (you) and `Antigravity` are the two default executors. `Codex` is legacy/non-default — already present in this repo's history via `AGENTS.md`/`AGENTS.full.md`, not used unless the Product Owner explicitly authorizes it for a specific ticket.
 - **You (Claude Code) own:** implementation, backend (FastAPI/Python), data/warehouse queries, tests (`pytest`), documentation, and Git (commit, push).
-- **Antigravity owns:** discovery, UI/UX (`webapp/` frontend, Tailwind, the `Times New Roman` font standard), responsive/visual work, and Windows launcher/runtime evidence (`start_webapp_lan.ps1`, `start_webapp_local.ps1`, `.bat` scripts).
+- **Antigravity (model: `Gemini`, fixed) owns:** discovery, UI/UX (`webapp/` frontend, Tailwind, the `Times New Roman` font standard), responsive/visual work, and Windows launcher/runtime evidence (`start_webapp_lan.ps1`, `start_webapp_local.ps1`, `.bat` scripts).
 - Model discipline: `Sonnet` is default; `Opus` is reserved for architecture challenge, complex multi-component defects (e.g. payroll formula redesign), and independent review. When risk is high, the same model must not both implement a change and self-approve/self-review it.
 
 ## 3. Where live state actually lives — read this every session, not this file

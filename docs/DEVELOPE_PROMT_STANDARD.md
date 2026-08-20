@@ -171,8 +171,8 @@ Restrictions:
 - Provide a concise manual PO checklist for visible changes.
 
 Report:
-- use `### Phân tích kết quả`, `### Phương án`, and exactly one of `### Prompt cho Claude Code`, `### Prompt cho Antigravity`, or `### Yêu cầu PO quyết định`;
-- keep the first two sections under 5 sentences each, in PO management/no-code language;
+- report using the Technical Execution Report defined in Section 14.2 (Result; Cause/Key Evidence if applicable; Changes Made; Validation; Real Residuals if any; Git Handoff) — full technical detail, no 5-sentence limit, no no-code-language restriction;
+- do not write `### Phân tích kết quả`, `### Phương án`, or a `### Prompt cho ...` heading — that Product Owner-facing format is authored by Claude/CTO only, from your Technical Execution Report (Section 14.1/14.4);
 - include implementation, validation, PO check, commit, remote push, and handoff status only when applicable.
 ```
 

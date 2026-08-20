@@ -30,12 +30,15 @@ This standard applies to every ticket in TTVH-Tinhluong. It defines: which docum
 Every executor must read in this order:
 
 1. `README_AI.md`
-2. `docs/PROJECT_SNAPSHOT.md`
-3. the current ticket manifest referenced by `docs/PROJECT_SNAPSHOT.md`, if one exists
-4. `PROJECT_RULES.md` and `AGENTS.md`/`AGENTS.full.md` when the ticket touches business rules or data-safety scope
-5. only the Required Reading listed in the manifest, or the files named directly in the execution prompt for manifest-less local defects
+2. `docs/DEVELOPE_PROMT_STANDARD.md` before writing or acting on any execution prompt
+3. `docs/PROJECT_SNAPSHOT.md`
+4. the current ticket manifest referenced by `docs/PROJECT_SNAPSHOT.md`, if one exists
+5. `PROJECT_RULES.md` and `AGENTS.md`/`AGENTS.full.md` when the ticket touches business rules or data-safety scope
+6. only the Required Reading listed in the manifest, or the files named directly in the execution prompt for manifest-less local defects
 
-Must not: search random documents first; expand reading scope without instruction; skip `PROJECT_SNAPSHOT.md`; infer missing state from memory or chat history.
+Must not: search random documents first; expand reading scope without instruction; skip `docs/PROJECT_SNAPSHOT.md`; infer missing state from memory or chat history.
+
+Exception for Claude Code only: a Claude Code session may substitute reading `CLAUDE.md` for a full re-read of steps 1-2 every session, per `CLAUDE.md` Section 3. This exception is specific to the executor Claude Code and does not apply to Antigravity or Codex.
 
 ## 4. Update Order
 
